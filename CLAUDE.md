@@ -1,0 +1,101 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```bash
+# Setup
+bin/setup                  # install deps, prepare DB, start dev server
+bin/setup --reset          # reset the database before setup
+bin/setup --skip-server    # setup without launching the server
+
+# Development
+bin/dev                    # start dev server
+
+# Tests
+bin/rspec                  # run all specs
+bin/rspec spec/models/     # run a specific directory
+bin/rails db:test:prepare  # rebuild test DB if schema drifted
+
+# Linting & Security
+bin/rubocop -f github      # lint with GitHub-formatted output
+bin/brakeman --no-pager    # static security analysis for Rails
+bin/bundler-audit          # audit gems for known CVEs
+bin/importmap audit        # audit JS dependencies
+```
+
+## Architecture
+
+Rails 8.1 / Ruby 3.4.9 / PostgreSQL. Frontend is Hotwire (Turbo + Stimulus) with import maps and Propshaft (no Webpack/Sprockets).
+
+**No Redis.** Background jobs, caching, and Action Cable all use database-backed Solid adapters:
+- `Solid Queue` — jobs
+- `Solid Cache` — caching
+- `Solid Cable` — Action Cable
+
+These have their own schema files (`db/queue_schema.rb`, `db/cache_schema.rb`, `db/cable_schema.rb`) separate from the main `db/schema.rb`.
+
+## Testing
+
+RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` file requires `spec_helper` automatically. Write factories in `spec/factories/` and model specs in `spec/models/`.
+
+## RSpec style
+
+### Structure
+
+- Nest `describe` blocks by method or concern, `context` blocks by condition
+- Context descriptions start with "when" or "given"
+- Order within a describe/context block: `subject` first, then `let`, then `before`, then examples
+
+### `let` and `subject`
+
+- Use `let` and `let!` instead of instance variables
+- Use `subject` only for the main object under test
+- Reuse `let` definitions across examples — never repeat setup inline
+- Don't define a `let` at the top level if every context overrides it
+- When testing variations of a single attribute, define `subject` once using a `let`
+  for that attribute, and override only the `let` in each context:
+
+  ```ruby
+  subject(:user) { build(:user, email: email) }
+  let(:email) { "valid@example.com" }
+
+  context "when email is nil" do
+    let(:email) { nil }
+    ...
+  end
+  ```
+
+### Factories and setup
+
+- Never call `create` when `build` is enough — avoids hitting the DB
+- Factory traits over creating variants inline
+- `before` blocks only for setup, never for assertions
+- Use `shared_examples` for repeated behavior across models; keep them in `spec/support/shared_examples/`
+
+### Expectations and matchers
+
+- One expectation per example when possible
+- Prefer `change { }.by()` over before/after assertions for mutations
+- Use `have_attributes` instead of multiple `eq` expectations on the same object
+- Use `include` matcher for partial matches on arrays/strings
+- Use `be_a` over `eq ClassName`
+- A failing test must tell you exactly what broke and why —
+  if you need to read the implementation to understand the failure, the test is too vague
+
+## Linting
+
+RuboCop inherits from `rubocop-rails-omakase` with no project-level overrides — follow that style guide.
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on PRs and pushes to main: gem audit, JS audit, Brakeman, RuboCop, RSpec. Uses PostgreSQL 12 at `postgres://postgres:postgres@localhost:5432`.
+
+## Key Model: User
+
+`app/models/user.rb` — `has_secure_password`. Validations: name (required, ≤100 chars), email (required, unique case-insensitively, ≤255 chars, format), password (≥12 chars, required only on create). Email is downcased before save.
+
+## Deployment
+
+Kamal for container orchestration. Multi-stage Dockerfile using `ruby:3.4.9-slim` + jemalloc + libvips. Production command: `./bin/thrust ./bin/rails server` (Thruster for HTTP caching/compression). App runs as non-root uid 1000.
