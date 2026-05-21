@@ -3,89 +3,126 @@ require "rails_helper"
 RSpec.describe User, type: :model do
   subject(:user) { build(:user) }
 
-  it "is valid with valid attributes" do
-    expect(user).to be_valid
-  end
+  it { is_expected.to be_valid }
 
-  describe "name" do
-    it "is required" do
-      user.name = nil
-      expect(user).not_to be_valid
-      expect(user.errors[:name]).to include("can't be blank")
+  describe "#name" do
+    subject(:user) { build(:user, name: name) }
+
+    context "when absent" do
+      let(:name) { nil }
+
+      it "includes a blank error" do
+        user.valid?
+        expect(user.errors[:name]).to include("can't be blank")
+      end
     end
 
-    it "cannot exceed 100 characters" do
-      user.name = "a" * 101
-      expect(user).not_to be_valid
-      expect(user.errors[:name]).to include("is too long (maximum is 100 characters)")
-    end
-  end
+    context "when longer than 100 characters" do
+      let(:name) { "a" * 101 }
 
-  describe "email" do
-    it "is required" do
-      user.email = nil
-      expect(user).not_to be_valid
-      expect(user.errors[:email]).to include("can't be blank")
-    end
-
-    it "must be a valid format" do
-      user.email = "not-an-email"
-      expect(user).not_to be_valid
-      expect(user.errors[:email]).to include("is invalid")
-    end
-
-    it "must be unique" do
-      create(:user, email: "taken@example.com")
-      user.email = "taken@example.com"
-      expect(user).not_to be_valid
-      expect(user.errors[:email]).to include("has already been taken")
-    end
-
-    it "is case-insensitively unique" do
-      create(:user, email: "taken@example.com")
-      user.email = "TAKEN@EXAMPLE.COM"
-      expect(user).not_to be_valid
-    end
-
-    it "cannot exceed 255 characters" do
-      user.email = "#{"a" * 244}@example.com"
-      expect(user).not_to be_valid
-      expect(user.errors[:email]).to include("is too long (maximum is 255 characters)")
-    end
-
-    it "is saved downcased" do
-      user.email = "User@Example.COM"
-      user.save!
-      expect(user.reload.email).to eq("user@example.com")
+      it "includes a length error" do
+        user.valid?
+        expect(user.errors[:name]).to include("is too long (maximum is 100 characters)")
+      end
     end
   end
 
-  describe "password" do
-    it "is required on create" do
-      user.password = nil
-      expect(user).not_to be_valid
-      expect(user.errors[:password]).to include("can't be blank")
+  describe "#email" do
+    subject(:user) { build(:user, email: email) }
+
+    context "when absent" do
+      let(:email) { nil }
+
+      it "includes a blank error" do
+        user.valid?
+        expect(user.errors[:email]).to include("can't be blank")
+      end
     end
 
-    it "must be at least 12 characters" do
-      user.password = "short1234"
-      expect(user).not_to be_valid
-      expect(user.errors[:password]).to include("is too short (minimum is 12 characters)")
+    context "when format is invalid" do
+      let(:email) { "not-an-email" }
+
+      it "includes a format error" do
+        user.valid?
+        expect(user.errors[:email]).to include("is invalid")
+      end
     end
 
-    it "is stored as a digest" do
-      user.save!
-      expect(user.password_digest).not_to eq(user.password)
+    context "when already taken" do
+      let(:email) { "taken@example.com" }
+      before { create(:user, email: email) }
+
+      it "includes a uniqueness error" do
+        user.valid?
+        expect(user.errors[:email]).to include("has already been taken")
+      end
     end
 
-    it "authenticates with the correct password" do
-      user.save!
-      expect(user.authenticate(user.password)).to eq(user)
+    context "when taken by another user with different casing" do
+      let(:email) { "TAKEN@EXAMPLE.COM" }
+      before { create(:user, email: email.downcase) }
+
+      it { is_expected.not_to be_valid }
     end
 
-    it "does not authenticate with a wrong password" do
-      user.save!
-      expect(user.authenticate("wrongpassword")).to be_falsey
+    context "when longer than 255 characters" do
+      let(:email) { "#{"a" * 244}@example.com" }
+
+      it "includes a length error" do
+        user.valid?
+        expect(user.errors[:email]).to include("is too long (maximum is 255 characters)")
+      end
+    end
+
+    context "when saved with mixed-case email" do
+      let(:email) { "User@Example.COM" }
+
+      it "stores the email downcased" do
+        user.save!
+        expect(user.reload.email).to eq("user@example.com")
+      end
+    end
+  end
+
+  describe "#password" do
+    subject(:user) { build(:user, password: password) }
+    let(:password) { "validpassword123" }
+
+    context "when absent on create" do
+      let(:password) { nil }
+
+      it "includes a blank error" do
+        user.valid?
+        expect(user.errors[:password]).to include("can't be blank")
+      end
+    end
+
+    context "when shorter than 12 characters" do
+      let(:password) { "short1234" }
+
+      it "includes a length error" do
+        user.valid?
+        expect(user.errors[:password]).to include("is too short (minimum is 12 characters)")
+      end
+    end
+
+    describe "#password_digest" do
+      it "differs from the plain-text password after save" do
+        user.save!
+        expect(user.password_digest).not_to eq(user.password)
+      end
+    end
+
+    describe "#authenticate" do
+      before { user.save! }
+
+      context "given the correct password" do
+        it { expect(user.authenticate(password)).to eq(user) }
+      end
+
+      context "given a wrong password" do
+        it { expect(user.authenticate("wrongpassword")).to be_falsey }
+      end
     end
   end
 end
