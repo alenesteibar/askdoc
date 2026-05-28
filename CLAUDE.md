@@ -92,6 +92,15 @@ RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` f
 - `valid_params` and `invalid_params` must match exactly what strong parameters permit
 - Call `let` objects explicitly before requests that need them to exist in the DB (let is lazy)
 
+## Commit conventions
+
+- Keep commits small and focused — one logical change per commit
+- Always commit tests together with the code they cover; never commit code without its tests
+- Order commits so each one leaves the codebase working — a commit that adds a controller
+  before its views exist is broken. Add dependencies first (views, models) then the code
+  that depends on them (controller, jobs), with tests in the same commit as that code
+- Run the relevant specs before committing to confirm nothing is broken
+
 ## Linting
 
 RuboCop inherits from `rubocop-rails-omakase` with no project-level overrides — follow that style guide.
