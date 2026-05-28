@@ -41,6 +41,8 @@ These have their own schema files (`db/queue_schema.rb`, `db/cache_schema.rb`, `
 RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` file requires `spec_helper` automatically. Write factories in `spec/factories/` and model specs in `spec/models/`.
 
 ## RSpec style
+- After modifying any spec file, run it with `bundle exec rspec <path>` and fix
+  any failures before finishing
 
 ### Structure
 
@@ -83,6 +85,12 @@ RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` f
 - Use `be_a` over `eq ClassName`
 - A failing test must tell you exactly what broke and why —
   if you need to read the implementation to understand the failure, the test is too vague
+
+### Request specs
+
+- Test status codes, redirects, and database changes — never HTML body content
+- `valid_params` and `invalid_params` must match exactly what strong parameters permit
+- Call `let` objects explicitly before requests that need them to exist in the DB (let is lazy)
 
 ## Linting
 
