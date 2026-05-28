@@ -1,0 +1,17 @@
+<% content_for :title, @user.name %>
+
+<% if notice.present? %>
+  <p><%= notice %></p>
+<% end %>
+
+<dl>
+  <dt>Name</dt>
+  <dd><%= @user.name %></dd>
+
+  <dt>Email</dt>
+  <dd><%= @user.email %></dd>
+</dl>
+
+<%= link_to "Edit", edit_user_path(@user) %>
+<%= button_to "Delete", @user, method: :delete, data: { turbo_confirm: "Delete #{@user.name}?" } %>
+<%= link_to "Back to users", users_path %>
