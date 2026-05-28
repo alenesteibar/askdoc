@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+class DocumentsController < ApplicationController
+  before_action :set_user
+  before_action :set_document, only: [ :show, :edit, :update, :destroy ]
+
+  def index
+    @documents = @user.documents
+  end
+
+  def show
+  end
+
+  def new
+    @document = @user.documents.build
+  end
+
+  def create
+    @document = @user.documents.build(document_params)
+    if @document.save
+      redirect_to user_document_path(@user, @document), notice: "Document was successfully created."
+    else
+      render :new, status: :unprocessable_entity
+    end
+  end
+
+  def edit
+  end
+
+  def update
+    if @document.update(document_params)
+      redirect_to user_document_path(@user, @document), notice: "Document was successfully updated."
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  def destroy
+    @document.destroy
+    redirect_to user_documents_path(@user), notice: "Document was successfully deleted."
+  end
+
+  private
+
+  def set_user
+    @user = User.find(params[:user_id])
+  end
+
+  def set_document
+    @document = @user.documents.find(params[:id])
+  end
+
+  def document_params
+    params.require(:document).permit(:title, :description, :file)
+  end
+end

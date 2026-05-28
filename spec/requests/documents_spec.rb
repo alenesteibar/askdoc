@@ -1,0 +1,104 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Documents", type: :request do
+  let(:user) { create(:user) }
+  let(:document) { create(:document, user: user) }
+  let(:valid_params) do
+    { document: { title: "My Doc", description: "Some text" } }
+  end
+  let(:invalid_params) do
+    { document: { title: "" } }
+  end
+
+  describe "GET /users/:user_id/documents" do
+    it "returns ok" do
+      get user_documents_path(user)
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "GET /users/:user_id/documents/:id" do
+    it "returns ok" do
+      get user_document_path(user, document)
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "GET /users/:user_id/documents/new" do
+    it "returns ok" do
+      get new_user_document_path(user)
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "POST /users/:user_id/documents" do
+    context "when params are valid" do
+      it "creates a document" do
+        expect { post user_documents_path(user), params: valid_params }.to change(Document, :count).by(1)
+      end
+
+      it "redirects to the new document" do
+        post user_documents_path(user), params: valid_params
+        expect(response).to redirect_to(user_document_path(user, Document.last))
+      end
+    end
+
+    context "when params are invalid" do
+      it "does not create a document" do
+        expect { post user_documents_path(user), params: invalid_params }.not_to change(Document, :count)
+      end
+
+      it "renders new with unprocessable entity status" do
+        post user_documents_path(user), params: invalid_params
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+  end
+
+  describe "GET /users/:user_id/documents/:id/edit" do
+    it "returns ok" do
+      get edit_user_document_path(user, document)
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "PATCH /users/:user_id/documents/:id" do
+    context "when params are valid" do
+      before { patch user_document_path(user, document), params: { document: { title: "Updated Title" } } }
+
+      it "updates the document" do
+        expect(document.reload.title).to eq("Updated Title")
+      end
+
+      it "redirects to the document" do
+        expect(response).to redirect_to(user_document_path(user, document))
+      end
+    end
+
+    context "when params are invalid" do
+      it "does not update the document" do
+        expect { patch user_document_path(user, document), params: invalid_params }
+          .not_to change { document.reload.title }
+      end
+
+      it "renders edit with unprocessable entity status" do
+        patch user_document_path(user, document), params: invalid_params
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+  end
+
+  describe "DELETE /users/:user_id/documents/:id" do
+    it "destroys the document" do
+      document
+      expect { delete user_document_path(user, document) }.to change(Document, :count).by(-1)
+    end
+
+    it "redirects to documents index" do
+      delete user_document_path(user, document)
+      expect(response).to redirect_to(user_documents_path(user))
+    end
+  end
+end
