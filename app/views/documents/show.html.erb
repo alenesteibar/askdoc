@@ -1,0 +1,20 @@
+<% content_for :title, @document.title %>
+
+<% if notice.present? %>
+  <p><%= notice %></p>
+<% end %>
+
+<dl>
+  <dt>Title</dt>
+  <dd><%= @document.title %></dd>
+
+  <dt>Description</dt>
+  <dd><%= @document.description %></dd>
+
+  <dt>Status</dt>
+  <dd><%= @document.status %></dd>
+</dl>
+
+<%= link_to "Edit", edit_user_document_path(@user, @document) %>
+<%= button_to "Delete", user_document_path(@user, @document), method: :delete, data: { turbo_confirm: "Delete #{@document.title}?" } %>
+<%= link_to "Back to documents", user_documents_path(@user) %>
