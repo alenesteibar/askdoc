@@ -93,6 +93,7 @@ RSpec.describe User, type: :model do
 
   describe "#password" do
     subject(:user) { build(:user, password: password) }
+
     let(:password) { "validpassword123" }
 
     context "when absent on create" do

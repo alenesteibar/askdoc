@@ -51,6 +51,7 @@ RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` f
 - Nest `describe` blocks by method or concern, `context` blocks by condition
 - Context descriptions start with "when" or "given"
 - Order within a describe/context block: `subject` first, then `let`, then `before`, then examples
+- Always add a blank line after `subject`
 
 ### `let` and `subject`
 
