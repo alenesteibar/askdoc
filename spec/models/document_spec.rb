@@ -7,6 +7,7 @@ RSpec.describe Document, type: :model do
 
   describe "#title" do
     subject(:document) { build(:document, title: title) }
+
     let(:title) { "My Document" }
 
     context "when absent" do
@@ -22,6 +23,7 @@ RSpec.describe Document, type: :model do
 
   describe "#status" do
     subject(:document) { build(:document, status: status) }
+
     let(:status) { "pending" }
 
     context "when absent" do
@@ -52,6 +54,7 @@ RSpec.describe Document, type: :model do
   describe "#user" do
     context "when absent" do
       subject(:document) { build(:document, user: nil) }
+
       let(:expected_error) { "must exist" }
 
       it "includes a blank error" do
