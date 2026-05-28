@@ -40,6 +40,8 @@ These have their own schema files (`db/queue_schema.rb`, `db/cache_schema.rb`, `
 
 RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` file requires `spec_helper` automatically. Write factories in `spec/factories/` and model specs in `spec/models/`.
 
+**Every new model must be accompanied by a factory in `spec/factories/` and a model spec in `spec/models/` in the same commit. Never generate a model without its specs.**
+
 ## RSpec style
 - After modifying any spec file, run it with `bundle exec rspec <path>` and fix
   any failures before finishing
@@ -49,6 +51,7 @@ RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` f
 - Nest `describe` blocks by method or concern, `context` blocks by condition
 - Context descriptions start with "when" or "given"
 - Order within a describe/context block: `subject` first, then `let`, then `before`, then examples
+- Always add a blank line after `subject`
 
 ### `let` and `subject`
 
@@ -78,6 +81,7 @@ RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` f
 
 ### Expectations and matchers
 
+- Put expected values (error messages, result strings, etc.) used in assertions into `let` variables — never inline them. For example, use `let(:expected_error) { "can't be blank" }` and `include(expected_error)`, not `include("can't be blank")`
 - One expectation per example when possible
 - Prefer `change { }.by()` over before/after assertions for mutations
 - Use `have_attributes` instead of multiple `eq` expectations on the same object

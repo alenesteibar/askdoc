@@ -1,0 +1,32 @@
+<% content_for :title, "Documents" %>
+
+<h1>Documents</h1>
+
+<% if notice.present? %>
+  <p><%= notice %></p>
+<% end %>
+
+<table>
+  <thead>
+    <tr>
+      <th>Title</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @documents.each do |document| %>
+      <tr>
+        <td><%= document.title %></td>
+        <td><%= document.status %></td>
+        <td>
+          <%= link_to "Show", user_document_path(@user, document) %>
+          <%= link_to "Edit", edit_user_document_path(@user, document) %>
+          <%= button_to "Delete", user_document_path(@user, document), method: :delete, data: { turbo_confirm: "Delete #{document.title}?" } %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<%= link_to "New document", new_user_document_path(@user) %>
