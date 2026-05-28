@@ -1,0 +1,7 @@
+FactoryBot.define do
+  factory :document do
+    title  { Faker::Lorem.sentence }
+    status { "pending" }
+    user
+  end
+end
