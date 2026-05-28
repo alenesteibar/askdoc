@@ -2,6 +2,7 @@
 
 class Document < ApplicationRecord
   belongs_to :user
+  has_one_attached :file
 
   enum :status, { pending: "pending", processing: "processing", processed: "processed", failed: "failed" }
 
