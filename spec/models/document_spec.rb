@@ -65,4 +65,32 @@ RSpec.describe Document, type: :model do
       end
     end
   end
+
+  describe "#file" do
+    subject(:document) { create(:document) }
+
+    it "responds to file" do
+      expect(document).to respond_to(:file)
+    end
+
+    context "when a file is attached" do
+      before do
+        document.file.attach(
+          io: StringIO.new("content"),
+          filename: "test.txt",
+          content_type: "text/plain"
+        )
+      end
+
+      it "is attached" do
+        expect(document.file).to be_attached
+      end
+    end
+
+    context "when no file is attached" do
+      it "is not attached" do
+        expect(document.file).not_to be_attached
+      end
+    end
+  end
 end
