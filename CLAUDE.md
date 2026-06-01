@@ -105,9 +105,38 @@ RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` f
   that depends on them (controller, jobs), with tests in the same commit as that code
 - Run the relevant specs before committing to confirm nothing is broken
 
+## Constants
+
+Extract magic strings and magic numbers into named constants. This applies to things like
+algorithm identifiers (`"HS256"`), JWT claim keys (`"user_id"`), error messages
+(`"Invalid email or password"`), throttle limits, and any other value whose meaning is not
+immediately obvious from context. Place constants in the class or module where they are
+primarily used; if shared across classes, define them in the base class so subclasses
+inherit them.
+
+## Private methods
+
+Extract logic into small, named private methods when the action and the implementation
+detail are distinct things. A `create` action that calls `find_user` and `generate_token`
+is readable on its own; one that inlines `User.find_by(email: params[:email]&.downcase)`
+and `JWT.encode(...)` is not. Name methods after what they do, not how they do it.
+
 ## Linting
 
 RuboCop inherits from `rubocop-rails-omakase` with no project-level overrides — follow that style guide.
+
+Never pad assignments with extra spaces to align `=` signs across lines. Use a single space
+on each side of `=` regardless of neighbouring assignments:
+
+```ruby
+# good
+JWT_ALGORITHM = "HS256"
+JWT_USER_ID_CLAIM = "user_id"
+
+# bad
+JWT_ALGORITHM     = "HS256"
+JWT_USER_ID_CLAIM = "user_id"
+```
 
 ## CI
 
