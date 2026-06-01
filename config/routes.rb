@@ -3,6 +3,13 @@
 Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
+  namespace :api do
+    namespace :v1 do
+      post "auth/token", to: "authentication#create"
+      resources :documents, only: [ :index, :show, :create, :update, :destroy ]
+    end
+  end
+
   resource :session, only: [ :new, :create, :destroy ]
 
   resources :users do
