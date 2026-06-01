@@ -1,0 +1,170 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Api::V1::Documents", type: :request do
+  let(:password) { "supersecretpassword" }
+  let(:user) { create(:user, password: password) }
+  let(:other_user) { create(:user) }
+  let(:document) { create(:document, user: user) }
+  let(:token) do
+    payload = { Api::V1::BaseController::JWT_USER_ID_CLAIM => user.id, exp: Api::V1::AuthenticationController::TOKEN_EXPIRY.from_now.to_i }
+    JWT.encode(payload, Rails.application.secret_key_base, Api::V1::BaseController::JWT_ALGORITHM)
+  end
+  let(:headers) { { "Authorization" => "Bearer #{token}" } }
+  let(:valid_params) { { document: { title: "My Doc", description: "Some text" } } }
+  let(:invalid_params) { { document: { title: "" } } }
+
+  describe "GET /api/v1/documents" do
+    context "when authenticated" do
+      it "returns ok" do
+        get api_v1_documents_path, headers: headers
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "returns data and meta" do
+        get api_v1_documents_path, headers: headers
+        body = response.parsed_body
+        expect(body).to have_key("data")
+        expect(body).to have_key("meta")
+      end
+
+      it "only returns the current user's documents" do
+        document
+        create(:document, user: other_user)
+        get api_v1_documents_path, headers: headers
+        ids = response.parsed_body["data"].map { |d| d["id"] }
+        expect(ids).to eq([ document.id ])
+      end
+    end
+
+    context "when unauthenticated" do
+      it "returns unauthorized" do
+        get api_v1_documents_path
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "GET /api/v1/documents/:id" do
+    context "when authenticated" do
+      it "returns ok" do
+        get api_v1_document_path(document), headers: headers
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "returns the document" do
+        get api_v1_document_path(document), headers: headers
+        expect(response.parsed_body["id"]).to eq(document.id)
+      end
+    end
+
+    context "when the document belongs to another user" do
+      let(:other_document) { create(:document, user: other_user) }
+
+      it "returns not found" do
+        get api_v1_document_path(other_document), headers: headers
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    context "when unauthenticated" do
+      it "returns unauthorized" do
+        get api_v1_document_path(document)
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "POST /api/v1/documents" do
+    context "when authenticated" do
+      context "when params are valid" do
+        it "creates a document" do
+          expect { post api_v1_documents_path, params: valid_params, headers: headers }
+            .to change(Document, :count).by(1)
+        end
+
+        it "returns created" do
+          post api_v1_documents_path, params: valid_params, headers: headers
+          expect(response).to have_http_status(:created)
+        end
+      end
+
+      context "when params are invalid" do
+        it "does not create a document" do
+          expect { post api_v1_documents_path, params: invalid_params, headers: headers }
+            .not_to change(Document, :count)
+        end
+
+        it "returns unprocessable entity" do
+          post api_v1_documents_path, params: invalid_params, headers: headers
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+      end
+    end
+
+    context "when unauthenticated" do
+      it "returns unauthorized" do
+        post api_v1_documents_path, params: valid_params
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "PATCH /api/v1/documents/:id" do
+    context "when authenticated" do
+      context "when params are valid" do
+        it "updates the document" do
+          patch api_v1_document_path(document), params: { document: { title: "Updated" } }, headers: headers
+          expect(document.reload.title).to eq("Updated")
+        end
+
+        it "returns ok" do
+          patch api_v1_document_path(document), params: { document: { title: "Updated" } }, headers: headers
+          expect(response).to have_http_status(:ok)
+        end
+      end
+
+      context "when params are invalid" do
+        it "does not update the document" do
+          expect { patch api_v1_document_path(document), params: invalid_params, headers: headers }
+            .not_to change { document.reload.title }
+        end
+
+        it "returns unprocessable entity" do
+          patch api_v1_document_path(document), params: invalid_params, headers: headers
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+      end
+    end
+
+    context "when unauthenticated" do
+      it "returns unauthorized" do
+        patch api_v1_document_path(document), params: { document: { title: "Updated" } }
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "DELETE /api/v1/documents/:id" do
+    context "when authenticated" do
+      it "destroys the document" do
+        document
+        expect { delete api_v1_document_path(document), headers: headers }
+          .to change(Document, :count).by(-1)
+      end
+
+      it "returns no content" do
+        delete api_v1_document_path(document), headers: headers
+        expect(response).to have_http_status(:no_content)
+      end
+    end
+
+    context "when unauthenticated" do
+      it "returns unauthorized" do
+        delete api_v1_document_path(document)
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+end
