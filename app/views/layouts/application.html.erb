@@ -24,6 +24,11 @@
   </head>
 
   <body>
+    <% if logged_in? %>
+      <nav>
+        <%= link_to "Sign out", session_path, data: { turbo_method: :delete } %>
+      </nav>
+    <% end %>
     <%= yield %>
   </body>
 </html>

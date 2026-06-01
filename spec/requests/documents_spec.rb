@@ -3,7 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Documents", type: :request do
-  let(:user) { create(:user) }
+  let(:password) { "supersecretpassword" }
+  let(:user) { create(:user, password: password) }
   let(:document) { create(:document, user: user) }
   let(:valid_params) do
     { document: { title: "My Doc", description: "Some text" } }
@@ -12,10 +13,20 @@ RSpec.describe "Documents", type: :request do
     { document: { title: "" } }
   end
 
+  before { post session_path, params: { email: user.email, password: password } }
+
   describe "GET /users/:user_id/documents" do
     it "returns ok" do
       get user_documents_path(user)
       expect(response).to have_http_status(:ok)
+    end
+  end
+
+  context "when not logged in" do
+    it "redirects to sign in" do
+      delete session_path
+      get user_documents_path(user)
+      expect(response).to redirect_to(new_session_path)
     end
   end
 
