@@ -20,6 +20,7 @@ module Api
         document = current_api_user.documents.build(document_params)
 
         if document.save
+          DocumentProcessorJob.perform_later(document.id)
           render json: serialize(document), status: :created
         else
           render_validation_errors(document)
