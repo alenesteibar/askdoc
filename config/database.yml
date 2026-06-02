@@ -26,7 +26,8 @@ development:
     database: askdoc_development
   queue:
     <<: *default
-    database: askdoc_development
+    database: askdoc_development_queue
+    migrations_paths: db/queue_migrate
 
 # Warning: The database defined as "test" will be erased and
 # re-generated from your development database when you run "rake".
@@ -37,7 +38,8 @@ test:
     database: askdoc_test
   queue:
     <<: *default
-    database: askdoc_test
+    database: askdoc_test_queue
+    migrations_paths: db/queue_migrate
 
 # As with config/credentials.yml, you never want to store sensitive information,
 # like your database password, in your source code. If your source code is
