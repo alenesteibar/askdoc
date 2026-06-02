@@ -96,6 +96,24 @@ RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` f
 - `valid_params` and `invalid_params` must match exactly what strong parameters permit
 - Call `let` objects explicitly before requests that need them to exist in the DB (let is lazy)
 
+## ActiveJob
+
+- Name jobs as: Verb + Noun + Job (e.g. DocumentProcessorJob, GenerateEmbeddingsJob)
+- One job, one responsibility — chain jobs for multi-step processing
+- Always pass IDs, never objects: `perform_later(@document.id)`
+- Always use `find_by` + return early if nil — never `find` (raises exception)
+- Always declare `discard_on` and `retry_on` explicitly:
+  ```ruby
+  discard_on ActiveRecord::RecordNotFound
+  retry_on StandardError, attempts: 3, wait: :exponential_backoff
+  ```
+- After modifying any job file, run its spec with `bundle exec rspec <path>`
+
+### Testing
+- Test enqueuing in request/controller specs with `have_enqueued_job`
+- Test job logic directly with `JobClass.new.perform(id)`
+- Never test side effects through the controller — test the job in isolation
+
 ## Commit conventions
 
 - Keep commits small and focused — one logical change per commit
