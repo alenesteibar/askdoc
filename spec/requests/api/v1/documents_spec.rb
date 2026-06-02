@@ -38,6 +38,15 @@ RSpec.describe "Api::V1::Documents", type: :request do
       end
     end
 
+    context "when an unexpected error occurs" do
+      before { allow_any_instance_of(Api::V1::DocumentsController).to receive(:index).and_raise(StandardError) }
+
+      it "returns internal server error" do
+        get api_v1_documents_path, headers: headers
+        expect(response).to have_http_status(:internal_server_error)
+      end
+    end
+
     context "when unauthenticated" do
       it "returns unauthorized" do
         get api_v1_documents_path
@@ -105,6 +114,13 @@ RSpec.describe "Api::V1::Documents", type: :request do
           post api_v1_documents_path, params: invalid_params, headers: headers
           expect(response).to have_http_status(:unprocessable_content)
         end
+      end
+    end
+
+    context "when document param is missing" do
+      it "returns bad request" do
+        post api_v1_documents_path, params: {}, headers: headers
+        expect(response).to have_http_status(:bad_request)
       end
     end
 
