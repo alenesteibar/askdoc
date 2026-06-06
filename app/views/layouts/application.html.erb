@@ -22,7 +22,7 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body>
+  <body class="bg-gray-50 min-h-screen">
     <% unless content_for?(:suppress_layout_nav) %>
       <% if logged_in? %>
         <nav class="bg-white border-b border-gray-100">
@@ -38,6 +38,23 @@
         </nav>
       <% end %>
     <% end %>
+
+    <% if notice.present? %>
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div class="bg-green-50 border border-green-200 text-green-800 rounded-lg px-4 py-3 text-sm">
+          <%= notice %>
+        </div>
+      </div>
+    <% end %>
+
+    <% if alert.present? %>
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div class="bg-red-50 border border-red-200 text-red-800 rounded-lg px-4 py-3 text-sm">
+          <%= alert %>
+        </div>
+      </div>
+    <% end %>
+
     <%= yield %>
   </body>
 </html>
