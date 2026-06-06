@@ -1,17 +1,26 @@
 <% content_for :title, @user.name %>
 
-<% if notice.present? %>
-  <p><%= notice %></p>
-<% end %>
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <div class="mb-6">
+    <%= link_to "← Back to users", users_path, class: "text-sm text-gray-500 hover:text-gray-700" %>
+  </div>
 
-<dl>
-  <dt>Name</dt>
-  <dd><%= @user.name %></dd>
+  <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-8 max-w-lg">
+    <div class="flex items-start justify-between mb-6">
+      <h1 class="text-2xl font-bold text-gray-900"><%= @user.name %></h1>
+      <div class="flex items-center gap-3">
+        <%= link_to "Edit", edit_user_path(@user), class: "text-sm font-medium text-gray-500 hover:text-gray-700" %>
+        <%= button_to "Delete", @user, method: :delete,
+            data: { turbo_confirm: "Delete #{@user.name}?" },
+            class: "text-sm font-medium text-red-500 hover:text-red-700 bg-transparent border-0 cursor-pointer p-0" %>
+      </div>
+    </div>
 
-  <dt>Email</dt>
-  <dd><%= @user.email %></dd>
-</dl>
-
-<%= link_to "Edit", edit_user_path(@user) %>
-<%= button_to "Delete", @user, method: :delete, data: { turbo_confirm: "Delete #{@user.name}?" } %>
-<%= link_to "Back to users", users_path %>
+    <dl class="space-y-4">
+      <div>
+        <dt class="text-xs font-medium text-gray-400 uppercase tracking-wide">Email</dt>
+        <dd class="mt-1 text-sm text-gray-900"><%= @user.email %></dd>
+      </div>
+    </dl>
+  </div>
+</div>

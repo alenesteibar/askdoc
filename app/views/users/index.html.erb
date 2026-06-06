@@ -1,33 +1,44 @@
 <% content_for :title, "Users" %>
 
-<h1>Users</h1>
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <div class="flex items-center justify-between mb-8">
+    <h1 class="text-2xl font-bold text-gray-900">Users</h1>
+    <%= link_to "New user", new_user_path, class: "bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700" %>
+  </div>
 
-<% if notice.present? %>
-  <p><%= notice %></p>
-<% end %>
-
-<table>
-  <thead>
-    <tr>
-      <th>Name</th>
-      <th>Email</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    <% @users.each do |user| %>
-      <tr>
-        <td><%= user.name %></td>
-        <td><%= user.email %></td>
-        <td>
-          <%= link_to "Show", user %>
-          <%= link_to "Edit", edit_user_path(user) %>
-          <%= button_to "Delete", user, method: :delete, data: { turbo_confirm: "Delete #{user.name}?" } %>
-        </td>
-      </tr>
-    <% end %>  
-    
-  </tbody>
-</table>
-
-<%= link_to "New user", new_user_path %>
+  <% if @users.empty? %>
+    <div class="text-center py-20 text-gray-400">
+      <p class="text-lg font-medium">No users yet</p>
+      <p class="text-sm mt-1">Create the first one to get started.</p>
+    </div>
+  <% else %>
+    <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-100 bg-gray-50">
+            <th class="text-left px-6 py-3 font-medium text-gray-500">Name</th>
+            <th class="text-left px-6 py-3 font-medium text-gray-500">Email</th>
+            <th class="px-6 py-3"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          <% @users.each do |user| %>
+            <tr class="hover:bg-gray-50">
+              <td class="px-6 py-4 font-medium text-gray-900"><%= user.name %></td>
+              <td class="px-6 py-4 text-gray-500"><%= user.email %></td>
+              <td class="px-6 py-4 text-right">
+                <div class="flex justify-end items-center gap-3">
+                  <%= link_to "View", user, class: "text-indigo-600 hover:text-indigo-800 font-medium" %>
+                  <%= link_to "Edit", edit_user_path(user), class: "text-gray-500 hover:text-gray-700 font-medium" %>
+                  <%= button_to "Delete", user, method: :delete,
+                      data: { turbo_confirm: "Delete #{user.name}?" },
+                      class: "text-red-500 hover:text-red-700 font-medium bg-transparent border-0 cursor-pointer p-0" %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>
