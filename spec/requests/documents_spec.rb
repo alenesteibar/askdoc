@@ -126,4 +126,13 @@ RSpec.describe "Documents", type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  context "when an unexpected error occurs" do
+    before { allow_any_instance_of(DocumentsController).to receive(:index).and_raise(StandardError) }
+
+    it "returns internal server error" do
+      get user_documents_path(user)
+      expect(response).to have_http_status(:internal_server_error)
+    end
+  end
 end
