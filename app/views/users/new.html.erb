@@ -1,7 +1,19 @@
-<% content_for :title, "New user" %>
+<% content_for :title, "Create account" %>
+<% content_for :suppress_layout_nav, true %>
 
-<h1>New user</h1>
+<div class="min-h-screen bg-gray-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+  <div class="sm:mx-auto sm:w-full sm:max-w-md">
+    <div class="text-center mb-8">
+      <%= link_to root_path, class: "text-2xl font-bold text-indigo-600" do %>AskDoc<% end %>
+      <h1 class="mt-4 text-2xl font-bold text-gray-900">Create your account</h1>
+      <p class="mt-2 text-sm text-gray-500">
+        Already have an account?
+        <%= link_to "Sign in", new_session_path, class: "font-medium text-indigo-600 hover:text-indigo-500" %>
+      </p>
+    </div>
 
-<%= render "form", user: @user %>
-
-<%= link_to "Back to users", users_path %>
+    <div class="bg-white py-8 px-6 shadow-sm rounded-xl border border-gray-100">
+      <%= render "form", user: @user %>
+    </div>
+  </div>
+</div>
