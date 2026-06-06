@@ -12,9 +12,23 @@ RSpec.describe "Users", type: :request do
   end
 
   describe "GET /users" do
-    it "returns ok" do
-      get users_path
-      expect(response).to have_http_status(:ok)
+    context "when not logged in" do
+      it "redirects to sign in" do
+        get users_path
+        expect(response).to redirect_to(new_session_path)
+      end
+    end
+
+    context "when logged in" do
+      let(:password) { "supersecretpassword" }
+      let(:logged_in_user) { create(:user, password: password) }
+
+      before { post session_path, params: { email: logged_in_user.email, password: password } }
+
+      it "redirects to own documents" do
+        get users_path
+        expect(response).to redirect_to(user_documents_path(logged_in_user))
+      end
     end
   end
 
@@ -38,9 +52,9 @@ RSpec.describe "Users", type: :request do
         expect { post users_path, params: valid_params }.to change(User, :count).by(1)
       end
 
-      it "redirects to the new user" do
+      it "redirects to the new user's documents" do
         post users_path, params: valid_params
-        expect(response).to redirect_to(user_path(User.last))
+        expect(response).to redirect_to(user_documents_path(User.last))
       end
     end
 
