@@ -1,20 +1,33 @@
 <% content_for :title, @document.title %>
 
-<% if notice.present? %>
-  <p><%= notice %></p>
-<% end %>
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <div class="mb-6">
+    <%= link_to "← Back to documents", user_documents_path(@user), class: "text-sm text-gray-500 hover:text-gray-700" %>
+  </div>
 
-<dl>
-  <dt>Title</dt>
-  <dd><%= @document.title %></dd>
+  <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-8 max-w-2xl">
+    <div class="flex items-start justify-between mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-gray-900"><%= @document.title %></h1>
+        <div class="mt-2">
+          <%= render "status_badge", status: @document.status %>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 ml-4 shrink-0">
+        <%= link_to "Edit", edit_user_document_path(@user, @document), class: "text-sm font-medium text-gray-500 hover:text-gray-700" %>
+        <%= button_to "Delete", user_document_path(@user, @document), method: :delete,
+            data: { turbo_confirm: "Delete #{@document.title}?" },
+            class: "text-sm font-medium text-red-500 hover:text-red-700 bg-transparent border-0 cursor-pointer p-0" %>
+      </div>
+    </div>
 
-  <dt>Description</dt>
-  <dd><%= @document.description %></dd>
-
-  <dt>Status</dt>
-  <dd><%= @document.status %></dd>
-</dl>
-
-<%= link_to "Edit", edit_user_document_path(@user, @document) %>
-<%= button_to "Delete", user_document_path(@user, @document), method: :delete, data: { turbo_confirm: "Delete #{@document.title}?" } %>
-<%= link_to "Back to documents", user_documents_path(@user) %>
+    <% if @document.description.present? %>
+      <dl>
+        <div>
+          <dt class="text-xs font-medium text-gray-400 uppercase tracking-wide">Description</dt>
+          <dd class="mt-1 text-sm text-gray-700 leading-relaxed"><%= @document.description %></dd>
+        </div>
+      </dl>
+    <% end %>
+  </div>
+</div>
