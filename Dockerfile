@@ -81,4 +81,5 @@ FROM build AS development
 ENV BUNDLE_WITHOUT="" \
     RAILS_ENV="development"
 RUN bundle install
+ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 CMD ["bin/rails", "server", "-b", "0.0.0.0"]
