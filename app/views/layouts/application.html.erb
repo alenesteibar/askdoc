@@ -28,7 +28,7 @@
         <nav class="bg-white border-b border-gray-100">
           <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16 items-center">
-              <span class="text-xl font-bold text-indigo-600">AskDoc</span>
+              <%= link_to "AskDoc", user_documents_path(current_user), class: "text-xl font-bold text-indigo-600 hover:text-indigo-700" %>
               <div class="flex items-center gap-4">
                 <span class="text-sm text-gray-600"><%= current_user.name %></span>
                 <%= link_to "Sign out", session_path, data: { turbo_method: :delete }, class: "text-sm font-medium text-gray-600 hover:text-gray-900" %>
