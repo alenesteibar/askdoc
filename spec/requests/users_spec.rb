@@ -100,4 +100,11 @@ RSpec.describe "Users", type: :request do
       expect(response).to redirect_to(users_path)
     end
   end
+
+  context "when user is not found" do
+    it "returns not found" do
+      get user_path(id: 0)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end

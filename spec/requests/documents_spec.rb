@@ -112,4 +112,18 @@ RSpec.describe "Documents", type: :request do
       expect(response).to redirect_to(user_documents_path(user))
     end
   end
+
+  context "when user is not found" do
+    it "returns not found" do
+      get user_documents_path(user_id: 0)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  context "when document is not found" do
+    it "returns not found" do
+      get user_document_path(user, id: 0)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end
