@@ -38,7 +38,7 @@ class DocumentsController < ApplicationController
 
   def destroy
     @document.destroy
-    redirect_to user_documents_path(@user), notice: "Document was successfully deleted."
+    redirect_to user_documents_path(@user), status: :see_other, notice: "Document was successfully deleted."
   end
 
   private
