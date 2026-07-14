@@ -28,7 +28,7 @@ ENV RAILS_ENV="production" \
     LD_PRELOAD="/usr/local/lib/libjemalloc.so"
 
 # Throw-away build stage to reduce size of final image
-FROM base AS build
+FROM base AS production-build
 
 # Install packages needed to build gems
 RUN apt-get update -qq && \
