@@ -51,7 +51,12 @@ test:
 # for a full overview on how database connection configuration can be specified.
 #
 production:
-  <<: *default
-  database: askdoc_production
-  username: askdoc
-  password: <%= ENV["ASKDOC_DATABASE_PASSWORD"] %>
+  primary:
+    <<: *default
+    host: <%= ENV["DB_HOST"] %>
+    port: <%= ENV.fetch("DB_PORT", "5432") %>
+    database: askdoc_production
+    username: askdoc_admin
+    password: <%= ENV["DB_PASSWORD"] %>
+    sslmode: verify-full
+    sslrootcert: <%= Rails.root.join("config", "global-bundle.pem").to_s %>
