@@ -66,8 +66,8 @@ RUN groupadd --system --gid 1000 rails && \
 USER 1000:1000
 
 # Copy built artifacts: gems, application
-COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
-COPY --chown=rails:rails --from=build /rails /rails
+COPY --chown=rails:rails --from=production-build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
+COPY --chown=rails:rails --from=production-build /rails /rails
 
 # Entrypoint prepares the database.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
@@ -77,7 +77,7 @@ EXPOSE 80
 CMD ["./bin/thrust", "./bin/rails", "server"]
 
 # Development stage — installs all gems (including dev/test) and runs without Thruster
-FROM build AS development
+FROM production-build AS development
 ENV BUNDLE_WITHOUT="" \
     RAILS_ENV="development"
 RUN bundle install
