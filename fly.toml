@@ -4,7 +4,6 @@ console_command = '/rails/bin/rails console'
 
 [env]
   RAILS_ENV = "production"
-  APP_DOMAIN = "askdoc.alenesteibar.com"
 
 [build]
 
@@ -27,3 +26,10 @@ console_command = '/rails/bin/rails console'
   memory = '256mb'
   cpus = 1
   memory_mb = 256
+  processes = ['app']
+
+[[vm]]
+  memory = '512mb'
+  cpus = 1
+  memory_mb = 512
+  processes = ['solidq']
