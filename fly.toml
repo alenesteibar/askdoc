@@ -1,0 +1,28 @@
+app = 'askdoc-alen-esteibar'
+primary_region = 'cdg'
+console_command = '/rails/bin/rails console'
+
+[env]
+  RAILS_ENV = "production"
+
+[build]
+
+[deploy]
+  release_command = './bin/rails db:prepare'
+
+[processes]
+  app = './bin/thrust ./bin/rails server'
+  solidq = 'bundle exec rake solid_queue:start'
+
+[http_service]
+  internal_port = 80
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+[[vm]]
+  memory = '256mb'
+  cpus = 1
+  memory_mb = 256
