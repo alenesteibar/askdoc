@@ -4,6 +4,7 @@ console_command = '/rails/bin/rails console'
 
 [env]
   RAILS_ENV = "production"
+  APP_DOMAIN = "askdoc.alenesteibar.com"
 
 [build]
 
