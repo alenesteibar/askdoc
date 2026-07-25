@@ -54,4 +54,3 @@ production:
   primary:
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
-    database: askdoc_production
