@@ -1,25 +1,18 @@
-# fly.toml app configuration file generated for askdoc-alen-esteibar on 2026-07-23T17:50:53+02:00
-#
-# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
-#
-
 app = 'askdoc-alen-esteibar'
 primary_region = 'cdg'
 console_command = '/rails/bin/rails console'
 
 [build]
+
 [deploy]
   release_command = './bin/rails db:prepare'
 
-[env]
-  PORT = '8080'
-
 [processes]
-  app = './bin/rails server'
+  app = './bin/thrust ./bin/rails server'
   solidq = 'bundle exec rake solid_queue:start'
 
 [http_service]
-  internal_port = 8080
+  internal_port = 80
   force_https = true
   auto_stop_machines = 'stop'
   auto_start_machines = true
