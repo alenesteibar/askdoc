@@ -2,6 +2,9 @@ app = 'askdoc-alen-esteibar'
 primary_region = 'cdg'
 console_command = '/rails/bin/rails console'
 
+[env]
+  RAILS_ENV = "production"
+
 [build]
 
 [deploy]

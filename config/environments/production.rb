@@ -81,7 +81,6 @@ Rails.application.configure do
   config.active_record.attributes_for_inspect = [ :id ]
 
   # Enable DNS rebinding protection and other `Host` header attacks.
-  # Hosts are injected via ECS Task Definition environment variables — fill in before first deploy.
   config.hosts << ENV.fetch("ALB_DNS", nil) if ENV["ALB_DNS"].present?
   config.hosts << ENV.fetch("APP_DOMAIN", nil) if ENV["APP_DOMAIN"].present?
 
