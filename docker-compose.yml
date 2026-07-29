@@ -10,7 +10,6 @@ services:
       - .:/rails
     depends_on:
       - db
-    env_file: .env
 
   worker:
     build:
@@ -21,7 +20,6 @@ services:
       - .:/rails
     depends_on:
       - db
-    env_file: .env
     restart: on-failure
 
   db:
