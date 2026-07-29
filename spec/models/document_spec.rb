@@ -92,5 +92,38 @@ RSpec.describe Document, type: :model do
         expect(document.file).not_to be_attached
       end
     end
+
+    describe "content type" do
+      subject(:document) { build(:document) }
+
+      context "when content type is text/plain" do
+        before do
+          document.file.attach(io: StringIO.new("hello"), filename: "doc.txt", content_type: "text/plain")
+        end
+
+        it { is_expected.to be_valid }
+      end
+
+      context "when content type is text/markdown" do
+        before do
+          document.file.attach(io: StringIO.new("# hello"), filename: "doc.md", content_type: "text/markdown")
+        end
+
+        it { is_expected.to be_valid }
+      end
+
+      context "when content type is not allowed" do
+        let(:expected_error) { "has an invalid content type" }
+
+        before do
+          document.file.attach(io: StringIO.new("%PDF-1.4"), filename: "doc.pdf", content_type: "application/pdf")
+        end
+
+        it "includes a content type error" do
+          document.valid?
+          expect(document.errors[:file]).to include(expected_error)
+        end
+      end
+    end
   end
 end
