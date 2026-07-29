@@ -60,6 +60,12 @@ RSpec.describe Document, type: :model do
     end
   end
 
+  describe "#embedding" do
+    it "responds to nearest_neighbors" do
+      expect(document).to respond_to(:nearest_neighbors)
+    end
+  end
+
   describe "#user" do
     context "when absent" do
       subject(:document) { build(:document, user: nil) }
