@@ -23,7 +23,7 @@ services:
     restart: on-failure
 
   db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg18
     environment:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: askdoc_development
