@@ -145,6 +145,9 @@ RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` f
   before its views exist is broken. Add dependencies first (views, models) then the code
   that depends on them (controller, jobs), with tests in the same commit as that code
 - Run the relevant specs before committing to confirm nothing is broken
+- Never create a separate commit just to refactor or clean up code you wrote in the previous
+  commit — fold it in. A "fix typo", "extract method", or "small refactor" commit right after
+  the original is noise. Get it right in the same commit
 
 ## Constants
 
