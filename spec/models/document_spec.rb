@@ -96,28 +96,28 @@ RSpec.describe Document, type: :model do
     describe "content type" do
       subject(:document) { build(:document) }
 
-      context "when content type is text/plain" do
-        before do
-          document.file.attach(io: StringIO.new("hello"), filename: "doc.txt", content_type: "text/plain")
-        end
+      let(:content_type) { "text/plain" }
+      let(:filename) { "doc.txt" }
 
+      before do
+        document.file.attach(io: StringIO.new("hello"), filename: filename, content_type: content_type)
+      end
+
+      context "when content type is text/plain" do
         it { is_expected.to be_valid }
       end
 
       context "when content type is text/markdown" do
-        before do
-          document.file.attach(io: StringIO.new("# hello"), filename: "doc.md", content_type: "text/markdown")
-        end
+        let(:content_type) { "text/markdown" }
+        let(:filename) { "doc.md" }
 
         it { is_expected.to be_valid }
       end
 
       context "when content type is not allowed" do
+        let(:content_type) { "application/pdf" }
+        let(:filename) { "doc.pdf" }
         let(:expected_error) { "has an invalid content type" }
-
-        before do
-          document.file.attach(io: StringIO.new("%PDF-1.4"), filename: "doc.pdf", content_type: "application/pdf")
-        end
 
         it "includes a content type error" do
           document.valid?

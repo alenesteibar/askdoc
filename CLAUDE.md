@@ -78,6 +78,29 @@ RSpec + FactoryBot + Faker. System tests use Capybara + Selenium. The `.rspec` f
 - Factory traits over creating variants inline
 - `before` blocks only for setup, never for assertions
 - Use `shared_examples` for repeated behavior across models; keep them in `spec/support/shared_examples/`
+- When multiple contexts repeat the same `before` block with minor variations, extract it to the
+  enclosing `describe` and use `let` for the parts that vary across contexts:
+
+  ```ruby
+  describe "content type" do
+    let(:content_type) { "text/plain" }
+    let(:filename) { "doc.txt" }
+
+    before { document.file.attach(io: StringIO.new("hello"), filename: filename, content_type: content_type) }
+
+    context "when content type is text/plain" do
+      it { is_expected.to be_valid }
+    end
+
+    context "when content type is not allowed" do
+      let(:content_type) { "application/pdf" }
+      let(:filename) { "doc.pdf" }
+
+      it "is invalid" do ...
+      end
+    end
+  end
+  ```
 
 ### Expectations and matchers
 
