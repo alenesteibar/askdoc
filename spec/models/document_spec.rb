@@ -53,6 +53,12 @@ RSpec.describe Document, type: :model do
     end
   end
 
+  describe "after_create_commit" do
+    it "enqueues SummarizeDocumentJob" do
+      expect { create(:document) }.to have_enqueued_job(SummarizeDocumentJob)
+    end
+  end
+
   describe "#user" do
     context "when absent" do
       subject(:document) { build(:document, user: nil) }
