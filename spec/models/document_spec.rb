@@ -54,8 +54,9 @@ RSpec.describe Document, type: :model do
   end
 
   describe "after_create_commit" do
-    it "enqueues SummarizeDocumentJob" do
-      expect { create(:document) }.to have_enqueued_job(SummarizeDocumentJob)
+    it "enqueues SummarizeDocumentJob with the document id" do
+      document = create(:document)
+      expect(SummarizeDocumentJob).to have_been_enqueued.with(document.id)
     end
   end
 

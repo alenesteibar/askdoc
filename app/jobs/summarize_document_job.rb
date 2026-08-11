@@ -4,6 +4,7 @@ class SummarizeDocumentJob < ApplicationJob
   CONTENT_TRUNCATION_LIMIT = 8000
   SUMMARY_MODEL = "claude-sonnet-4-6"
   SUMMARY_TEMPERATURE = 0.2
+  SUMMARY_UNAVAILABLE = "Could not generate summary"
   SYSTEM_PROMPT = <<~PROMPT.freeze
     You are an assistant that summarizes documents. Write a summary of no
     more than 80 words in English, objective and without opinions. Use only
@@ -16,15 +17,15 @@ class SummarizeDocumentJob < ApplicationJob
 
   queue_as :default
 
-  discard_on ActiveRecord::RecordNotFound
   retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff
+  retry_on StandardError, attempts: 3, wait: :exponential_backoff
 
   def perform(document_id)
     document = Document.find_by(id: document_id)
     return if document.nil?
 
     content = download_content(document)
-    return if content.blank?
+    return document.update!(summary: SUMMARY_UNAVAILABLE) if content.blank?
 
     document.update!(summary: summarize(content))
   end

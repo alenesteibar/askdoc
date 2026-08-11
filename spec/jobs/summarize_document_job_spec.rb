@@ -74,10 +74,16 @@ RSpec.describe SummarizeDocumentJob, type: :job do
 
     context "when the file has no content" do
       let(:content) { "" }
+      let(:expected_summary) { SummarizeDocumentJob::SUMMARY_UNAVAILABLE }
 
       it "does not call RubyLLM.chat" do
         perform
         expect(RubyLLM).not_to have_received(:chat)
+      end
+
+      it "sets summary to the unavailable message" do
+        perform
+        expect(document.reload.summary).to eq(expected_summary)
       end
     end
   end
