@@ -2,6 +2,18 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Development environment
+
+Everything runs in Docker Compose. Never run `bin/rails`, `bin/rspec`, or any other Rails command directly against the local machine — always use `docker compose run --rm`:
+
+```bash
+docker compose up -d                                           # start all services
+docker compose run --rm web bin/rails db:migrate
+docker compose run --rm web bin/rspec
+```
+
+The `.env` `DATABASE_URL` points to the `db` Docker service and will not resolve locally.
+
 ## Commands
 
 ```bash

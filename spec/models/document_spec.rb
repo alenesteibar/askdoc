@@ -58,6 +58,17 @@ RSpec.describe Document, type: :model do
       document = create(:document)
       expect(SummarizeDocumentJob).to have_been_enqueued.with(document.id)
     end
+
+    it "enqueues GenerateEmbeddingJob with the document id" do
+      document = create(:document)
+      expect(GenerateEmbeddingJob).to have_been_enqueued.with(document.id)
+    end
+  end
+
+  describe "#embedding" do
+    it "responds to nearest_neighbors" do
+      expect(document).to respond_to(:nearest_neighbors)
+    end
   end
 
   describe "#user" do
