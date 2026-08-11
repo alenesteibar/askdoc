@@ -29,5 +29,14 @@
         </div>
       </dl>
     <% end %>
+
+    <div class="mt-6 pt-6 border-t border-gray-100">
+      <h2 class="text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">Summary</h2>
+      <% if @document.summary.present? %>
+        <p class="text-sm text-gray-700 leading-relaxed"><%= @document.summary %></p>
+      <% else %>
+        <p class="text-sm text-gray-400 italic">Generating summary…</p>
+      <% end %>
+    </div>
   </div>
 </div>
