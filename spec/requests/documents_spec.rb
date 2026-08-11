@@ -22,6 +22,76 @@ RSpec.describe "Documents", type: :request do
     end
   end
 
+  describe "GET /users/:user_id/documents (semantic search)" do
+    let(:query) { "machine learning" }
+    let(:query_vector) { Array.new(1536, 0.1) }
+    let(:embedding) { Array.new(1536, 0.9) }
+
+    before do
+      allow(RubyLLM).to receive(:embed)
+        .and_return(instance_double(RubyLLM::Embedding, vectors: query_vector))
+    end
+
+    context "when query is blank" do
+      it "does not call RubyLLM.embed" do
+        get user_documents_path(user)
+        expect(RubyLLM).not_to have_received(:embed)
+      end
+
+      it "returns ok" do
+        get user_documents_path(user)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when query is present" do
+      let!(:document_with_embedding) { create(:document, user: user, embedding: embedding) }
+
+      it "returns ok" do
+        get user_documents_path(user), params: { query: query }
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "embeds the query string" do
+        get user_documents_path(user), params: { query: query }
+        expect(RubyLLM).to have_received(:embed).with(query)
+      end
+
+      it "excludes documents without an embedding" do
+        document_without_embedding = create(:document, user: user)
+        get user_documents_path(user), params: { query: query }
+        expect(response.body).not_to include(document_without_embedding.title)
+      end
+
+      it "does not include another user's documents" do
+        other_user = create(:user)
+        other_document = create(:document, user: other_user, embedding: embedding)
+        get user_documents_path(user), params: { query: query }
+        expect(response.body).not_to include(other_document.title)
+      end
+
+      context "when multiple documents have embeddings" do
+        let(:query_vector) { [ 1.0 ] + Array.new(1535, 0.0) }
+        let!(:closer) { create(:document, user: user, embedding: [ 1.0 ] + Array.new(1535, 0.0)) }
+        let!(:farther) { create(:document, user: user, embedding: [ 0.0, 1.0 ] + Array.new(1534, 0.0)) }
+
+        it "returns results ordered by cosine distance ascending" do
+          get user_documents_path(user), params: { query: query }
+          expect(response.body.index(closer.title)).to be < response.body.index(farther.title)
+        end
+      end
+    end
+
+    context "when the embed call fails" do
+      before { allow(RubyLLM).to receive(:embed).and_raise(RubyLLM::Error) }
+
+      it "returns ok" do
+        get user_documents_path(user), params: { query: query }
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
+
   context "when not logged in" do
     it "redirects to sign in" do
       delete session_path
