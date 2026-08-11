@@ -6,7 +6,16 @@ class DocumentsController < ApplicationController
   before_action :set_document, only: [ :show, :edit, :update, :destroy ]
 
   def index
-    @documents = @user.documents
+    if params[:query].present?
+      @query = params[:query]
+      @documents = search_documents(@query)
+    else
+      @documents = current_user.documents
+    end
+  rescue RubyLLM::Error
+    @query = nil
+    @documents = current_user.documents
+    flash.now[:alert] = "Search is temporarily unavailable. Showing all documents."
   end
 
   def show
@@ -42,6 +51,14 @@ class DocumentsController < ApplicationController
   end
 
   private
+
+  def search_documents(query)
+    query_vector = RubyLLM.embed(query).vectors
+    current_user.documents
+                .where.not(embedding: nil)
+                .nearest_neighbors(:embedding, query_vector, distance: :cosine)
+                .limit(10)
+  end
 
   def set_user
     @user = User.find(params[:user_id])
