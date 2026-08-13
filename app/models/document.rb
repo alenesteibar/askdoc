@@ -13,6 +13,7 @@ class Document < ApplicationRecord
 
   after_create_commit -> { SummarizeDocumentJob.perform_later(id) }
   after_create_commit -> { GenerateEmbeddingJob.perform_later(id) }
+  after_create_commit -> { ChunkDocumentJob.perform_later(id) }
 
   validates :title, presence: true
   validates :status, presence: true

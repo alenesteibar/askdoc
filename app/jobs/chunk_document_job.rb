@@ -1,0 +1,38 @@
+# frozen_string_literal: true
+
+class ChunkDocumentJob < ApplicationJob
+  queue_as :default
+
+  discard_on ActiveRecord::RecordNotFound
+  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff
+  retry_on StandardError, attempts: 3, wait: :exponential_backoff
+
+  def perform(document_id)
+    document = Document.find_by(id: document_id)
+    return if document.nil?
+
+    content = document.file.download
+    return if content.blank?
+
+    chunks = TextChunker.new(content).call
+    return if chunks.empty?
+
+    embeddings = embed(chunks)
+    replace_chunks(document, chunks, embeddings)
+  end
+
+  private
+
+  def embed(chunks)
+    RubyLLM.embed(chunks).vectors
+  end
+
+  def replace_chunks(document, chunks, embeddings)
+    Document.transaction do
+      document.document_chunks.delete_all
+      chunks.each_with_index do |text, position|
+        document.document_chunks.create!(content: text, embedding: embeddings[position], position: position)
+      end
+    end
+  end
+end

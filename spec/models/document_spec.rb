@@ -63,6 +63,11 @@ RSpec.describe Document, type: :model do
       document = create(:document)
       expect(GenerateEmbeddingJob).to have_been_enqueued.with(document.id)
     end
+
+    it "enqueues ChunkDocumentJob with the document id" do
+      document = create(:document)
+      expect(ChunkDocumentJob).to have_been_enqueued.with(document.id)
+    end
   end
 
   describe "#embedding" do
