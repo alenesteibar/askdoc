@@ -5,6 +5,7 @@ class Document < ApplicationRecord
 
   belongs_to :user
   has_one_attached :file
+  has_many :document_chunks, dependent: :destroy
 
   has_neighbors :embedding
 
