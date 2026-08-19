@@ -25,7 +25,7 @@ RSpec.describe "Documents", type: :request do
   describe "GET /users/:user_id/documents (semantic search)" do
     let(:query) { "machine learning" }
     let(:query_vector) { Array.new(1536, 0.1) }
-    let(:embedding) { Array.new(1536, 0.9) }
+    let(:chunk_embedding) { Array.new(1536, 0.9) }
 
     before do
       allow(RubyLLM).to receive(:embed)
@@ -45,7 +45,8 @@ RSpec.describe "Documents", type: :request do
     end
 
     context "when query is present" do
-      let!(:document_with_embedding) { create(:document, user: user, embedding: embedding) }
+      let(:document_with_chunk) { create(:document, user: user) }
+      let!(:matching_chunk) { create(:document_chunk, document: document_with_chunk, embedding: chunk_embedding) }
 
       it "returns ok" do
         get user_documents_path(user), params: { query: query }
@@ -57,27 +58,47 @@ RSpec.describe "Documents", type: :request do
         expect(RubyLLM).to have_received(:embed).with(query)
       end
 
-      it "excludes documents without an embedding" do
-        document_without_embedding = create(:document, user: user)
+      it "includes the matching document's title" do
         get user_documents_path(user), params: { query: query }
-        expect(response.body).not_to include(document_without_embedding.title)
+        expect(response.body).to include(document_with_chunk.title)
+      end
+
+      it "includes the matching chunk's content as a snippet" do
+        get user_documents_path(user), params: { query: query }
+        expect(response.body).to include(matching_chunk.content[0, 20])
+      end
+
+      it "excludes documents with no embedded chunks" do
+        document_without_chunks = create(:document, user: user)
+        get user_documents_path(user), params: { query: query }
+        expect(response.body).not_to include(document_without_chunks.title)
       end
 
       it "does not include another user's documents" do
         other_user = create(:user)
-        other_document = create(:document, user: other_user, embedding: embedding)
+        other_document = create(:document, user: other_user)
         get user_documents_path(user), params: { query: query }
         expect(response.body).not_to include(other_document.title)
       end
 
-      context "when multiple documents have embeddings" do
-        let(:query_vector) { [ 1.0 ] + Array.new(1535, 0.0) }
-        let!(:closer) { create(:document, user: user, embedding: [ 1.0 ] + Array.new(1535, 0.0)) }
-        let!(:farther) { create(:document, user: user, embedding: [ 0.0, 1.0 ] + Array.new(1534, 0.0)) }
+      it "does not include another user's documents via chunk join" do
+        other_user = create(:user)
+        other_document = create(:document, user: other_user)
+        create(:document_chunk, document: other_document, embedding: chunk_embedding)
+        get user_documents_path(user), params: { query: query }
+        expect(response.body).not_to include(other_document.title)
+      end
 
-        it "returns results ordered by cosine distance ascending" do
+      context "when multiple documents have embedded chunks" do
+        let(:query_vector) { [ 1.0 ] + Array.new(1535, 0.0) }
+        let(:closer_doc) { create(:document, user: user) }
+        let(:farther_doc) { create(:document, user: user) }
+        let!(:closer_chunk) { create(:document_chunk, document: closer_doc, embedding: [ 1.0 ] + Array.new(1535, 0.0)) }
+        let!(:farther_chunk) { create(:document_chunk, document: farther_doc, embedding: [ 0.0, 1.0 ] + Array.new(1534, 0.0)) }
+
+        it "returns results ordered by chunk cosine distance ascending" do
           get user_documents_path(user), params: { query: query }
-          expect(response.body.index(closer.title)).to be < response.body.index(farther.title)
+          expect(response.body.index(closer_doc.title)).to be < response.body.index(farther_doc.title)
         end
       end
     end
