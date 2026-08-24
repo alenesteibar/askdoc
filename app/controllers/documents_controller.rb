@@ -8,7 +8,7 @@ class DocumentsController < ApplicationController
   def index
     if params[:query].present?
       @query = params[:query]
-      @documents = search_documents(@query)
+      @chunks = search_documents(@query)
     else
       @documents = current_user.documents
     end
@@ -54,10 +54,15 @@ class DocumentsController < ApplicationController
 
   def search_documents(query)
     query_vector = RubyLLM.embed(query).vectors
-    current_user.documents
-                .where.not(embedding: nil)
-                .nearest_neighbors(:embedding, query_vector, distance: :cosine)
-                .limit(10)
+    DocumentChunk
+      .includes(:document)
+      .where(documents: { user: current_user })
+      .where.not(embedding: nil)
+      .nearest_neighbors(:embedding, query_vector, distance: :cosine)
+      .limit(30)
+      .to_a
+      .uniq(&:document_id)
+      .first(10)
   end
 
   def set_user
