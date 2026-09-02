@@ -65,6 +65,18 @@ RSpec.describe Document, type: :model do
     end
   end
 
+  describe "#best_chunk" do
+    it "defaults to nil" do
+      expect(document.best_chunk).to be_nil
+    end
+
+    it "can be assigned" do
+      chunk = build(:document_chunk)
+      document.best_chunk = chunk
+      expect(document.best_chunk).to eq(chunk)
+    end
+  end
+
   describe "#user" do
     context "when absent" do
       subject(:document) { build(:document, user: nil) }
