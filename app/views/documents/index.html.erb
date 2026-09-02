@@ -28,9 +28,6 @@
         <thead>
           <tr class="border-b border-gray-100 bg-gray-50">
             <th class="text-left px-6 py-3 font-medium text-gray-500">Title</th>
-            <% if @query.present? %>
-              <th class="text-left px-6 py-3 font-medium text-gray-500">Distance</th>
-            <% end %>
             <th class="text-left px-6 py-3 font-medium text-gray-500">Status</th>
             <th class="px-6 py-3"></th>
           </tr>
@@ -38,10 +35,12 @@
         <tbody class="divide-y divide-gray-100">
           <% @documents.each do |document| %>
             <tr class="hover:bg-gray-50">
-              <td class="px-6 py-4 font-medium text-gray-900"><%= document.title %></td>
-              <% if @query.present? %>
-                <td class="px-6 py-4 text-gray-400 font-mono text-xs"><%= document.neighbor_distance.round(4) %></td>
-              <% end %>
+              <td class="px-6 py-4 text-gray-900">
+                <p class="font-medium"><%= document.title %></p>
+                <% if document.best_chunk %>
+                  <p class="text-xs text-gray-400 mt-1"><%= document.best_chunk.content.truncate(150) %></p>
+                <% end %>
+              </td>
               <td class="px-6 py-4">
                 <%= render "status_badge", status: document.status %>
               </td>

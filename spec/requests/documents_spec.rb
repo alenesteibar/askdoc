@@ -25,7 +25,6 @@ RSpec.describe "Documents", type: :request do
   describe "GET /users/:user_id/documents (semantic search)" do
     let(:query) { "machine learning" }
     let(:query_vector) { Array.new(1536, 0.1) }
-    let(:embedding) { Array.new(1536, 0.9) }
 
     before do
       allow(RubyLLM).to receive(:embed)
@@ -45,7 +44,11 @@ RSpec.describe "Documents", type: :request do
     end
 
     context "when query is present" do
-      let!(:document_with_embedding) { create(:document, user: user, embedding: embedding) }
+      let!(:document_with_chunk) do
+        doc = create(:document, user: user)
+        create(:document_chunk, document: doc, embedding: Array.new(1536, 0.9))
+        doc
+      end
 
       it "returns ok" do
         get user_documents_path(user), params: { query: query }
@@ -57,27 +60,57 @@ RSpec.describe "Documents", type: :request do
         expect(RubyLLM).to have_received(:embed).with(query)
       end
 
-      it "excludes documents without an embedding" do
-        document_without_embedding = create(:document, user: user)
+      it "excludes documents without chunk embeddings" do
+        document_without_chunks = create(:document, user: user)
         get user_documents_path(user), params: { query: query }
-        expect(response.body).not_to include(document_without_embedding.title)
+        expect(response.body).not_to include(document_without_chunks.title)
       end
 
       it "does not include another user's documents" do
         other_user = create(:user)
-        other_document = create(:document, user: other_user, embedding: embedding)
+        other_document = create(:document, user: other_user)
+        create(:document_chunk, document: other_document, embedding: Array.new(1536, 0.9))
         get user_documents_path(user), params: { query: query }
         expect(response.body).not_to include(other_document.title)
       end
 
-      context "when multiple documents have embeddings" do
+      context "when multiple documents have chunk embeddings" do
         let(:query_vector) { [ 1.0 ] + Array.new(1535, 0.0) }
-        let!(:closer) { create(:document, user: user, embedding: [ 1.0 ] + Array.new(1535, 0.0)) }
-        let!(:farther) { create(:document, user: user, embedding: [ 0.0, 1.0 ] + Array.new(1534, 0.0)) }
+        let!(:closer) do
+          doc = create(:document, user: user)
+          create(:document_chunk, document: doc, embedding: [ 1.0 ] + Array.new(1535, 0.0))
+          doc
+        end
+        let!(:farther) do
+          doc = create(:document, user: user)
+          create(:document_chunk, document: doc, embedding: [ 0.0, 1.0 ] + Array.new(1534, 0.0))
+          doc
+        end
 
         it "returns results ordered by cosine distance ascending" do
           get user_documents_path(user), params: { query: query }
-          expect(response.body.index(closer.title)).to be < response.body.index(farther.title)
+          titles = Nokogiri::HTML(response.body).css("tbody tr td:first-child p:first-child").map { |td| td.text.strip }
+          expect(titles.index(closer.title)).to be < titles.index(farther.title)
+        end
+      end
+
+      context "when one document has more chunks than the per-document limit" do
+        let(:query_vector) { [ 1.0 ] + Array.new(1535, 0.0) }
+        let!(:dominant_doc) do
+          doc = create(:document, user: user)
+          11.times { create(:document_chunk, document: doc, embedding: [ 1.0 ] + Array.new(1535, 0.0)) }
+          doc
+        end
+        let!(:other_doc) do
+          doc = create(:document, user: user)
+          create(:document_chunk, document: doc, embedding: [ 0.5 ] + Array.new(1535, 0.0))
+          doc
+        end
+
+        it "still includes the other document in results" do
+          get user_documents_path(user), params: { query: query }
+          titles = Nokogiri::HTML(response.body).css("tbody tr td:first-child p:first-child").map { |td| td.text.strip }
+          expect(titles).to include(other_doc.title)
         end
       end
     end
