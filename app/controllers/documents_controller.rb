@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class DocumentsController < ApplicationController
+  CHUNK_FETCH_LIMIT = 30
+  DOCUMENT_RESULT_LIMIT = 10
+
   before_action :authenticate_user!
   before_action :set_user
   before_action :set_document, only: [ :show, :edit, :update, :destroy ]
@@ -54,18 +57,25 @@ class DocumentsController < ApplicationController
 
   def search_documents(query)
     query_vector = RubyLLM.embed(query).vectors
-    document_ids = DocumentChunk
+    document_ids = nearest_chunk_document_ids(query_vector)
+    return [] if document_ids.empty?
+    documents_in_order(document_ids)
+  end
+
+  def nearest_chunk_document_ids(query_vector)
+    DocumentChunk
       .nearest_neighbors(:embedding, query_vector, distance: :cosine)
       .where(document: current_user.documents)
       .where.not(embedding: nil)
-      .limit(30)
+      .limit(CHUNK_FETCH_LIMIT)
       .map(&:document_id)
       .uniq
-      .first(10)
+      .first(DOCUMENT_RESULT_LIMIT)
+  end
 
-    return [] if document_ids.empty?
-
-    current_user.documents.where(id: document_ids)
+  def documents_in_order(document_ids)
+    docs = current_user.documents.where(id: document_ids).index_by(&:id)
+    document_ids.filter_map { |id| docs[id] }
   end
 
   def set_user
