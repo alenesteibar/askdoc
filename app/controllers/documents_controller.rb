@@ -54,10 +54,18 @@ class DocumentsController < ApplicationController
 
   def search_documents(query)
     query_vector = RubyLLM.embed(query).vectors
-    current_user.documents
-                .where.not(embedding: nil)
-                .nearest_neighbors(:embedding, query_vector, distance: :cosine)
-                .limit(10)
+    document_ids = DocumentChunk
+      .nearest_neighbors(:embedding, query_vector, distance: :cosine)
+      .where(document: current_user.documents)
+      .where.not(embedding: nil)
+      .limit(30)
+      .map(&:document_id)
+      .uniq
+      .first(10)
+
+    return [] if document_ids.empty?
+
+    current_user.documents.where(id: document_ids)
   end
 
   def set_user
