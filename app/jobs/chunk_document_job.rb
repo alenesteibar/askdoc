@@ -11,14 +11,20 @@ class ChunkDocumentJob < ApplicationJob
     document = Document.find_by(id: document_id)
     return if document.nil?
 
+    document.processing!
+
     content = document.file.download
-    return if content.blank?
+    return document.failed! if content.blank?
 
     chunks = TextChunker.new(content).call
-    return if chunks.empty?
+    return document.failed! if chunks.empty?
 
     embeddings = embed(chunks)
     replace_chunks(document, chunks, embeddings)
+    document.processed!
+  rescue StandardError
+    document&.failed!
+    raise
   end
 
   private
