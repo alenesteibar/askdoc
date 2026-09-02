@@ -59,20 +59,9 @@ RSpec.describe Document, type: :model do
       expect(SummarizeDocumentJob).to have_been_enqueued.with(document.id)
     end
 
-    it "enqueues GenerateEmbeddingJob with the document id" do
-      document = create(:document)
-      expect(GenerateEmbeddingJob).to have_been_enqueued.with(document.id)
-    end
-
     it "enqueues ChunkDocumentJob with the document id" do
       document = create(:document)
       expect(ChunkDocumentJob).to have_been_enqueued.with(document.id)
-    end
-  end
-
-  describe "#embedding" do
-    it "responds to nearest_neighbors" do
-      expect(document).to respond_to(:nearest_neighbors)
     end
   end
 

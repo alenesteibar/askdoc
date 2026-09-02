@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_13_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_02_103929) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -56,7 +56,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_13_000000) do
   create_table "documents", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "description"
-    t.vector "embedding", limit: 1536
     t.string "status", default: "pending", null: false
     t.text "summary"
     t.string "title", null: false

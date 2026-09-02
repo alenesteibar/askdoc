@@ -7,12 +7,9 @@ class Document < ApplicationRecord
   has_one_attached :file
   has_many :document_chunks, dependent: :destroy
 
-  has_neighbors :embedding
-
   enum :status, { pending: "pending", processing: "processing", processed: "processed", failed: "failed" }
 
   after_create_commit -> { SummarizeDocumentJob.perform_later(id) }
-  after_create_commit -> { GenerateEmbeddingJob.perform_later(id) }
   after_create_commit -> { ChunkDocumentJob.perform_later(id) }
 
   validates :title, presence: true
