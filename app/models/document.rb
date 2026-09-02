@@ -7,6 +7,8 @@ class Document < ApplicationRecord
   has_one_attached :file
   has_many :document_chunks, dependent: :destroy
 
+  attr_accessor :best_chunk
+
   enum :status, { pending: "pending", processing: "processing", processed: "processed", failed: "failed" }
 
   after_create_commit -> { SummarizeDocumentJob.perform_later(id) }

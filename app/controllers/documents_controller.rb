@@ -57,20 +57,23 @@ class DocumentsController < ApplicationController
 
   def search_documents(query)
     query_vector = RubyLLM.embed(query).vectors
-    document_ids = nearest_chunk_document_ids(query_vector)
+    best_chunks = nearest_best_chunks(query_vector)
+    document_ids = best_chunks.keys.first(DOCUMENT_RESULT_LIMIT)
     return [] if document_ids.empty?
-    documents_in_order(document_ids)
+    attach_best_chunks(documents_in_order(document_ids), best_chunks)
   end
 
-  def nearest_chunk_document_ids(query_vector)
+  def nearest_best_chunks(query_vector)
     DocumentChunk
       .nearest_neighbors(:embedding, query_vector, distance: :cosine)
       .where(document: current_user.documents)
       .where.not(embedding: nil)
       .limit(CHUNK_FETCH_LIMIT)
-      .map(&:document_id)
-      .uniq
-      .first(DOCUMENT_RESULT_LIMIT)
+      .each_with_object({}) { |chunk, map| map[chunk.document_id] ||= chunk }
+  end
+
+  def attach_best_chunks(documents, best_chunks)
+    documents.each { |doc| doc.best_chunk = best_chunks[doc.id] }
   end
 
   def documents_in_order(document_ids)
