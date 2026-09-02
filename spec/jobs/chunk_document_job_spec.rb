@@ -45,6 +45,20 @@ RSpec.describe ChunkDocumentJob, type: :job do
         perform
         expect(document.document_chunks.map(&:embedding)).to eq(vectors)
       end
+
+      it "transitions status from pending to processed" do
+        expect { perform }.to change { document.reload.status }.from("pending").to("processed")
+      end
+
+      it "sets status to processing before marking processed" do
+        processing_status = nil
+        allow(job).to receive(:replace_chunks).and_wrap_original do |orig, *args|
+          processing_status = document.reload.status
+          orig.call(*args)
+        end
+        perform
+        expect(processing_status).to eq("processing")
+      end
     end
 
     context "when the job runs twice" do
@@ -85,6 +99,10 @@ RSpec.describe ChunkDocumentJob, type: :job do
         perform
         expect(document.document_chunks).to be_empty
       end
+
+      it "sets status to failed" do
+        expect { perform }.to change { document.reload.status }.from("pending").to("failed")
+      end
     end
 
     context "when TextChunker returns no chunks" do
@@ -100,6 +118,23 @@ RSpec.describe ChunkDocumentJob, type: :job do
       it "does not create any chunks" do
         perform
         expect(document.document_chunks).to be_empty
+      end
+
+      it "sets status to failed" do
+        expect { perform }.to change { document.reload.status }.from("pending").to("failed")
+      end
+    end
+
+    context "when RubyLLM raises a StandardError" do
+      before { allow(RubyLLM).to receive(:embed).and_raise(StandardError, "embedding failed") }
+
+      it "sets status to failed" do
+        suppress(StandardError) { perform }
+        expect(document.reload.status).to eq("failed")
+      end
+
+      it "re-raises the error" do
+        expect { perform }.to raise_error(StandardError, "embedding failed")
       end
     end
   end

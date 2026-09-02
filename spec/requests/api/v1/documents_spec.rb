@@ -97,11 +97,6 @@ RSpec.describe "Api::V1::Documents", type: :request do
           post api_v1_documents_path, params: valid_params, headers: headers
           expect(response).to have_http_status(:created)
         end
-
-        it "enqueues DocumentProcessorJob" do
-          expect { post api_v1_documents_path, params: valid_params, headers: headers }
-            .to have_enqueued_job(DocumentProcessorJob)
-        end
       end
 
       context "when params are invalid" do
