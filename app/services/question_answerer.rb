@@ -25,12 +25,6 @@ class QuestionAnswerer
     @question = question
   end
 
-  def call
-    return empty_result if @chunks.empty?
-
-    { content: generate, chunks: @chunks }
-  end
-
   def stream(&block)
     return empty_result if @chunks.empty?
 
@@ -47,20 +41,16 @@ class QuestionAnswerer
     "Context:\n#{build_context}\n\nQuestion: #{@question}"
   end
 
-  def generate
-    RubyLLM.chat
-      .with_instructions(SYSTEM_PROMPT)
-      .with_temperature(ANSWER_TEMPERATURE)
-      .ask(build_prompt)
-      .content
-  end
-
   def generate_streaming(&block)
     content = +""
     RubyLLM.chat
       .with_instructions(SYSTEM_PROMPT)
       .with_temperature(ANSWER_TEMPERATURE)
-      .ask(build_prompt) { |chunk| content << chunk.content; block.call(chunk.content) }
+      .ask(build_prompt) do |chunk|
+        next unless chunk.content
+        content << chunk.content
+        block.call(chunk.content)
+      end
     content
   end
 
