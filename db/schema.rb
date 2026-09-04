@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_03_163514) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_04_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -69,6 +69,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_03_163514) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["user_id"], name: "index_documents_on_user_id"
+  end
+
+  create_table "message_citations", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "document_chunk_id", null: false
+    t.bigint "message_id", null: false
+    t.integer "position", null: false
+    t.datetime "updated_at", null: false
+    t.index ["document_chunk_id"], name: "index_message_citations_on_document_chunk_id"
+    t.index ["message_id", "document_chunk_id"], name: "index_message_citations_on_message_id_and_document_chunk_id", unique: true
+    t.index ["message_id", "position"], name: "index_message_citations_on_message_id_and_position", unique: true
+    t.index ["message_id"], name: "index_message_citations_on_message_id"
   end
 
   create_table "messages", force: :cascade do |t|
@@ -235,6 +247,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_03_163514) do
   add_foreign_key "conversations", "users"
   add_foreign_key "document_chunks", "documents"
   add_foreign_key "documents", "users"
+  add_foreign_key "message_citations", "document_chunks", on_delete: :cascade
+  add_foreign_key "message_citations", "messages", on_delete: :cascade
   add_foreign_key "messages", "conversations"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
