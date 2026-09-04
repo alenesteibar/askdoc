@@ -58,6 +58,33 @@ RSpec.describe DocumentChunk, type: :model do
     end
   end
 
+  describe "#message_citations" do
+    subject(:document_chunk) { create(:document_chunk) }
+
+    let!(:citation) { create(:message_citation, document_chunk: document_chunk) }
+
+    it "returns the citations referencing this chunk" do
+      expect(document_chunk.message_citations).to include(citation)
+    end
+
+    context "when the document_chunk is destroyed" do
+      it "destroys its message_citations" do
+        expect { document_chunk.destroy }.to change(MessageCitation, :count).by(-1)
+      end
+    end
+  end
+
+  describe "#messages" do
+    subject(:document_chunk) { create(:document_chunk) }
+
+    let(:message) { create(:message) }
+    let!(:citation) { create(:message_citation, document_chunk: document_chunk, message: message) }
+
+    it "returns the messages that cited this chunk" do
+      expect(document_chunk.messages).to include(message)
+    end
+  end
+
   describe "default scope" do
     let(:document) { create(:document) }
     let(:expected_positions) { [ 1, 2, 3 ] }
