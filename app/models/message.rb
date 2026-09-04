@@ -7,8 +7,10 @@ class Message < ApplicationRecord
   has_many :message_citations, dependent: :destroy
   has_many :cited_chunks, through: :message_citations, source: :document_chunk
 
+  enum :status, { pending: "pending", streaming: "streaming", complete: "complete", failed: "failed" }, allow_nil: true
+
   validates :role, inclusion: { in: ROLES }
-  validates :content, presence: true
+  validates :content, presence: true, unless: -> { pending? || streaming? || failed? }
 
   def cite!(chunks)
     return if chunks.empty?

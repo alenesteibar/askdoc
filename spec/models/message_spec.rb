@@ -41,9 +41,50 @@ RSpec.describe Message, type: :model do
     end
   end
 
+  describe "#status" do
+    context "when nil" do
+      subject(:message) { build(:message) }
+
+      it { is_expected.to be_valid }
+    end
+
+    %i[pending streaming complete failed].each do |trait|
+      context "when #{trait}" do
+        subject(:message) { build(:message, trait) }
+
+        it { is_expected.to be_valid }
+      end
+    end
+  end
+
   describe "#content" do
-    context "when absent" do
-      subject(:message) { build(:message, content: nil) }
+    [ nil, "" ].each do |blank|
+      context "when #{blank.inspect} and status is nil" do
+        subject(:message) { build(:message, content: blank) }
+
+        let(:expected_error) { "can't be blank" }
+
+        it "includes a blank error" do
+          message.valid?
+          expect(message.errors[:content]).to include(expected_error)
+        end
+      end
+    end
+
+    context "when blank and status is pending" do
+      subject(:message) { build(:message, :pending) }
+
+      it { is_expected.to be_valid }
+    end
+
+    context "when blank and status is streaming" do
+      subject(:message) { build(:message, :streaming) }
+
+      it { is_expected.to be_valid }
+    end
+
+    context "when blank and status is complete" do
+      subject(:message) { build(:message, :complete, content: "") }
 
       let(:expected_error) { "can't be blank" }
 
@@ -51,6 +92,12 @@ RSpec.describe Message, type: :model do
         message.valid?
         expect(message.errors[:content]).to include(expected_error)
       end
+    end
+
+    context "when blank and status is failed" do
+      subject(:message) { build(:message, :failed) }
+
+      it { is_expected.to be_valid }
     end
   end
 
