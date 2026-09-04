@@ -21,7 +21,6 @@ RSpec.describe QuestionAnswerer do
     allow(RubyLLM).to receive(:chat).and_return(chat)
     allow(chat).to receive(:with_instructions).and_return(chat)
     allow(chat).to receive(:with_temperature).and_return(chat)
-    allow(chat).to receive(:ask).and_return(response)
   end
 
   describe "constants" do
@@ -38,55 +37,94 @@ RSpec.describe QuestionAnswerer do
     end
   end
 
-  describe "#call" do
+  describe "#stream" do
+    let(:fragment_texts) { [ "Employees ", "may work ", "remotely [1]." ] }
+    let(:fragments) { fragment_texts.map { |t| double(content: t) } }
+
+    before do
+      allow(chat).to receive(:ask) do |_prompt, &blk|
+        fragments.each { |fragment| blk.call(fragment) }
+        response
+      end
+    end
+
     context "when initialized with chunks" do
+      subject(:result) { answerer.stream { |fragment| fragment } }
+
       it "calls RubyLLM.chat" do
-        answerer.call
+        result
         expect(RubyLLM).to have_received(:chat)
       end
 
       it "sets the system prompt" do
-        answerer.call
+        result
         expect(chat).to have_received(:with_instructions).with(described_class::SYSTEM_PROMPT)
       end
 
       it "sets the temperature" do
-        answerer.call
+        result
         expect(chat).to have_received(:with_temperature).with(described_class::ANSWER_TEMPERATURE)
       end
 
       it "includes the question in the prompt" do
-        answerer.call
+        result
         expect(chat).to have_received(:ask).with(include(question))
       end
 
       it "numbers context entries in the prompt" do
-        answerer.call
+        result
         expect(chat).to have_received(:ask).with(
           include("[1]").and(include("[2]")).and(include("[3]"))
         )
       end
 
       it "includes each chunk's content in the prompt" do
-        answerer.call
+        result
         chunks.each do |chunk|
           expect(chat).to have_received(:ask).with(include(chunk.content))
         end
       end
 
-      it "returns the LLM response as :content" do
-        result = answerer.call
-        expect(result[:content]).to eq(answer)
+      it "yields each fragment's content to the block in order" do
+        received = []
+        answerer.stream { |fragment| received << fragment }
+        expect(received).to eq(fragment_texts)
+      end
+
+      it "returns the accumulated content as :content" do
+        expect(result[:content]).to eq(fragment_texts.join)
       end
 
       it "returns the chunks as :chunks" do
-        result = answerer.call
         expect(result[:chunks]).to eq(chunks)
       end
 
       it "returns a Hash with :content and :chunks keys" do
-        result = answerer.call
         expect(result.keys).to contain_exactly(:content, :chunks)
+      end
+    end
+
+    context "when a chunk has nil content" do
+      let(:mixed_fragments) do
+        [ double(content: "Hello "), double(content: nil), double(content: "world.") ]
+      end
+
+      before do
+        allow(chat).to receive(:ask) do |_prompt, &blk|
+          mixed_fragments.each { |fragment| blk.call(fragment) }
+          response
+        end
+      end
+
+      it "skips nil chunks when yielding to the block" do
+        received = []
+        answerer.stream { |fragment| received << fragment }
+        expect(received).to eq([ "Hello ", "world." ])
+      end
+
+      it "does not include nil in the accumulated content" do
+        result = answerer.stream { |fragment| fragment }
+        expect(result[:content]).to eq("Hello world.")
       end
     end
 
@@ -94,22 +132,28 @@ RSpec.describe QuestionAnswerer do
       subject(:answerer) { described_class.new([], question) }
 
       it "does not call RubyLLM.chat" do
-        answerer.call
+        answerer.stream { |fragment| fragment }
         expect(RubyLLM).not_to have_received(:chat)
       end
 
+      it "does not call the block" do
+        called = false
+        answerer.stream { called = true }
+        expect(called).to be(false)
+      end
+
       it "returns ANSWER_UNAVAILABLE as :content" do
-        result = answerer.call
+        result = answerer.stream { |fragment| fragment }
         expect(result[:content]).to eq(described_class::ANSWER_UNAVAILABLE)
       end
 
       it "returns an empty array as :chunks" do
-        result = answerer.call
+        result = answerer.stream { |fragment| fragment }
         expect(result[:chunks]).to eq([])
       end
 
       it "returns a Hash with :content and :chunks keys" do
-        result = answerer.call
+        result = answerer.stream { |fragment| fragment }
         expect(result.keys).to contain_exactly(:content, :chunks)
       end
     end
