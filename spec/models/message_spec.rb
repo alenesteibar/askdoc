@@ -66,4 +66,58 @@ RSpec.describe Message, type: :model do
       end
     end
   end
+
+  describe "#message_citations" do
+    subject(:message) { create(:message) }
+
+    let!(:citation) { create(:message_citation, message: message) }
+
+    it "returns the message's citations" do
+      expect(message.message_citations).to include(citation)
+    end
+
+    context "when the message is destroyed" do
+      it "destroys its message_citations" do
+        expect { message.destroy }.to change(MessageCitation, :count).by(-1)
+      end
+    end
+  end
+
+  describe "#cited_chunks" do
+    subject(:message) { create(:message) }
+
+    let(:chunk) { create(:document_chunk) }
+    let!(:citation) { create(:message_citation, message: message, document_chunk: chunk) }
+
+    it "returns the cited document chunks" do
+      expect(message.cited_chunks).to include(chunk)
+    end
+  end
+
+  describe "#cite!" do
+    subject(:message) { create(:message) }
+
+    let(:chunks) { create_list(:document_chunk, 3) }
+
+    it "creates a citation for each chunk" do
+      expect { message.cite!(chunks) }.to change { message.message_citations.count }.by(3)
+    end
+
+    it "assigns positions starting at 1" do
+      message.cite!(chunks)
+      expect(message.message_citations.order(:position).pluck(:position)).to eq([ 1, 2, 3 ])
+    end
+
+    it "associates each citation with the chunk at that position" do
+      message.cite!(chunks)
+      ordered_chunks = message.message_citations.order(:position).map(&:document_chunk)
+      expect(ordered_chunks).to eq(chunks)
+    end
+
+    context "when chunks is empty" do
+      it "does not create any citations" do
+        expect { message.cite!([]) }.not_to change { message.message_citations.count }
+      end
+    end
+  end
 end
