@@ -31,6 +31,12 @@ class QuestionAnswerer
     { content: generate, chunks: @chunks }
   end
 
+  def stream(&block)
+    return empty_result if @chunks.empty?
+
+    { content: generate_streaming(&block), chunks: @chunks }
+  end
+
   private
 
   def build_context
@@ -47,6 +53,15 @@ class QuestionAnswerer
       .with_temperature(ANSWER_TEMPERATURE)
       .ask(build_prompt)
       .content
+  end
+
+  def generate_streaming(&block)
+    content = +""
+    RubyLLM.chat
+      .with_instructions(SYSTEM_PROMPT)
+      .with_temperature(ANSWER_TEMPERATURE)
+      .ask(build_prompt) { |chunk| content << chunk.content; block.call(chunk.content) }
+    content
   end
 
   def empty_result

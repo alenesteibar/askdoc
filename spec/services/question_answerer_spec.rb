@@ -114,4 +114,59 @@ RSpec.describe QuestionAnswerer do
       end
     end
   end
+
+  describe "#stream" do
+    let(:fragment_texts) { [ "Employees ", "may work ", "remotely [1]." ] }
+    let(:fragments) { fragment_texts.map { |t| double(content: t) } }
+
+    before do
+      allow(chat).to receive(:ask) do |_prompt, &blk|
+        fragments.each { |fragment| blk.call(fragment) }
+        response
+      end
+    end
+
+    context "when initialized with chunks" do
+      it "yields each fragment's content to the block in order" do
+        received = []
+        answerer.stream { |fragment| received << fragment }
+        expect(received).to eq(fragment_texts)
+      end
+
+      it "returns the accumulated content as :content" do
+        result = answerer.stream { |fragment| fragment }
+        expect(result[:content]).to eq(fragment_texts.join)
+      end
+
+      it "returns the chunks as :chunks" do
+        result = answerer.stream { |fragment| fragment }
+        expect(result[:chunks]).to eq(chunks)
+      end
+
+      it "returns a Hash with :content and :chunks keys" do
+        result = answerer.stream { |fragment| fragment }
+        expect(result.keys).to contain_exactly(:content, :chunks)
+      end
+    end
+
+    context "when initialized with no chunks" do
+      subject(:answerer) { described_class.new([], question) }
+
+      it "does not call the block" do
+        called = false
+        answerer.stream { called = true }
+        expect(called).to be(false)
+      end
+
+      it "returns ANSWER_UNAVAILABLE as :content" do
+        result = answerer.stream { |fragment| fragment }
+        expect(result[:content]).to eq(described_class::ANSWER_UNAVAILABLE)
+      end
+
+      it "returns an empty array as :chunks" do
+        result = answerer.stream { |fragment| fragment }
+        expect(result[:chunks]).to eq([])
+      end
+    end
+  end
 end
