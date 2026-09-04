@@ -58,25 +58,16 @@ RSpec.describe Message, type: :model do
   end
 
   describe "#content" do
-    context "when absent" do
-      subject(:message) { build(:message, content: nil) }
+    [ nil, "" ].each do |blank|
+      context "when #{blank.inspect} and status is nil" do
+        subject(:message) { build(:message, content: blank) }
 
-      let(:expected_error) { "can't be blank" }
+        let(:expected_error) { "can't be blank" }
 
-      it "includes a blank error" do
-        message.valid?
-        expect(message.errors[:content]).to include(expected_error)
-      end
-    end
-
-    context "when blank and status is nil (user message)" do
-      subject(:message) { build(:message, content: "") }
-
-      let(:expected_error) { "can't be blank" }
-
-      it "includes a blank error" do
-        message.valid?
-        expect(message.errors[:content]).to include(expected_error)
+        it "includes a blank error" do
+          message.valid?
+          expect(message.errors[:content]).to include(expected_error)
+        end
       end
     end
 
