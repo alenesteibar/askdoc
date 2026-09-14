@@ -12,6 +12,10 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :conversations, only: [ :show, :create ] do
+    resources :messages, only: [ :create ]
+  end
+
   resource :session, only: [ :new, :create, :destroy ]
 
   resources :users do

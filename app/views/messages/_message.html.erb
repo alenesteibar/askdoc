@@ -1,0 +1,11 @@
+<div id="<%= dom_id(message) %>" class="flex <%= message.role == 'user' ? 'justify-end' : 'justify-start' %>">
+  <div class="max-w-xl rounded-lg px-4 py-3 text-sm <%= message.role == 'user' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-200 text-gray-800' %>">
+    <% if message.pending? || message.streaming? %>
+      <span class="text-gray-400 italic">Generating…</span>
+    <% elsif message.failed? %>
+      <span class="text-red-500"><%= message.content.presence || "Something went wrong." %></span>
+    <% else %>
+      <%= message.content %>
+    <% end %>
+  </div>
+</div>

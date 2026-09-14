@@ -1,0 +1,21 @@
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <div class="space-y-6" id="messages">
+    <% @messages.each do |message| %>
+      <%= render "messages/message", message: message %>
+    <% end %>
+  </div>
+
+  <div class="mt-8">
+    <%= form_with url: conversation_messages_path(@conversation), method: :post do |f| %>
+      <div class="flex gap-3">
+        <%= f.text_area :content,
+              rows: 3,
+              placeholder: "Ask a question about your documents…",
+              class: "flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500",
+              required: true %>
+        <%= f.submit "Send",
+              class: "self-end px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 cursor-pointer" %>
+      </div>
+    <% end %>
+  </div>
+</div>
