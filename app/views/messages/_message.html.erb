@@ -1,7 +1,13 @@
-<div id="<%= dom_id(message) %>" class="flex <%= message.role == 'user' ? 'justify-end' : 'justify-start' %>">
-  <div class="max-w-xl rounded-lg px-4 py-3 text-sm <%= message.role == 'user' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-200 text-gray-800' %>">
+<div id="<%= dom_id(message) %>"
+     class="flex <%= message.role == "user" ? "justify-end" : "justify-start" %>"
+     <% if message.role == "assistant" && (message.pending? || message.streaming?) %>
+       data-controller="message-stream"
+       data-message-stream-conversation-id-value="<%= message.conversation_id %>"
+     <% end %>>
+  <div class="max-w-xl rounded-lg px-4 py-3 text-sm <%= message.role == "user" ? "bg-indigo-600 text-white" : "bg-white border border-gray-200 text-gray-800" %>">
     <% if message.pending? || message.streaming? %>
-      <span class="text-gray-400 italic">Generating…</span>
+      <span class="text-gray-400 italic" data-message-stream-target="indicator">Generating…</span>
+      <span data-message-stream-target="content"></span>
     <% elsif message.failed? %>
       <span class="text-red-500"><%= message.content.presence || "Something went wrong." %></span>
     <% else %>

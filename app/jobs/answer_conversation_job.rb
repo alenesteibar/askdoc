@@ -22,9 +22,15 @@ class AnswerConversationJob < ApplicationJob
   private
 
   def finalize(message, conversation, result)
-    message.update!(content: result[:content], status: :complete)
-    message.cite!(result[:chunks])
-    broadcast_complete(conversation)
+    content = result[:content]
+    message.update!(content: content, status: :complete)
+    message.cite!(referenced_chunks(content, result[:chunks]))
+    broadcast_complete(conversation, content)
+  end
+
+  def referenced_chunks(content, chunks)
+    positions = content.scan(/\[(\d+)\]/).flatten.map(&:to_i).uniq
+    chunks.values_at(*positions.map { |p| p - 1 }).compact
   end
 
   def stream_answer(conversation)
@@ -41,8 +47,8 @@ class AnswerConversationJob < ApplicationJob
     ActionCable.server.broadcast(stream_name(conversation), { type: "fragment", content: fragment })
   end
 
-  def broadcast_complete(conversation)
-    ActionCable.server.broadcast(stream_name(conversation), { type: "complete" })
+  def broadcast_complete(conversation, content)
+    ActionCable.server.broadcast(stream_name(conversation), { type: "complete", content: content })
   end
 
   def broadcast_failed(conversation)

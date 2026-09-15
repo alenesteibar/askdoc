@@ -1,0 +1,33 @@
+import { Controller } from "@hotwired/stimulus"
+import consumer from "channels/consumer"
+
+export default class extends Controller {
+  static values = { conversationId: Number }
+  static targets = ["content", "indicator"]
+
+  connect() {
+    this.subscription = consumer.subscriptions.create(
+      { channel: "ConversationChannel", conversation_id: this.conversationIdValue },
+      { received: (data) => this.handleMessage(data) }
+    )
+  }
+
+  disconnect() {
+    this.subscription?.unsubscribe()
+  }
+
+  handleMessage(data) {
+    if (data.type === "fragment") {
+      this.indicatorTarget.hidden = true
+      this.contentTarget.textContent += data.content
+    } else if (data.type === "complete") {
+      this.indicatorTarget.hidden = true
+      this.contentTarget.textContent = data.content
+      this.subscription.unsubscribe()
+    } else if (data.type === "failed") {
+      this.indicatorTarget.hidden = true
+      this.contentTarget.innerHTML = "<span class=\"text-red-500\">Something went wrong.</span>"
+      this.subscription.unsubscribe()
+    }
+  }
+}

@@ -13,7 +13,7 @@ RSpec.describe AnswerConversationJob, type: :job do
     let(:message) { create(:message, :pending, conversation: conversation) }
     let(:document) { create(:document, user: user) }
     let(:chunks) { create_list(:document_chunk, 2, document: document) }
-    let(:stream_result) { { content: "The policy is X.", chunks: chunks } }
+    let(:stream_result) { { content: "The policy is X. [1]", chunks: chunks } }
     let(:answerer) { instance_double(QuestionAnswerer) }
     let(:retriever) { instance_double(ChunkRetriever, call: chunks) }
 
@@ -44,7 +44,7 @@ RSpec.describe AnswerConversationJob, type: :job do
 
       it "persists the full accumulated content on success" do
         perform
-        expect(message.reload.content).to eq("The policy is X.")
+        expect(message.reload.content).to eq("The policy is X. [1]")
       end
 
       it "retrieves chunks using the last user message content" do
@@ -64,15 +64,15 @@ RSpec.describe AnswerConversationJob, type: :job do
           .and have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", content: "is X.")
       end
 
-      it "broadcasts a complete message on success" do
+      it "broadcasts a complete message with the full content on success" do
         expect {
           perform
-        }.to have_broadcasted_to("conversation_#{conversation.id}").with(type: "complete")
+        }.to have_broadcasted_to("conversation_#{conversation.id}").with(type: "complete", content: "The policy is X. [1]")
       end
 
-      it "creates citations for the retrieved chunks" do
+      it "creates citations only for chunks referenced in the answer" do
         perform
-        expect(message.reload.cited_chunks).to match_array(chunks)
+        expect(message.reload.cited_chunks).to match_array([ chunks.first ])
       end
     end
 
