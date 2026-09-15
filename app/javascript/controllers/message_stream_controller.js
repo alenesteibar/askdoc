@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import consumer from "channels/consumer"
+import { marked } from "marked"
 
 export default class extends Controller {
   static values = { conversationId: Number }
@@ -22,7 +23,7 @@ export default class extends Controller {
       this.contentTarget.textContent += data.content
     } else if (data.type === "complete") {
       this.indicatorTarget.hidden = true
-      this.contentTarget.textContent = data.content
+      this.contentTarget.innerHTML = marked.parse(data.content)
       this.subscription.unsubscribe()
     } else if (data.type === "failed") {
       this.indicatorTarget.hidden = true
