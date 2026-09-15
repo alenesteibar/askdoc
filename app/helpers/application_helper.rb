@@ -12,6 +12,6 @@ module ApplicationHelper
 
   def render_markdown(text)
     content = MARKDOWN.render(text.to_s)
-    sanitize(content, tags: %w[p br strong em ul ol li h1 h2 h3 h4 h5 h6 code pre blockquote a table thead tbody tr th td del], attributes: %w[href])
+    sanitize(content, tags: %w[p br strong em ul ol li h1 h2 h3 h4 h5 h6 code pre blockquote a table thead tbody tr th td del], attributes: %w[href rel])
   end
 end

@@ -2,6 +2,16 @@ import { Controller } from "@hotwired/stimulus"
 import consumer from "channels/consumer"
 import { marked } from "marked"
 
+const ESCAPE_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
+
+marked.use({
+  renderer: {
+    html({ text }) {
+      return text.replace(/[&<>"']/g, (c) => ESCAPE_MAP[c])
+    }
+  }
+})
+
 export default class extends Controller {
   static values = { conversationId: Number }
   static targets = ["content", "indicator"]
