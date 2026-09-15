@@ -6,6 +6,7 @@ class ConversationsController < ApplicationController
   def show
     @conversation = current_user.conversations.find(params[:id])
     @messages = @conversation.messages.order(:created_at)
+                             .includes(message_citations: { document_chunk: :document })
   end
 
   def create
