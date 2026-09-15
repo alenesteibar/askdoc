@@ -7,6 +7,7 @@ export default class extends Controller {
   static targets = ["content", "indicator"]
 
   connect() {
+    this.buffer = ""
     this.subscription = consumer.subscriptions.create(
       { channel: "ConversationChannel", conversation_id: this.conversationIdValue },
       { received: (data) => this.handleMessage(data) }
@@ -20,7 +21,8 @@ export default class extends Controller {
   handleMessage(data) {
     if (data.type === "fragment") {
       this.indicatorTarget.hidden = true
-      this.contentTarget.textContent += data.content
+      this.buffer += data.content
+      this.contentTarget.innerHTML = marked.parse(this.buffer)
     } else if (data.type === "complete") {
       this.indicatorTarget.hidden = true
       this.contentTarget.innerHTML = marked.parse(data.content)
