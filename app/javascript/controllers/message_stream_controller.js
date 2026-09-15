@@ -21,6 +21,8 @@ export default class extends Controller {
       this.indicatorTarget.hidden = true
       this.contentTarget.textContent += data.content
     } else if (data.type === "complete") {
+      this.indicatorTarget.hidden = true
+      this.contentTarget.textContent = data.content
       this.subscription.unsubscribe()
     } else if (data.type === "failed") {
       this.indicatorTarget.hidden = true
