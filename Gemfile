@@ -25,6 +25,7 @@ gem "jwt"
 gem "neighbor"
 gem "pagy"
 gem "rack-attack"
+gem "redcarpet"
 gem "ruby_llm"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
