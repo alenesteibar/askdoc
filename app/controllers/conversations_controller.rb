@@ -7,13 +7,22 @@ class ConversationsController < ApplicationController
   def index
   end
 
+  def new
+  end
+
   def show
     @messages = @conversation.messages.order(:created_at)
                              .includes(message_citations: { document_chunk: :document })
   end
 
   def create
-    @conversation = current_user.conversations.create!
+    content = message_params[:content].to_s.strip
+    return render :new, status: :unprocessable_entity if content.blank?
+
+    @conversation = current_user.conversations.create!(title: content.truncate(80))
+    @conversation.messages.create!(role: "user", content: content)
+    assistant_message = @conversation.messages.create!(role: "assistant", content: "", status: :pending)
+    AnswerConversationJob.perform_later(assistant_message.id)
     redirect_to conversation_path(@conversation)
   end
 
@@ -26,5 +35,9 @@ class ConversationsController < ApplicationController
 
   def set_conversation
     @conversation = current_user.conversations.find(params[:id])
+  end
+
+  def message_params
+    params.require(:message).permit(:content)
   end
 end

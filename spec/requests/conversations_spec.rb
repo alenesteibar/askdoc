@@ -7,6 +7,8 @@ RSpec.describe "Conversations", type: :request do
   let(:user) { create(:user, password: password) }
   let(:other_user) { create(:user, password: password) }
   let(:conversation) { create(:conversation, user: user) }
+  let(:valid_params) { { message: { content: "What is the remote work policy?" } } }
+  let(:invalid_params) { { message: { content: "" } } }
 
   before { post session_path, params: { email: user.email, password: password } }
 
@@ -21,6 +23,22 @@ RSpec.describe "Conversations", type: :request do
 
       it "redirects to sign in" do
         get conversations_path
+        expect(response).to redirect_to(new_session_path)
+      end
+    end
+  end
+
+  describe "GET /conversations/new" do
+    it "returns ok" do
+      get new_conversation_path
+      expect(response).to have_http_status(:ok)
+    end
+
+    context "when not logged in" do
+      before { delete session_path }
+
+      it "redirects to sign in" do
+        get new_conversation_path
         expect(response).to redirect_to(new_session_path)
       end
     end
@@ -54,22 +72,49 @@ RSpec.describe "Conversations", type: :request do
   end
 
   describe "POST /conversations" do
-    it "creates a new conversation for the current user" do
-      expect {
-        post conversations_path
-      }.to change { user.conversations.count }.by(1)
+    context "with a message" do
+      it "creates a conversation with the message as title" do
+        expect {
+          post conversations_path, params: valid_params
+        }.to change { user.conversations.count }.by(1)
+        expect(user.conversations.last.title).to eq("What is the remote work policy?")
+      end
+
+      it "creates the first user message" do
+        post conversations_path, params: valid_params
+        expect(user.conversations.last.messages.where(role: "user").count).to eq(1)
+      end
+
+      it "enqueues AnswerConversationJob" do
+        expect {
+          post conversations_path, params: valid_params
+        }.to have_enqueued_job(AnswerConversationJob)
+      end
+
+      it "redirects to the new conversation" do
+        post conversations_path, params: valid_params
+        expect(response).to redirect_to(conversation_path(user.conversations.last))
+      end
     end
 
-    it "redirects to the new conversation" do
-      post conversations_path
-      expect(response).to redirect_to(conversation_path(user.conversations.last))
+    context "with blank content" do
+      it "does not create a conversation" do
+        expect {
+          post conversations_path, params: invalid_params
+        }.not_to change { user.conversations.count }
+      end
+
+      it "returns unprocessable entity" do
+        post conversations_path, params: invalid_params
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
     end
 
     context "when not logged in" do
       before { delete session_path }
 
       it "redirects to sign in" do
-        post conversations_path
+        post conversations_path, params: valid_params
         expect(response).to redirect_to(new_session_path)
       end
     end

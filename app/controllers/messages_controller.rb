@@ -8,7 +8,6 @@ class MessagesController < ApplicationController
     @message = @conversation.messages.build(role: "user", content: message_params[:content])
 
     if @message.save
-      @conversation.update!(title: @message.content.truncate(80)) if @conversation.title.nil?
       assistant_message = @conversation.messages.create!(role: "assistant", content: "", status: :pending)
       AnswerConversationJob.perform_later(assistant_message.id)
       redirect_to conversation_path(@conversation)

@@ -1,0 +1,22 @@
+<% content_for :title, "New conversation" %>
+
+<div class="border-b border-gray-100 bg-white px-6 py-3">
+  <h1 class="text-sm font-medium text-gray-900">New conversation</h1>
+</div>
+
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <div class="mt-8">
+    <%= form_with url: conversations_path, scope: :message, method: :post, data: { controller: "message-form" } do |f| %>
+      <div class="flex gap-3">
+        <%= f.text_area :content,
+              rows: 3,
+              placeholder: "Ask a question about your documents…",
+              class: "flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500",
+              required: true,
+              data: { action: "keydown->message-form#submitOnEnter" } %>
+        <%= f.submit "Send",
+              class: "self-end px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 cursor-pointer" %>
+      </div>
+    <% end %>
+  </div>
+</div>

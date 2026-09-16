@@ -35,22 +35,6 @@ RSpec.describe "Messages", type: :request do
         post conversation_messages_path(conversation), params: valid_params
         expect(response).to redirect_to(conversation_path(conversation))
       end
-
-      it "sets the conversation title from the first message" do
-        post conversation_messages_path(conversation), params: valid_params
-        expect(conversation.reload.title).to eq("What is the remote work policy?")
-      end
-
-      context "when the conversation already has a title" do
-        let(:expected_title) { "Existing title" }
-
-        before { conversation.update!(title: expected_title) }
-
-        it "does not overwrite the title" do
-          post conversation_messages_path(conversation), params: valid_params
-          expect(conversation.reload.title).to eq(expected_title)
-        end
-      end
     end
 
     context "with blank content" do
