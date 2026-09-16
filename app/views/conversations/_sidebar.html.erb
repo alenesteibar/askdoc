@@ -1,0 +1,43 @@
+<aside class="w-60 bg-white border-r border-gray-100 flex flex-col h-screen sticky top-0 flex-shrink-0">
+  <div class="px-4 py-5 border-b border-gray-100">
+    <%= link_to "AskDoc", conversations_path, class: "text-xl font-bold text-indigo-600 hover:text-indigo-700" %>
+  </div>
+
+  <div class="px-3 py-3 border-b border-gray-100">
+    <%= button_to "New conversation", conversations_path, method: :post,
+        class: "w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100" %>
+  </div>
+
+  <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
+    <% @conversations.each do |conversation| %>
+      <div class="group flex items-center gap-1">
+        <%= link_to conversation_path(conversation),
+            class: "flex-1 min-w-0 py-2 px-2 rounded-lg text-sm truncate #{conversation.id == @conversation&.id ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-gray-700 hover:bg-gray-100'}" do %>
+          <%= conversation.title.presence || "New conversation" %>
+        <% end %>
+        <%= button_to conversation_path(conversation), method: :delete,
+            data: { turbo_confirm: "Delete this conversation?" },
+            class: "opacity-0 group-hover:opacity-100 flex-shrink-0 p-1 rounded text-gray-400 hover:text-red-500 hover:bg-gray-100",
+            title: "Delete" do %>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+          </svg>
+        <% end %>
+      </div>
+    <% end %>
+  </nav>
+
+  <div class="px-3 py-3 border-t border-gray-100 space-y-1">
+    <%= link_to user_documents_path(current_user), class: "flex items-center gap-2 px-2 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100" do %>
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd" />
+      </svg>
+      Documents
+    <% end %>
+  </div>
+
+  <div class="px-4 py-3 border-t border-gray-100 flex items-center justify-between">
+    <span class="text-xs text-gray-500 truncate"><%= current_user.name %></span>
+    <%= link_to "Sign out", session_path, data: { turbo_method: :delete }, class: "text-xs text-gray-500 hover:text-gray-700 flex-shrink-0" %>
+  </div>
+</aside>

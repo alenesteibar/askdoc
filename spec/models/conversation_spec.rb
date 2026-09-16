@@ -7,6 +7,20 @@ RSpec.describe Conversation, type: :model do
 
   it { is_expected.to be_valid }
 
+  describe "#title" do
+    context "when nil" do
+      subject(:conversation) { build(:conversation, title: nil) }
+
+      it { is_expected.to be_valid }
+    end
+
+    context "when set to a string" do
+      subject(:conversation) { build(:conversation, title: "What is RAG?") }
+
+      it { is_expected.to be_valid }
+    end
+  end
+
   describe "#user" do
     context "when absent" do
       subject(:conversation) { build(:conversation, user: nil) }
