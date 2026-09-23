@@ -73,11 +73,11 @@ RSpec.describe "Conversations", type: :request do
 
   describe "POST /conversations" do
     context "with a message" do
-      it "creates a conversation with the message as title" do
+      it "creates a conversation with a nil title" do
         expect {
           post conversations_path, params: valid_params
         }.to change { user.conversations.count }.by(1)
-        expect(user.conversations.last.title).to eq("What is the remote work policy?")
+        expect(user.conversations.last.title).to be_nil
       end
 
       it "creates the first user message" do

@@ -19,7 +19,7 @@ class ConversationsController < ApplicationController
     content = message_params[:content].to_s.strip
     return render :new, status: :unprocessable_entity if content.blank?
 
-    @conversation = current_user.conversations.create!(title: content.truncate(80))
+    @conversation = current_user.conversations.create!
     @conversation.messages.create!(role: "user", content: content)
     assistant_message = @conversation.messages.create!(role: "assistant", content: "", status: :pending)
     AnswerConversationJob.perform_later(assistant_message.id)
