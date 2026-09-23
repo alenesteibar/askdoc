@@ -27,6 +27,6 @@ class SessionsController < ApplicationController
   private
 
   def remember(user)
-    cookies.signed.permanent[:user_id] = user.id
+    cookies.signed[:user_id] = { value: user.id, expires: REMEMBER_ME_DURATION }
   end
 end
