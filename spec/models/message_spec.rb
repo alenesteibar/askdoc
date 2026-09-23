@@ -145,23 +145,23 @@ RSpec.describe Message, type: :model do
     subject(:message) { create(:message) }
 
     let(:chunks) { create_list(:document_chunk, 3) }
+    let(:citations) { [ [ 1, chunks[0] ], [ 3, chunks[1] ], [ 5, chunks[2] ] ] }
 
-    it "creates a citation for each chunk" do
-      expect { message.cite!(chunks) }.to change { message.message_citations.count }.by(3)
+    it "creates a citation for each pair" do
+      expect { message.cite!(citations) }.to change { message.message_citations.count }.by(3)
     end
 
-    it "assigns positions starting at 1" do
-      message.cite!(chunks)
-      expect(message.message_citations.order(:position).pluck(:position)).to eq([ 1, 2, 3 ])
+    it "stores the given positions" do
+      message.cite!(citations)
+      expect(message.message_citations.order(:position).pluck(:position)).to eq([ 1, 3, 5 ])
     end
 
-    it "associates each citation with the chunk at that position" do
-      message.cite!(chunks)
-      ordered_chunks = message.message_citations.order(:position).map(&:document_chunk)
-      expect(ordered_chunks).to eq(chunks)
+    it "associates each citation with the correct chunk" do
+      message.cite!(citations)
+      expect(message.message_citations.order(:position).map(&:document_chunk)).to eq(chunks)
     end
 
-    context "when chunks is empty" do
+    context "when citations is empty" do
       it "does not create any citations" do
         expect { message.cite!([]) }.not_to change { message.message_citations.count }
       end

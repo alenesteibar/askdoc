@@ -7,6 +7,27 @@ RSpec.describe MessageCitation, type: :model do
 
   it { is_expected.to be_valid }
 
+  describe ".with_document" do
+    let(:message) { create(:message) }
+    let(:chunks) { create_list(:document_chunk, 2) }
+
+    before do
+      create(:message_citation, message: message, document_chunk: chunks[1], position: 2)
+      create(:message_citation, message: message, document_chunk: chunks[0], position: 1)
+    end
+
+    subject(:results) { message.message_citations.with_document }
+
+    it "returns citations ordered by position" do
+      expect(results.map(&:position)).to eq([ 1, 2 ])
+    end
+
+    it "eager-loads document_chunk and document" do
+      expect(results.first.association(:document_chunk)).to be_loaded
+      expect(results.first.document_chunk.association(:document)).to be_loaded
+    end
+  end
+
   describe "#message" do
     context "when absent" do
       subject(:citation) { build(:message_citation, message: nil) }

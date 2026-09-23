@@ -12,12 +12,12 @@ class Message < ApplicationRecord
   validates :role, inclusion: { in: ROLES }
   validates :content, presence: true, unless: -> { pending? || streaming? || failed? }
 
-  def cite!(chunks)
-    return if chunks.empty?
+  def cite!(citations)
+    return if citations.empty?
 
     transaction do
-      chunks.each_with_index do |chunk, i|
-        message_citations.create!(document_chunk: chunk, position: i + 1)
+      citations.each do |position, chunk|
+        message_citations.create!(document_chunk: chunk, position: position)
       end
     end
   end
