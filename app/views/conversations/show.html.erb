@@ -1,6 +1,10 @@
 <div class="border-b border-gray-100 bg-white px-6 py-3">
-  <h1 class="text-sm font-medium text-gray-900">
-    <%= @conversation.title.presence || "New conversation" %>
+  <h1 id="conversation-<%= @conversation.id %>-header-title" class="text-sm font-medium text-gray-900">
+    <% if @conversation.title.present? %>
+      <%= @conversation.title %>
+    <% else %>
+      <span class="italic text-gray-400">Generating…</span>
+    <% end %>
   </h1>
 </div>
 
