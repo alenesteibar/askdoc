@@ -494,7 +494,7 @@ DEPENDENCIES
   redcarpet
   rspec-rails
   rubocop-rails-omakase
-  ruby_llm
+  ruby_llm (>= 2.0.0.rc1)
   selenium-webdriver
   solid_cable
   solid_cache
