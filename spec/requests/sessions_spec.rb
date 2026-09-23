@@ -27,6 +27,23 @@ RSpec.describe "Sessions", type: :request do
         post session_path, params: valid_params
         expect(session[:user_id]).to eq(user.id)
       end
+
+      context "when a return_to path is stored in the session" do
+        let(:return_path) { "/conversations/new" }
+
+        it "redirects to the stored path" do
+          get new_conversation_path
+          post session_path, params: valid_params
+          expect(response).to redirect_to(return_path)
+        end
+
+        it "clears return_to from the session after redirect" do
+          get new_conversation_path
+          post session_path, params: valid_params
+          expect(session[:return_to]).to be_nil
+        end
+      end
+
     end
 
     context "when credentials are invalid" do
@@ -54,5 +71,6 @@ RSpec.describe "Sessions", type: :request do
       delete session_path
       expect(session[:user_id]).to be_nil
     end
+
   end
 end

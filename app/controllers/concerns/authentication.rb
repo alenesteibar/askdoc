@@ -16,6 +16,10 @@ module Authentication
   end
 
   def authenticate_user!
-    redirect_to new_session_path unless logged_in?
+    return if logged_in?
+
+    session[:return_to] = request.fullpath
+    flash[:alert] = "Please sign in to continue."
+    redirect_to new_session_path
   end
 end
