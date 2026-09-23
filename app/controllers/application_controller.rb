@@ -12,7 +12,13 @@ class ApplicationController < ActionController::Base
   rescue_from StandardError, with: :render_internal_server_error
   rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
 
+  before_action :load_conversations, if: :logged_in?
+
   private
+
+  def load_conversations
+    @conversations = current_user.conversations.order(updated_at: :desc).limit(30)
+  end
 
   def render_not_found
     render file: Rails.public_path.join("404.html"), status: :not_found, layout: false
