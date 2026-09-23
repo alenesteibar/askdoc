@@ -28,6 +28,22 @@ RSpec.describe "Sessions", type: :request do
         expect(session[:user_id]).to eq(user.id)
       end
 
+      context "when remember_me is checked" do
+        let(:remember_params) { valid_params.merge(remember_me: "1") }
+
+        it "sets a persistent cookie" do
+          post session_path, params: remember_params
+          expect(cookies[:user_id]).to be_present
+        end
+      end
+
+      context "when remember_me is not checked" do
+        it "does not set a persistent cookie" do
+          post session_path, params: valid_params
+          expect(cookies[:user_id]).to be_nil
+        end
+      end
+
       context "when a return_to path is stored in the session" do
         let(:return_path) { "/conversations/new" }
 
@@ -43,7 +59,6 @@ RSpec.describe "Sessions", type: :request do
           expect(session[:return_to]).to be_nil
         end
       end
-
     end
 
     context "when credentials are invalid" do
@@ -72,5 +87,10 @@ RSpec.describe "Sessions", type: :request do
       expect(session[:user_id]).to be_nil
     end
 
+    it "clears the remember me cookie" do
+      post session_path, params: { email: user.email, password: password, remember_me: "1" }
+      delete session_path
+      expect(cookies[:user_id]).to be_blank
+    end
   end
 end
