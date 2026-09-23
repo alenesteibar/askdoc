@@ -91,6 +91,12 @@ RSpec.describe "Conversations", type: :request do
         }.to have_enqueued_job(AnswerConversationJob)
       end
 
+      it "enqueues GenerateConversationTitleJob" do
+        expect {
+          post conversations_path, params: valid_params
+        }.to have_enqueued_job(GenerateConversationTitleJob)
+      end
+
       it "redirects to the new conversation" do
         post conversations_path, params: valid_params
         expect(response).to redirect_to(conversation_path(user.conversations.last))

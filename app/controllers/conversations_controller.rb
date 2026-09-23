@@ -23,6 +23,7 @@ class ConversationsController < ApplicationController
     @conversation.messages.create!(role: "user", content: content)
     assistant_message = @conversation.messages.create!(role: "assistant", content: "", status: :pending)
     AnswerConversationJob.perform_later(assistant_message.id)
+    GenerateConversationTitleJob.perform_later(@conversation.id)
     redirect_to conversation_path(@conversation)
   end
 
