@@ -26,7 +26,7 @@ gem "neighbor"
 gem "pagy"
 gem "rack-attack"
 gem "redcarpet"
-gem "ruby_llm"
+gem "ruby_llm", ">= 2.0.0.rc1"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
