@@ -14,7 +14,11 @@
         <%= link_to conversation_path(conversation),
             class: "flex-1 min-w-0 py-2 px-2 rounded-lg text-sm truncate #{conversation.id == @conversation&.id ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-gray-700 hover:bg-gray-100'}" do %>
           <span id="conversation-<%= conversation.id %>-sidebar-title">
-            <%= conversation.title.presence || "New conversation" %>
+            <% if conversation.title.present? %>
+              <%= conversation.title %>
+            <% else %>
+              <span class="italic text-gray-400">Generating…</span>
+            <% end %>
           </span>
         <% end %>
         <%= button_to conversation_path(conversation), method: :delete,
