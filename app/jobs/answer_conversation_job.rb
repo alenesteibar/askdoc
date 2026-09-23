@@ -26,6 +26,7 @@ class AnswerConversationJob < ApplicationJob
     message.update!(content: content, status: :complete)
     message.cite!(referenced_chunks(content, result[:chunks]))
     broadcast_complete(conversation, content)
+    broadcast_replace_message(message)
   end
 
   def referenced_chunks(content, chunks)
@@ -55,6 +56,15 @@ class AnswerConversationJob < ApplicationJob
 
   def broadcast_failed(conversation)
     ActionCable.server.broadcast(stream_name(conversation), { type: "failed" })
+  end
+
+  def broadcast_replace_message(message)
+    Turbo::StreamsChannel.broadcast_replace_to(
+      [ message.conversation, :messages ],
+      target: "message_#{message.id}",
+      partial: "messages/message",
+      locals: { message: message.reload }
+    )
   end
 
   def stream_name(conversation)

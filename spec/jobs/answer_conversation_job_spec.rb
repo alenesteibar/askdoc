@@ -27,6 +27,7 @@ RSpec.describe AnswerConversationJob, type: :job do
         blk.call("is X.")
         stream_result
       end
+      allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
     end
 
     context "when message exists and is pending" do
@@ -78,6 +79,12 @@ RSpec.describe AnswerConversationJob, type: :job do
       it "stores the original context position on each citation" do
         perform
         expect(message.reload.message_citations.pluck(:position)).to eq([ 1 ])
+      end
+
+      it "broadcasts a Turbo Stream replace of the message on completion" do
+        perform
+        expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to)
+          .with([ conversation, :messages ], hash_including(target: "message_#{message.id}"))
       end
     end
 
