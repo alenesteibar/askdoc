@@ -29,8 +29,10 @@ class AnswerConversationJob < ApplicationJob
   end
 
   def referenced_chunks(content, chunks)
-    positions = content.scan(/\[(\d+)\]/).flatten.map(&:to_i).uniq
-    chunks.values_at(*positions.map { |p| p - 1 }).compact
+    content.scan(/\[(\d+)\]/).flatten.map(&:to_i).uniq.filter_map do |pos|
+      chunk = chunks[pos - 1]
+      [ pos, chunk ] if chunk
+    end
   end
 
   def stream_answer(conversation)

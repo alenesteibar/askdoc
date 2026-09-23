@@ -12,13 +12,13 @@
       <span class="text-red-500"><%= message.content.presence || "Something went wrong." %></span>
     <% else %>
       <div class="markdown"><%= render_markdown(message.content) %></div>
-      <% cited_docs = message.message_citations.map { |c| c.document_chunk.document }.uniq(&:id) %>
-      <% if cited_docs.any? %>
+      <% citations = message.message_citations.includes(document_chunk: :document).order(:position) %>
+      <% if citations.any? %>
         <div class="mt-3 pt-3 border-t border-gray-100">
           <p class="text-xs font-medium text-gray-400 mb-1">Sources</p>
           <ul class="space-y-0.5 list-none">
-            <% cited_docs.each do |doc| %>
-              <li class="text-xs text-gray-400"><%= doc.title %></li>
+            <% citations.each do |citation| %>
+              <li class="text-xs text-gray-400">[<%= citation.position %>] <%= citation.document_chunk.document.title %></li>
             <% end %>
           </ul>
         </div>

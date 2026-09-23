@@ -74,6 +74,11 @@ RSpec.describe AnswerConversationJob, type: :job do
         perform
         expect(message.reload.cited_chunks).to match_array([ chunks.first ])
       end
+
+      it "stores the original context position on each citation" do
+        perform
+        expect(message.reload.message_citations.pluck(:position)).to eq([ 1 ])
+      end
     end
 
     context "when message is not found" do
