@@ -1,6 +1,16 @@
 <aside data-sidebar-target="sidebar" class="w-60 bg-white border-r border-gray-100 flex flex-col h-screen fixed inset-y-0 left-0 z-30 -translate-x-full transition-transform duration-200 ease-in-out md:sticky md:top-0 md:translate-x-0 md:flex-shrink-0">
-  <div class="px-4 py-5 border-b border-gray-100">
+  <div class="px-4 py-4 border-b border-gray-100 flex items-center justify-between">
     <%= link_to "AskDoc", conversations_path, class: "text-xl font-bold text-indigo-600 hover:text-indigo-700" %>
+    <%= link_to session_path, data: { turbo_method: :delete },
+        class: "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-100",
+        title: "Sign out" do %>
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </svg>
+      Sign out
+    <% end %>
   </div>
 
   <div class="px-3 py-3 border-b border-gray-100">
@@ -42,8 +52,7 @@
     <% end %>
   </div>
 
-  <div class="px-4 py-3 border-t border-gray-100 flex items-center justify-between">
-    <span class="text-xs text-gray-500 truncate"><%= current_user.name %></span>
-    <%= link_to "Sign out", session_path, data: { turbo_method: :delete }, class: "text-xs text-gray-500 hover:text-gray-700 flex-shrink-0" %>
+  <div class="px-4 py-3 border-t border-gray-100">
+    <span class="text-xs text-gray-500 truncate block"><%= current_user.name %></span>
   </div>
 </aside>
