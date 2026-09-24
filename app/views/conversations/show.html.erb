@@ -1,33 +1,40 @@
 <%= turbo_stream_from @conversation, :messages %>
-<div class="border-b border-gray-100 bg-white px-6 py-3">
-  <h1 id="conversation-<%= @conversation.id %>-header-title" class="text-sm font-medium text-gray-900">
-    <% if @conversation.title.present? %>
-      <%= @conversation.title %>
-    <% else %>
-      <span class="italic text-gray-400">Generating…</span>
-    <% end %>
-  </h1>
-</div>
 
-<div class="max-w-3xl mx-auto px-4 py-8">
-  <div class="space-y-6" id="messages">
-    <% @messages.each do |message| %>
-      <%= render "messages/message", message: message %>
-    <% end %>
+<div class="flex flex-col h-full overflow-hidden">
+  <div class="border-b border-gray-100 bg-white px-6 py-3 flex-shrink-0">
+    <h1 id="conversation-<%= @conversation.id %>-header-title" class="text-sm font-medium text-gray-900">
+      <% if @conversation.title.present? %>
+        <%= @conversation.title %>
+      <% else %>
+        <span class="italic text-gray-400">Generating…</span>
+      <% end %>
+    </h1>
   </div>
 
-  <div class="mt-8">
-    <%= form_with url: conversation_messages_path(@conversation), scope: :message, method: :post, data: { controller: "message-form" } do |f| %>
-      <div class="flex gap-3">
-        <%= f.text_area :content,
-              rows: 3,
-              placeholder: "Ask a question about your documents…",
-              class: "flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500",
-              required: true,
-              data: { action: "keydown->message-form#submitOnEnter" } %>
-        <%= f.submit "Send",
-              class: "self-end px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 cursor-pointer" %>
+  <div class="flex-1 min-h-0 overflow-y-auto" id="messages-scroll">
+    <div class="max-w-3xl mx-auto px-4 py-8">
+      <div class="space-y-6" id="messages" data-controller="conversation">
+        <% @messages.each do |message| %>
+          <%= render "messages/message", message: message %>
+        <% end %>
       </div>
-    <% end %>
+    </div>
+  </div>
+
+  <div class="bg-white border-t border-gray-100 flex-shrink-0">
+    <div class="max-w-3xl mx-auto px-4 py-4">
+      <%= form_with url: conversation_messages_path(@conversation), scope: :message, method: :post, data: { controller: "message-form" } do |f| %>
+        <div class="flex gap-3">
+          <%= f.text_area :content,
+                rows: 3,
+                placeholder: "Ask a question about your documents…",
+                class: "flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500",
+                required: true,
+                data: { action: "keydown->message-form#submitOnEnter" } %>
+          <%= f.submit "Send",
+                class: "self-end px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 cursor-pointer" %>
+        </div>
+      <% end %>
+    </div>
   </div>
 </div>
