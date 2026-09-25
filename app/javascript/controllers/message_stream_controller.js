@@ -3,6 +3,8 @@ import consumer from "channels/consumer"
 import { marked } from "marked"
 
 const ESCAPE_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
+const STREAM_TIMEOUT_MS = 2 * 60 * 1000
+const FAILED_HTML = '<span class="text-red-500">Something went wrong.</span>'
 
 marked.use({
   renderer: {
@@ -18,6 +20,7 @@ export default class extends Controller {
 
   connect() {
     this.buffer = ""
+    this._startTimeout()
     this.subscription = consumer.subscriptions.create(
       { channel: "ConversationChannel", conversation_id: this.conversationIdValue },
       { received: (data) => this.handleMessage(data) }
@@ -25,6 +28,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this._clearTimeout()
     this.subscription?.unsubscribe()
   }
 
@@ -33,14 +37,35 @@ export default class extends Controller {
       this.indicatorTarget.hidden = true
       this.buffer += data.content
       this.contentTarget.innerHTML = marked.parse(this.buffer)
+      this._startTimeout()
     } else if (data.type === "complete") {
+      this._clearTimeout()
       this.indicatorTarget.hidden = true
       this.contentTarget.innerHTML = marked.parse(data.content)
       this.subscription.unsubscribe()
     } else if (data.type === "failed") {
+      this._clearTimeout()
       this.indicatorTarget.hidden = true
-      this.contentTarget.innerHTML = "<span class=\"text-red-500\">Something went wrong.</span>"
+      this.contentTarget.innerHTML = FAILED_HTML
       this.subscription.unsubscribe()
     }
+  }
+
+  _startTimeout() {
+    this._clearTimeout()
+    this._timeoutId = setTimeout(() => this._handleTimeout(), STREAM_TIMEOUT_MS)
+  }
+
+  _clearTimeout() {
+    if (this._timeoutId) {
+      clearTimeout(this._timeoutId)
+      this._timeoutId = null
+    }
+  }
+
+  _handleTimeout() {
+    this.indicatorTarget.hidden = true
+    this.contentTarget.innerHTML = FAILED_HTML
+    this.subscription.unsubscribe()
   }
 }
