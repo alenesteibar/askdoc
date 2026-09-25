@@ -9,6 +9,9 @@ Rails.application.routes.draw do
     namespace :v1 do
       post "auth/token", to: "authentication#create"
       resources :documents, only: [ :index, :show, :create, :update, :destroy ]
+      resources :conversations, only: [ :create ] do
+        resources :messages, only: [ :index, :create ]
+      end
     end
   end
 
