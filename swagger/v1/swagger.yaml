@@ -1,0 +1,554 @@
+---
+openapi: 3.0.1
+info:
+  title: AskDoc API
+  version: v1
+  description: |
+    REST API for AskDoc. Protected endpoints require a JWT bearer token
+    obtained from POST /api/v1/auth/token (HS256, expires in 24 hours).
+    Send as: Authorization: Bearer <token>.
+
+    Rate limits (60-second window): 60 req/min per IP (general),
+    5 req/min per IP (login endpoint), 100 req/min per token.
+servers:
+- url: http://localhost:3000
+  description: Local development
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    TokenRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          example: supersecretpassword
+    TokenResponse:
+      type: object
+      required:
+      - token
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiJ9...
+    Document:
+      type: object
+      required:
+      - id
+      - title
+      - status
+      - created_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Q3 Refund Policy
+        description:
+          type: string
+          nullable: true
+          example: Optional description
+        status:
+          type: string
+          enum:
+          - pending
+          - processing
+          - processed
+          - failed
+          example: pending
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-09-25T10:00:00.000Z'
+        file_url:
+          type: string
+          nullable: true
+          format: uri
+          example:
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 25
+        count:
+          type: integer
+          example: 47
+        pages:
+          type: integer
+          example: 2
+        from:
+          type: integer
+          example: 1
+        to:
+          type: integer
+          example: 25
+        previous:
+          type: integer
+          nullable: true
+          example:
+        next:
+          type: integer
+          nullable: true
+          example: 2
+    DocumentListResponse:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Document"
+        meta:
+          "$ref": "#/components/schemas/PaginationMeta"
+    Conversation:
+      type: object
+      required:
+      - id
+      - created_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          nullable: true
+          example: What is the refund policy?
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-09-25T10:00:00.000Z'
+    Citation:
+      type: object
+      required:
+      - id
+      - document_id
+      - document_title
+      - content
+      properties:
+        id:
+          type: integer
+          example: 1
+        document_id:
+          type: integer
+          example: 1
+        document_title:
+          type: string
+          example: Q3 Refund Policy
+        content:
+          type: string
+          example: Refunds are processed within 5 business days.
+    Message:
+      type: object
+      required:
+      - id
+      - role
+      - content
+      - citations
+      - created_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        role:
+          type: string
+          enum:
+          - user
+          - assistant
+          example: user
+        content:
+          type: string
+          example: What is the refund policy?
+        status:
+          type: string
+          nullable: true
+          enum:
+          - pending
+          - streaming
+          - complete
+          - failed
+          example:
+          description: Only present on assistant messages. null for user messages.
+        citations:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Citation"
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-09-25T10:00:00.000Z'
+    MessageRequest:
+      type: object
+      required:
+      - message
+      properties:
+        message:
+          type: object
+          required:
+          - content
+          properties:
+            content:
+              type: string
+              example: What is the refund policy?
+    MessagePairResponse:
+      type: object
+      required:
+      - user_message
+      - assistant_message
+      properties:
+        user_message:
+          "$ref": "#/components/schemas/Message"
+        assistant_message:
+          "$ref": "#/components/schemas/Message"
+    ErrorResponse:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: string
+          example: Unauthorized
+    ValidationErrorResponse:
+      type: object
+      required:
+      - errors
+      properties:
+        errors:
+          type: array
+          items:
+            type: string
+          example:
+          - Title can't be blank
+    RateLimitErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: too_many_requests
+            message:
+              type: string
+              example: Rate limit exceeded. Retry after 60 seconds.
+paths:
+  "/api/v1/auth/token":
+    post:
+      summary: Obtain a JWT token
+      tags:
+      - Authentication
+      description: Exchange email and password for a 24-hour HS256 JWT bearer token.
+      parameters: []
+      responses:
+        '200':
+          description: token issued
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TokenResponse"
+        '401':
+          description: invalid credentials
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TokenRequest"
+        required: true
+  "/api/v1/conversations":
+    post:
+      summary: Create a conversation
+      tags:
+      - Conversations
+      security:
+      - bearerAuth: []
+      description: Creates a new empty conversation for the current user. No request
+        body required.
+      parameters:
+      - name: Authorization
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Bearer <token>
+      responses:
+        '201':
+          description: conversation created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Conversation"
+        '401':
+          description: missing or invalid token
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/documents":
+    get:
+      summary: List documents
+      tags:
+      - Documents
+      security:
+      - bearerAuth: []
+      description: Returns the current user's documents, paginated 25 per page.
+      parameters:
+      - name: Authorization
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Bearer <token>
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1
+        description: Page number
+      responses:
+        '200':
+          description: documents returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DocumentListResponse"
+        '401':
+          description: missing or invalid token
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Create a document
+      tags:
+      - Documents
+      security:
+      - bearerAuth: []
+      description: 'Upload a new document. Supported file types: text/plain, text/markdown.'
+      parameters:
+      - name: Authorization
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Bearer <token>
+      responses:
+        '201':
+          description: document created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Document"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ValidationErrorResponse"
+        '401':
+          description: missing or invalid token
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: string
+        required: true
+        description: Document title
+  "/api/v1/documents/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Document ID
+    - name: Authorization
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Bearer <token>
+    get:
+      summary: Get a document
+      tags:
+      - Documents
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: document found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Document"
+        '404':
+          description: document not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: missing or invalid token
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Update a document
+      tags:
+      - Documents
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: document updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Document"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ValidationErrorResponse"
+        '404':
+          description: document not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: missing or invalid token
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: string
+        description: Document title
+    delete:
+      summary: Delete a document
+      tags:
+      - Documents
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: document deleted
+        '404':
+          description: document not found
+        '401':
+          description: missing or invalid token
+  "/api/v1/conversations/{conversation_id}/messages":
+    parameters:
+    - name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Conversation ID
+    - name: Authorization
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Bearer <token>
+    get:
+      summary: List messages
+      tags:
+      - Messages
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: messages returned
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Message"
+        '404':
+          description: conversation not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: missing or invalid token
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Send a message
+      tags:
+      - Messages
+      security:
+      - bearerAuth: []
+      description: |
+        Creates a user message and a pending assistant message. The assistant response
+        is generated asynchronously — poll GET messages or subscribe to the
+        ConversationChannel WebSocket to receive the completed response.
+      parameters: []
+      responses:
+        '202':
+          description: message accepted, processing enqueued
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MessagePairResponse"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ValidationErrorResponse"
+        '404':
+          description: conversation not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: missing or invalid token
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MessageRequest"
+        required: true

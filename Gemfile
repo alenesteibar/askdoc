@@ -26,6 +26,8 @@ gem "neighbor"
 gem "pagy"
 gem "rack-attack"
 gem "redcarpet"
+gem "rswag-api"
+gem "rswag-ui"
 gem "ruby_llm", ">= 2.0.0.rc1"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
@@ -63,6 +65,7 @@ group :development, :test do
   gem "rubocop-rails-omakase", require: false
 
   gem "rspec-rails"
+  gem "rswag-specs"
   gem "factory_bot_rails"
   gem "faker"
 end
