@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class GenerateConversationTitleJob < ApplicationJob
-  FALLBACK_TITLE_LENGTH = 60
+  FALLBACK_TITLE_LENGTH = ConversationTitleGenerator::MAX_TITLE_LENGTH
 
   queue_as :default
 
