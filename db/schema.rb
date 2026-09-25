@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_16_081507) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_25_102303) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -92,6 +92,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_16_081507) do
     t.string "status"
     t.datetime "updated_at", null: false
     t.index ["conversation_id"], name: "index_messages_on_conversation_id"
+    t.index ["status", "updated_at"], name: "index_messages_on_status_and_updated_at"
   end
 
   create_table "solid_cable_messages", force: :cascade do |t|
