@@ -4,6 +4,7 @@ class ChunkDocumentJob < ApplicationJob
   queue_as :default
 
   discard_on ActiveRecord::RecordNotFound
+  discard_on PDF::Reader::MalformedPDFError
   retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff
   retry_on StandardError, attempts: 3, wait: :exponential_backoff
 
@@ -13,7 +14,7 @@ class ChunkDocumentJob < ApplicationJob
 
     document.processing!
 
-    content = document.file.download
+    content = DocumentTextExtractor.new(document).call
     return document.failed! if content.blank?
 
     chunks = TextChunker.new(content).call

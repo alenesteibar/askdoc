@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Document < ApplicationRecord
-  SUPPORTED_CONTENT_TYPES = %w[text/plain text/markdown].freeze
+  SUPPORTED_CONTENT_TYPES = %w[text/plain text/markdown application/pdf].freeze
 
   belongs_to :user
   has_one_attached :file
