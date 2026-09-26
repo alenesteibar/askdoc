@@ -11,6 +11,8 @@ info:
     Rate limits (60-second window): 60 req/min per IP (general),
     5 req/min per IP (login endpoint), 100 req/min per token.
 servers:
+- url: https://askdoc.alenesteibar.com
+  description: Production
 - url: http://localhost:3000
   description: Local development
 components:

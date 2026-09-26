@@ -99,6 +99,22 @@ RSpec.describe "Api::V1::Documents", type: :request do
         end
       end
 
+      context "when a file is attached" do
+        let(:file_params) do
+          { document: { title: "Doc with file", file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } }
+        end
+
+        it "returns created" do
+          post api_v1_documents_path, params: file_params, headers: headers
+          expect(response).to have_http_status(:created)
+        end
+
+        it "returns a file_url" do
+          post api_v1_documents_path, params: file_params, headers: headers
+          expect(response.parsed_body["file_url"]).to be_present
+        end
+      end
+
       context "when params are invalid" do
         it "does not create a document" do
           expect { post api_v1_documents_path, params: invalid_params, headers: headers }

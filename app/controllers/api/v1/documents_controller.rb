@@ -46,7 +46,7 @@ module Api
       end
 
       def serialize(document)
-        DocumentSerializer.new(document).as_json
+        DocumentSerializer.new(document, url_options).as_json
       end
 
       def document_params
