@@ -29,6 +29,7 @@ gem "redcarpet"
 gem "rswag-api"
 gem "rswag-ui"
 gem "ruby_llm", ">= 2.0.0.rc1"
+gem "pdf-reader"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
