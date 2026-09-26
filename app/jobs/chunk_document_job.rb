@@ -4,7 +4,6 @@ class ChunkDocumentJob < ApplicationJob
   queue_as :default
 
   discard_on ActiveRecord::RecordNotFound
-  discard_on PDF::Reader::MalformedPDFError
   retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff
   retry_on StandardError, attempts: 3, wait: :exponential_backoff
 

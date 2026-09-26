@@ -58,5 +58,19 @@ RSpec.describe DocumentTextExtractor do
         expect(extractor.call).to include(expected_text)
       end
     end
+
+    context "when the PDF is malformed" do
+      before do
+        document.file.attach(
+          io: StringIO.new("not a pdf"),
+          filename: "broken.pdf",
+          content_type: "application/pdf"
+        )
+      end
+
+      it "returns an empty string" do
+        expect(extractor.call).to eq("")
+      end
+    end
   end
 end

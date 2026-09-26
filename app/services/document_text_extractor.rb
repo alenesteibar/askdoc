@@ -21,5 +21,7 @@ class DocumentTextExtractor
 
   def extract_pdf_text
     PDF::Reader.new(StringIO.new(@document.file.download)).pages.map(&:text).join("\n")
+  rescue PDF::Reader::MalformedPDFError
+    ""
   end
 end
