@@ -86,5 +86,18 @@ RSpec.describe SummarizeDocumentJob, type: :job do
         expect(document.reload.summary).to eq(expected_summary)
       end
     end
+
+    context "when the PDF is malformed" do
+      let(:extractor) { instance_double(DocumentTextExtractor) }
+
+      before do
+        allow(DocumentTextExtractor).to receive(:new).and_return(extractor)
+        allow(extractor).to receive(:call).and_raise(PDF::Reader::MalformedPDFError)
+      end
+
+      it "raises the error for the queue to discard" do
+        expect { perform }.to raise_error(PDF::Reader::MalformedPDFError)
+      end
+    end
   end
 end

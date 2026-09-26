@@ -138,9 +138,16 @@ RSpec.describe Document, type: :model do
         it { is_expected.to be_valid }
       end
 
-      context "when content type is not allowed" do
+      context "when content type is application/pdf" do
         let(:content_type) { "application/pdf" }
         let(:filename) { "doc.pdf" }
+
+        it { is_expected.to be_valid }
+      end
+
+      context "when content type is not allowed" do
+        let(:content_type) { "application/zip" }
+        let(:filename) { "doc.zip" }
         let(:expected_error) { "has an invalid content type" }
 
         it "includes a content type error" do

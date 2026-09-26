@@ -17,6 +17,7 @@ class SummarizeDocumentJob < ApplicationJob
 
   queue_as :default
 
+  discard_on PDF::Reader::MalformedPDFError
   retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff
   retry_on StandardError, attempts: 3, wait: :exponential_backoff
 
@@ -33,7 +34,7 @@ class SummarizeDocumentJob < ApplicationJob
   private
 
   def download_content(document)
-    document.file.download
+    DocumentTextExtractor.new(document).call
   end
 
   def summarize(content)
