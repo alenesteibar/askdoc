@@ -19,17 +19,15 @@ console_command = '/rails/bin/rails console'
   force_https = true
   auto_stop_machines = 'stop'
   auto_start_machines = true
-  min_machines_running = 0
-  processes = ['app']
-
-[[vm]]
-  memory = '256mb'
-  cpus = 1
-  memory_mb = 256
+  min_machines_running = 1
   processes = ['app']
 
 [[vm]]
   memory = '512mb'
   cpus = 1
-  memory_mb = 512
+  processes = ['app']
+
+[[vm]]
+  memory = '512mb'
+  cpus = 1
   processes = ['solidq']
