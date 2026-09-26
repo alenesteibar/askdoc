@@ -86,5 +86,6 @@ RSpec.describe SummarizeDocumentJob, type: :job do
         expect(document.reload.summary).to eq(expected_summary)
       end
     end
+
   end
 end

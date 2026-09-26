@@ -137,5 +137,6 @@ RSpec.describe ChunkDocumentJob, type: :job do
         expect { perform }.to raise_error(StandardError, "embedding failed")
       end
     end
+
   end
 end

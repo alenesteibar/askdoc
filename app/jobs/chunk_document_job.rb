@@ -13,7 +13,7 @@ class ChunkDocumentJob < ApplicationJob
 
     document.processing!
 
-    content = document.file.download
+    content = DocumentTextExtractor.new(document).call
     return document.failed! if content.blank?
 
     chunks = TextChunker.new(content).call
