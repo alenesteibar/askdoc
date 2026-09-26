@@ -33,7 +33,7 @@ class SummarizeDocumentJob < ApplicationJob
   private
 
   def download_content(document)
-    document.file.download
+    DocumentTextExtractor.new(document).call
   end
 
   def summarize(content)
