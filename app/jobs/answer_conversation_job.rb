@@ -22,18 +22,35 @@ class AnswerConversationJob < ApplicationJob
   private
 
   def finalize(message, conversation, result)
-    content = result[:content]
+    citations, content = build_citations(result[:content], result[:chunks])
     message.update!(content: content, status: :complete)
-    message.cite!(referenced_chunks(content, result[:chunks]))
+    message.cite!(citations)
     broadcast_complete(conversation, content)
     broadcast_replace_message(message)
   end
 
-  def referenced_chunks(content, chunks)
+  def build_citations(raw_content, chunks)
+    all_pairs = extract_pairs(raw_content, chunks)
+    renumbered = all_pairs.each_with_index.map { |(_, chunk), i| [ i + 1, chunk ] }
+    [ renumbered, normalize_content(raw_content, all_pairs) ]
+  end
+
+  def extract_pairs(content, chunks)
     content.scan(/\[(\d+)\]/).flatten.map(&:to_i).uniq.filter_map do |pos|
       chunk = chunks[pos - 1]
       [ pos, chunk ] if chunk
     end
+  end
+
+  def normalize_content(content, all_pairs)
+    replacements = all_pairs.each_with_index.each_with_object({}) do |((old_pos, _), i), map|
+      new_pos = i + 1
+      map[old_pos] = new_pos if new_pos != old_pos
+    end
+    return content if replacements.empty?
+    content
+      .gsub(/\[(\d+)\]/) { "[#{replacements.fetch($1.to_i, $1.to_i)}]" }
+      .gsub(/(\[\d+\])\1+/, "\\1")
   end
 
   def stream_answer(conversation)
