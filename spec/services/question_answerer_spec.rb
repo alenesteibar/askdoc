@@ -35,6 +35,10 @@ RSpec.describe QuestionAnswerer do
     it "includes ANSWER_UNAVAILABLE in SYSTEM_PROMPT to enforce rule 3" do
       expect(described_class::SYSTEM_PROMPT).to include(described_class::ANSWER_UNAVAILABLE)
     end
+
+    it "defines a positive HISTORY_ASSISTANT_MAX_LENGTH" do
+      expect(described_class::HISTORY_ASSISTANT_MAX_LENGTH).to be > 0
+    end
   end
 
   describe "#stream" do
@@ -125,6 +129,76 @@ RSpec.describe QuestionAnswerer do
       it "does not include nil in the accumulated content" do
         result = answerer.stream { |fragment| fragment }
         expect(result[:content]).to eq("Hello world.")
+      end
+    end
+
+    context "when initialized with previous messages" do
+      let(:short_answer) { "Reagan was president." }
+      let(:long_answer) { "a" * (described_class::HISTORY_ASSISTANT_MAX_LENGTH + 1) }
+      let(:user_message) { double(role: "user", content: "Who was president in 1984?") }
+      let(:assistant_message) { double(role: "assistant", content: short_answer) }
+      let(:previous_messages) { [ user_message, assistant_message ] }
+
+      subject(:answerer) { described_class.new(chunks, question, previous_messages: previous_messages) }
+
+      before do
+        allow(chat).to receive(:ask) do |_prompt, &blk|
+          fragments.each { |fragment| blk.call(fragment) }
+          response
+        end
+      end
+
+      it "includes 'Previous conversation:' in the prompt" do
+        answerer.stream { |f| f }
+        expect(chat).to have_received(:ask).with(include("Previous conversation:"))
+      end
+
+      it "includes the prior user message in the prompt" do
+        answerer.stream { |f| f }
+        expect(chat).to have_received(:ask).with(include(user_message.content))
+      end
+
+      it "includes the prior assistant message in the prompt" do
+        answerer.stream { |f| f }
+        expect(chat).to have_received(:ask).with(include(short_answer))
+      end
+
+      it "includes the current question after the history" do
+        answerer.stream { |f| f }
+        expect(chat).to have_received(:ask).with(include("Question: #{question}"))
+      end
+
+      context "when the assistant history content is longer than HISTORY_ASSISTANT_MAX_LENGTH" do
+        let(:long_message) { double(role: "assistant", content: long_answer) }
+        let(:previous_messages) { [ user_message, long_message ] }
+        let(:expected_truncated) { long_answer[0, described_class::HISTORY_ASSISTANT_MAX_LENGTH] }
+
+        it "truncates the assistant message to HISTORY_ASSISTANT_MAX_LENGTH characters" do
+          answerer.stream { |f| f }
+          expect(chat).to have_received(:ask).with(include(expected_truncated))
+        end
+
+        it "does not include the full long assistant message" do
+          answerer.stream { |f| f }
+          expect(chat).not_to have_received(:ask).with(include(long_answer))
+        end
+      end
+
+      context "when the assistant history content contains citation markers" do
+        let(:cited_content) { "Reagan [1] was president [2]." }
+        let(:expected_content) { "Reagan was president." }
+        let(:cited_message) { double(role: "assistant", content: cited_content) }
+        let(:previous_messages) { [ user_message, cited_message ] }
+
+        it "strips citation markers from the assistant history" do
+          answerer.stream { |f| f }
+          expect(chat).to have_received(:ask).with(include(expected_content))
+        end
+
+        it "does not include the original cited content in the prompt" do
+          answerer.stream { |f| f }
+          expect(chat).not_to have_received(:ask).with(include(cited_content))
+        end
       end
     end
 

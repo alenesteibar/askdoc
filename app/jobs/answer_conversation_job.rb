@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class AnswerConversationJob < ApplicationJob
+  MAX_HISTORY_MESSAGES = 10
+
   queue_as :default
 
   retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff
@@ -55,12 +57,28 @@ class AnswerConversationJob < ApplicationJob
 
   def stream_answer(conversation)
     question = last_user_question(conversation)
-    chunks = ChunkRetriever.new(conversation.user, question).call
-    QuestionAnswerer.new(chunks, question).stream { |fragment| broadcast_fragment(conversation, fragment) }
+    history = conversation_history(conversation)
+    chunks = ChunkRetriever.new(conversation.user, retrieval_query(question, history)).call
+    QuestionAnswerer.new(chunks, question, previous_messages: history).stream { |fragment| broadcast_fragment(conversation, fragment) }
   end
 
   def last_user_question(conversation)
     conversation.messages.where(role: "user").order(:created_at).last.content
+  end
+
+  def conversation_history(conversation)
+    current_question_id = conversation.messages.where(role: "user").order(:created_at).last.id
+    conversation.messages
+      .where.not(id: current_question_id)
+      .where("role = 'user' OR status = 'complete'")
+      .order(:created_at)
+      .last(MAX_HISTORY_MESSAGES)
+  end
+
+  def retrieval_query(question, history)
+    return question if history.empty?
+    recent = history.select { |m| m.role == "user" }.last(2).map(&:content)
+    (recent + [ question ]).join(" ")
   end
 
   def broadcast_fragment(conversation, fragment)

@@ -54,9 +54,9 @@ RSpec.describe AnswerConversationJob, type: :job do
         expect(ChunkRetriever).to have_received(:new).with(user, user_message.content)
       end
 
-      it "calls QuestionAnswerer with the retrieved chunks and question" do
+      it "calls QuestionAnswerer with the retrieved chunks, question, and empty history for the first message" do
         perform
-        expect(QuestionAnswerer).to have_received(:new).with(chunks, user_message.content)
+        expect(QuestionAnswerer).to have_received(:new).with(chunks, user_message.content, previous_messages: [])
       end
 
       it "broadcasts a fragment message for each yielded chunk" do
@@ -168,6 +168,31 @@ RSpec.describe AnswerConversationJob, type: :job do
         it "renumbers citation references in the content to match" do
           expect(message.reload.content).to eq(expected_content)
         end
+      end
+    end
+
+    context "when the conversation has previous completed messages" do
+      let(:prior_user_message) { create(:message, conversation: conversation, role: "user", content: "Who was president in 1984?", created_at: user_message.created_at - 2.minutes) }
+      let(:prior_assistant_message) { create(:message, :complete, conversation: conversation, content: "Ronald Reagan was president.", created_at: user_message.created_at - 1.minute) }
+      let(:expected_augmented_query) { "#{prior_user_message.content} #{user_message.content}" }
+
+      before do
+        prior_user_message
+        prior_assistant_message
+      end
+
+      it "passes the completed prior messages as history to QuestionAnswerer" do
+        perform
+        expect(QuestionAnswerer).to have_received(:new).with(
+          chunks,
+          user_message.content,
+          previous_messages: [ prior_user_message, prior_assistant_message ]
+        )
+      end
+
+      it "augments the retrieval query with the prior user message" do
+        perform
+        expect(ChunkRetriever).to have_received(:new).with(user, expected_augmented_query)
       end
     end
 

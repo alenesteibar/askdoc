@@ -3,6 +3,7 @@
 class QuestionAnswerer
   ANSWER_TEMPERATURE = 0.1
   ANSWER_UNAVAILABLE = "I could not find an answer in your documents."
+  HISTORY_ASSISTANT_MAX_LENGTH = 300
   SYSTEM_PROMPT = <<~PROMPT.freeze
     You are a precise assistant that answers questions exclusively from the
     provided document excerpts. Follow these rules without exception:
@@ -20,9 +21,10 @@ class QuestionAnswerer
       Be direct and concise.
   PROMPT
 
-  def initialize(chunks, question)
+  def initialize(chunks, question, previous_messages: [])
     @chunks = chunks
     @question = question
+    @previous_messages = previous_messages
   end
 
   def stream(&block)
@@ -38,7 +40,22 @@ class QuestionAnswerer
   end
 
   def build_prompt
-    "Context:\n#{build_context}\n\nQuestion: #{@question}"
+    parts = [ "Context:\n#{build_context}" ]
+    unless @previous_messages.empty?
+      history = @previous_messages.map { |m| "#{m.role.capitalize}: #{history_content(m)}" }.join("\n\n")
+      parts << "Previous conversation:\n#{history}"
+    end
+    parts << "Question: #{@question}"
+    parts.join("\n\n")
+  end
+
+  def history_content(message)
+    content = message.content.to_s
+      .gsub(/\[\d+\]/, "")
+      .gsub(/ ([.,;:!?])/, '\1')
+      .squish
+    return content unless message.role == "assistant" && content.length > HISTORY_ASSISTANT_MAX_LENGTH
+    "#{content[0, HISTORY_ASSISTANT_MAX_LENGTH]}…"
   end
 
   def generate_streaming(&block)
