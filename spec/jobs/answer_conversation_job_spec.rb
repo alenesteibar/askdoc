@@ -17,12 +17,15 @@ RSpec.describe AnswerConversationJob, type: :job do
     let(:expected_content) { "The policy is X. [1]" }
     let(:answerer) { instance_double(QuestionAnswerer) }
     let(:retriever) { instance_double(ChunkRetriever, call: chunks) }
+    let(:citation_result) { CitationBuilder::Result.new([ [ 1, chunks.first ] ], expected_content) }
+    let(:citation_builder) { instance_double(CitationBuilder, call: citation_result) }
 
     before do
       user_message
       message
       allow(ChunkRetriever).to receive(:new).and_return(retriever)
       allow(QuestionAnswerer).to receive(:new).and_return(answerer)
+      allow(CitationBuilder).to receive(:new).and_return(citation_builder)
       allow(answerer).to receive(:stream) do |&blk|
         blk.call("The policy ")
         blk.call("is X.")
@@ -72,12 +75,17 @@ RSpec.describe AnswerConversationJob, type: :job do
         }.to have_broadcasted_to("conversation_#{conversation.id}").with(type: "complete", content: expected_content)
       end
 
-      it "creates citations only for chunks referenced in the answer" do
+      it "delegates citation building to CitationBuilder with the raw content and chunks" do
+        perform
+        expect(CitationBuilder).to have_received(:new).with(stream_result[:content], stream_result[:chunks])
+      end
+
+      it "persists the citations returned by CitationBuilder" do
         perform
         expect(message.reload.cited_chunks).to match_array([ chunks.first ])
       end
 
-      it "stores the original context position on each citation" do
+      it "persists the position returned by CitationBuilder" do
         perform
         expect(message.reload.message_citations.pluck(:position)).to eq([ 1 ])
       end
@@ -86,88 +94,6 @@ RSpec.describe AnswerConversationJob, type: :job do
         perform
         expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to)
           .with([ conversation, :messages ], hash_including(target: "message_#{message.id}"))
-      end
-
-      context "when multiple chunks from the same document are referenced" do
-        let(:chunks) { create_list(:document_chunk, 3, document: document) }
-        let(:stream_result) { { content: "A [1], B [2], C [3].", chunks: chunks } }
-        let(:expected_positions) { [ 1, 2, 3 ] }
-
-        before { perform }
-
-        it "creates one citation per referenced chunk" do
-          expect(message.reload.message_citations.count).to eq(3)
-        end
-
-        it "assigns sequential positions in order of first appearance" do
-          expect(message.reload.message_citations.pluck(:position)).to eq(expected_positions)
-        end
-      end
-
-      context "when the only referenced chunk is not at position 1" do
-        let(:chunks) { create_list(:document_chunk, 3, document: document) }
-        let(:stream_result) { { content: "X [3].", chunks: chunks } }
-        let(:expected_content) { "X [1]." }
-
-        before { perform }
-
-        it "renumbers the citation to position 1" do
-          expect(message.reload.message_citations.pluck(:position)).to eq([ 1 ])
-        end
-
-        it "renumbers the citation reference in the content" do
-          expect(message.reload.content).to eq(expected_content)
-        end
-      end
-
-      context "when chunks from two documents are referenced out of original order" do
-        let(:second_document) { create(:document, user: user) }
-        let(:chunk_uncited) { create(:document_chunk, document: document) }
-        let(:chunk_doc_a) { create(:document_chunk, document: document) }
-        let(:chunk_doc_b) { create(:document_chunk, document: second_document) }
-        let(:chunks) { [ chunk_uncited, chunk_doc_a, chunk_doc_b ] }
-        let(:stream_result) { { content: "A [3] and B [2].", chunks: chunks } }
-        let(:expected_content) { "A [1] and B [2]." }
-        let(:expected_positions) { [ 1, 2 ] }
-
-        before { perform }
-
-        it "creates one citation per referenced chunk" do
-          expect(message.reload.message_citations.count).to eq(2)
-        end
-
-        it "assigns sequential positions in order of first appearance in content" do
-          expect(message.reload.message_citations.pluck(:position)).to eq(expected_positions)
-        end
-
-        it "renumbers citation references in the content to match" do
-          expect(message.reload.content).to eq(expected_content)
-        end
-      end
-
-      context "when citations from two documents are interleaved (A B A pattern)" do
-        let(:second_document) { create(:document, user: user) }
-        let(:chunk_doc_a1) { create(:document_chunk, document: document) }
-        let(:chunk_doc_b) { create(:document_chunk, document: second_document) }
-        let(:chunk_doc_a2) { create(:document_chunk, document: document) }
-        let(:chunks) { [ chunk_doc_a1, chunk_doc_b, chunk_doc_a2 ] }
-        let(:stream_result) { { content: "X [3] and Y [2] and Z [1].", chunks: chunks } }
-        let(:expected_content) { "X [1] and Y [2] and Z [3]." }
-        let(:expected_positions) { [ 1, 2, 3 ] }
-
-        before { perform }
-
-        it "creates one citation per referenced chunk" do
-          expect(message.reload.message_citations.count).to eq(3)
-        end
-
-        it "assigns positions strictly in order of first appearance in the text" do
-          expect(message.reload.message_citations.pluck(:position)).to eq(expected_positions)
-        end
-
-        it "renumbers citation references in the content to match" do
-          expect(message.reload.content).to eq(expected_content)
-        end
       end
     end
 
