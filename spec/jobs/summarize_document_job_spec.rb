@@ -11,51 +11,22 @@ RSpec.describe SummarizeDocumentJob, type: :job do
     let(:document_id) { document.id }
     let(:content) { "This is a document about Ruby on Rails." }
     let(:summary) { "A concise summary." }
-    let(:chat) { instance_double(RubyLLM::Chat) }
-    let(:response) { instance_double(RubyLLM::Message, content: summary) }
+    let(:summarizer) { instance_double(DocumentSummarizer, call: summary) }
 
     before do
       document.file.attach(io: StringIO.new(content), filename: "doc.txt", content_type: "text/plain")
-      allow(RubyLLM).to receive(:chat).and_return(chat)
-      allow(chat).to receive(:with_instructions).and_return(chat)
-      allow(chat).to receive(:with_temperature).and_return(chat)
-      allow(chat).to receive(:ask).and_return(response)
+      allow(DocumentSummarizer).to receive(:new).and_return(summarizer)
     end
 
     context "when document exists and has a file" do
-      it "calls RubyLLM.chat with the configured model" do
+      it "delegates to DocumentSummarizer with the extracted content" do
         perform
-        expect(RubyLLM).to have_received(:chat).with(model: SummarizeDocumentJob::SUMMARY_MODEL)
+        expect(DocumentSummarizer).to have_received(:new).with(content)
       end
 
-      it "sets the system prompt" do
-        perform
-        expect(chat).to have_received(:with_instructions).with(SummarizeDocumentJob::SYSTEM_PROMPT)
-      end
-
-      it "sets the temperature" do
-        perform
-        expect(chat).to have_received(:with_temperature).with(SummarizeDocumentJob::SUMMARY_TEMPERATURE)
-      end
-
-      it "asks with the file content" do
-        perform
-        expect(chat).to have_received(:ask).with(content)
-      end
-
-      it "saves the response to the document's summary column" do
+      it "saves the summary to the document" do
         perform
         expect(document.reload.summary).to eq(summary)
-      end
-    end
-
-    context "when content exceeds the truncation limit" do
-      let(:content) { "a" * 9000 }
-      let(:expected_content) { "a" * SummarizeDocumentJob::CONTENT_TRUNCATION_LIMIT }
-
-      it "truncates content before sending" do
-        perform
-        expect(chat).to have_received(:ask).with(expected_content)
       end
     end
 
@@ -66,19 +37,19 @@ RSpec.describe SummarizeDocumentJob, type: :job do
         expect { perform }.not_to raise_error
       end
 
-      it "does not call RubyLLM.chat" do
+      it "does not call DocumentSummarizer" do
         perform
-        expect(RubyLLM).not_to have_received(:chat)
+        expect(DocumentSummarizer).not_to have_received(:new)
       end
     end
 
     context "when the file has no content" do
       let(:content) { "" }
-      let(:expected_summary) { SummarizeDocumentJob::SUMMARY_UNAVAILABLE }
+      let(:expected_summary) { "Could not generate summary" }
 
-      it "does not call RubyLLM.chat" do
+      it "does not call DocumentSummarizer" do
         perform
-        expect(RubyLLM).not_to have_received(:chat)
+        expect(DocumentSummarizer).not_to have_received(:new)
       end
 
       it "sets summary to the unavailable message" do

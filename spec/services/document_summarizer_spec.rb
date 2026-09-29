@@ -22,23 +22,21 @@ RSpec.describe DocumentSummarizer do
   describe "#call" do
     subject(:result) { summarizer.call }
 
+    before { result }
+
     it "calls RubyLLM.chat with the configured model" do
-      result
       expect(RubyLLM).to have_received(:chat).with(model: expected_model)
     end
 
     it "sets the system prompt" do
-      result
       expect(chat).to have_received(:with_instructions).with(a_string_including("summarizes documents"))
     end
 
     it "sets the temperature" do
-      result
       expect(chat).to have_received(:with_temperature).with(expected_temperature)
     end
 
     it "passes the content to ask" do
-      result
       expect(chat).to have_received(:ask).with(content)
     end
 
