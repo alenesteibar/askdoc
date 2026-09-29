@@ -72,8 +72,9 @@ COPY --chown=rails:rails --from=production-build /rails /rails
 # Entrypoint prepares the database.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 
+# Start server via Thruster by default, this can be overwritten at runtime
 EXPOSE 80
-CMD ["./bin/rails", "server"]
+CMD ["./bin/thrust", "./bin/rails", "server"]
 
 # Development stage — installs all gems (including dev/test) and runs without Thruster
 FROM production-build AS development
