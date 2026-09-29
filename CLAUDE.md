@@ -204,4 +204,4 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on PRs and pushes to main: gem 
 
 ## Deployment
 
-Kamal for container orchestration. Multi-stage Dockerfile using `ruby:3.4.9-slim` + jemalloc + libvips. Production command: `./bin/thrust ./bin/rails server` (Thruster for HTTP caching/compression). App runs as non-root uid 1000.
+Fly.io via GitHub Actions (`.github/workflows/deploy.yml`). Multi-stage Dockerfile using `ruby:3.4.9-slim` + jemalloc + libvips. Production command: `./bin/rails server`. App runs as non-root uid 1000.
