@@ -81,6 +81,20 @@ RSpec.describe "Api::V1::Messages", type: :request do
             .to have_enqueued_job(AnswerConversationJob)
         end
 
+        it "enqueues GenerateConversationTitleJob for the first message" do
+          expect { post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers }
+            .to have_enqueued_job(GenerateConversationTitleJob)
+        end
+
+        context "when the conversation already has a user message" do
+          before { create(:message, conversation: conversation, role: "user") }
+
+          it "does not enqueue GenerateConversationTitleJob" do
+            expect { post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers }
+              .not_to have_enqueued_job(GenerateConversationTitleJob)
+          end
+        end
+
         it "returns user_message and assistant_message" do
           post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers
           expect(response.parsed_body.keys).to match_array(expected_response_keys)
