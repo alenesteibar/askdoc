@@ -11,7 +11,7 @@ console_command = '/rails/bin/rails console'
   release_command = './bin/rails db:prepare'
 
 [processes]
-  app = './bin/thrust ./bin/rails server'
+  app = './bin/rails server'
   solidq = 'bundle exec rake solid_queue:start'
 
 [http_service]
