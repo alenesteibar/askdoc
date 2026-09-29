@@ -19,10 +19,13 @@ RSpec.describe AnswerConversationJob, type: :job do
     let(:retriever) { instance_double(ChunkRetriever, call: chunks) }
     let(:citation_result) { CitationBuilder::Result.new([ [ 1, chunks.first ] ], expected_content) }
     let(:citation_builder) { instance_double(CitationBuilder, call: citation_result) }
+    let(:context) { ConversationContextBuilder::Result.new(user_message.content, [], user_message.content) }
+    let(:context_builder) { instance_double(ConversationContextBuilder, call: context) }
 
     before do
       user_message
       message
+      allow(ConversationContextBuilder).to receive(:new).and_return(context_builder)
       allow(ChunkRetriever).to receive(:new).and_return(retriever)
       allow(QuestionAnswerer).to receive(:new).and_return(answerer)
       allow(CitationBuilder).to receive(:new).and_return(citation_builder)
@@ -52,14 +55,19 @@ RSpec.describe AnswerConversationJob, type: :job do
         expect(message.reload.content).to eq(expected_content)
       end
 
-      it "retrieves chunks using the last user message content" do
+      it "delegates context building to ConversationContextBuilder" do
         perform
-        expect(ChunkRetriever).to have_received(:new).with(user, user_message.content)
+        expect(ConversationContextBuilder).to have_received(:new).with(conversation)
       end
 
-      it "calls QuestionAnswerer with the retrieved chunks, question, and empty history for the first message" do
+      it "retrieves chunks using the retrieval query from context" do
         perform
-        expect(QuestionAnswerer).to have_received(:new).with(chunks, user_message.content, previous_messages: [])
+        expect(ChunkRetriever).to have_received(:new).with(user, context.retrieval_query)
+      end
+
+      it "calls QuestionAnswerer with chunks, question, and history from context" do
+        perform
+        expect(QuestionAnswerer).to have_received(:new).with(chunks, context.question, previous_messages: context.history)
       end
 
       it "broadcasts a fragment message for each yielded chunk" do
@@ -94,31 +102,6 @@ RSpec.describe AnswerConversationJob, type: :job do
         perform
         expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to)
           .with([ conversation, :messages ], hash_including(target: "message_#{message.id}"))
-      end
-    end
-
-    context "when the conversation has previous completed messages" do
-      let(:prior_user_message) { create(:message, conversation: conversation, role: "user", content: "Who was president in 1984?", created_at: user_message.created_at - 2.minutes) }
-      let(:prior_assistant_message) { create(:message, :complete, conversation: conversation, content: "Ronald Reagan was president.", created_at: user_message.created_at - 1.minute) }
-      let(:expected_augmented_query) { "#{prior_user_message.content} #{user_message.content}" }
-
-      before do
-        prior_user_message
-        prior_assistant_message
-      end
-
-      it "passes the completed prior messages as history to QuestionAnswerer" do
-        perform
-        expect(QuestionAnswerer).to have_received(:new).with(
-          chunks,
-          user_message.content,
-          previous_messages: [ prior_user_message, prior_assistant_message ]
-        )
-      end
-
-      it "augments the retrieval query with the prior user message" do
-        perform
-        expect(ChunkRetriever).to have_received(:new).with(user, expected_augmented_query)
       end
     end
 
