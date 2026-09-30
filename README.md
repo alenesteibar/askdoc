@@ -4,7 +4,23 @@ A web application and REST API for asking questions about your own documents. Up
 
 **[Live app](https://askdoc.alenesteibar.com)** · **[API docs](https://askdoc.alenesteibar.com/api-docs)** · [![CI](https://github.com/alenesteibar/askdoc/actions/workflows/ci.yml/badge.svg)](https://github.com/alenesteibar/askdoc/actions/workflows/ci.yml)
 
+[Architecture](#architecture) · [Design decisions](#design-decisions) · [API docs](https://askdoc.alenesteibar.com/api-docs) · [Getting started](#getting-started)
+
 <!-- TODO: add screenshot -->
+
+---
+
+## Contents
+
+1. [Features](#features)
+2. [Tech stack](#tech-stack)
+3. [Architecture](#architecture)
+4. [Design decisions](#design-decisions)
+5. [Getting started](#getting-started)
+6. [API](#api)
+7. [Testing & CI](#testing--ci)
+8. [Deployment](#deployment)
+9. [Limitations & possible improvements](#limitations--possible-improvements)
 
 ---
 
