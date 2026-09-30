@@ -76,39 +76,6 @@ RSpec.describe GenerateConversationTitleJob, type: :job do
         expect(ConversationTitleGenerator).not_to have_received(:new)
       end
     end
-
-    context "when the generator returns a blank title" do
-      let(:fallback_title) { "What is the remote work policy?" }
-
-      before do
-        allow(ConversationTitleGenerator).to receive(:new).and_return(
-          instance_double(ConversationTitleGenerator, call: "")
-        )
-      end
-
-      it "sets the fallback title on the conversation" do
-        perform
-        expect(conversation.reload.title).to eq(fallback_title)
-      end
-
-      it "broadcasts the fallback title to the sidebar" do
-        perform
-        expect(Turbo::StreamsChannel).to have_received(:broadcast_update_to).with(
-          "user_#{user.id}_conversations",
-          target: "conversation-#{conversation.id}-sidebar-title",
-          html: fallback_title
-        )
-      end
-
-      it "broadcasts the fallback title to the header" do
-        perform
-        expect(Turbo::StreamsChannel).to have_received(:broadcast_update_to).with(
-          "user_#{user.id}_conversations",
-          target: "conversation-#{conversation.id}-header-title",
-          html: fallback_title
-        )
-      end
-    end
   end
 
   describe "#set_fallback_title" do

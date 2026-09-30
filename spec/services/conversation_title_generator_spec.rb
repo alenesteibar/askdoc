@@ -21,6 +21,20 @@ RSpec.describe ConversationTitleGenerator do
     allow(chat).to receive(:ask).and_return(response)
   end
 
+  describe ".fallback" do
+    let(:short_content) { "What is the remote work policy?" }
+    let(:long_content) { "A" * (max_title_length + 20) }
+    let(:expected_truncated) { long_content.truncate(max_title_length) }
+
+    it "returns the content truncated to max title length" do
+      expect(described_class.fallback(short_content)).to eq(short_content)
+    end
+
+    it "truncates content that exceeds 60 characters" do
+      expect(described_class.fallback(long_content)).to eq(expected_truncated)
+    end
+  end
+
   describe "#call" do
     it "calls RubyLLM.chat with claude-haiku-4-5" do
       generator.call
@@ -74,6 +88,17 @@ RSpec.describe ConversationTitleGenerator do
 
       it "strips whitespace from the title" do
         expect(generator.call).to eq(title)
+      end
+    end
+
+    context "when the AI returns a blank response" do
+      let(:blank_response) { instance_double(RubyLLM::Message, content: "") }
+      let(:expected_fallback) { content.truncate(max_title_length) }
+
+      before { allow(chat).to receive(:ask).and_return(blank_response) }
+
+      it "returns the fallback title instead of blank" do
+        expect(generator.call).to eq(expected_fallback)
       end
     end
   end
