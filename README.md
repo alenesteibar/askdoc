@@ -1,8 +1,8 @@
 # AskDoc
 
-A web application and REST API for asking questions about your own documents. Upload a file, ask a question, and get an answer grounded exclusively in your documents — with every claim linked back to the source passage.
+A web application and REST API for asking questions about your own documents. Upload a file, ask a question, and get an answer grounded exclusively in your documents — with source passages cited alongside each answer.
 
-**[Live demo](https://askdoc.alenesteibar.com)** · **[API docs](https://askdoc.alenesteibar.com/api-docs)** · [![CI](https://github.com/alenesteibar/askdoc/actions/workflows/ci.yml/badge.svg)](https://github.com/alenesteibar/askdoc/actions/workflows/ci.yml)
+**[Live app](https://askdoc.alenesteibar.com)** · **[API docs](https://askdoc.alenesteibar.com/api-docs)** · [![CI](https://github.com/alenesteibar/askdoc/actions/workflows/ci.yml/badge.svg)](https://github.com/alenesteibar/askdoc/actions/workflows/ci.yml)
 
 <!-- TODO: add screenshot -->
 
@@ -12,7 +12,7 @@ A web application and REST API for asking questions about your own documents. Up
 
 - Upload documents (plain text, Markdown, PDF) and query them in natural language
 - Answers are grounded in your documents only — the model cannot draw on outside knowledge
-- Every answer includes source citations linking back to the original document passage
+- Every answer includes source citations with the original document excerpts
 - Real-time streaming responses via WebSocket (ActionCable)
 - REST API with JWT authentication and a full OpenAPI reference at `/api-docs`
 - Automatic document summarization on upload
@@ -26,7 +26,9 @@ A web application and REST API for asking questions about your own documents. Up
 **Backend**
 - Ruby 3.4.9 / Rails 8.1.3
 - PostgreSQL 18 with pgvector extension
-- Solid Queue (jobs), Solid Cache, Solid Cable — no Redis
+- Solid Queue (jobs), Solid Cable (WebSocket)
+- Rack::Attack (rate limiting)
+- pdf-reader (PDF text extraction)
 
 **Data & AI**
 - OpenAI `text-embedding-3-small` (1536-dim embeddings)
@@ -35,13 +37,12 @@ A web application and REST API for asking questions about your own documents. Up
 - [RubyLLM](https://github.com/crmne/ruby_llm) for LLM client abstraction
 
 **Frontend**
-- Hotwire (Turbo + Stimulus), import maps, Propshaft — no webpack
+- Hotwire (Turbo + Stimulus), Tailwind CSS — server-rendered HTML
 
 **Infrastructure**
 - AWS S3 (file storage in production), local disk in development
 - Fly.io (Paris, CDG region)
-- GitHub Actions CI
-- Rswag (OpenAPI spec generated from integration tests)
+- GitHub Actions (CI/CD)
 
 ---
 
@@ -59,6 +60,7 @@ flowchart LR
     F --> G[pgvector\ndocument_chunks]
     B --> H[SummarizeDocumentJob]
     H --> I[Claude Sonnet 4.6\n≤ 80-word summary]
+    I --> J[documents\nsummary saved]
 ```
 
 ### Query
@@ -66,25 +68,27 @@ flowchart LR
 ```mermaid
 flowchart LR
     A[User question] --> B[OpenAI embed\nquery vector]
+    A -.->|first message only| T[GenerateConversationTitleJob]
+    T --> U[Claude Haiku 4.5\ntitle generation]
+    U --> V[conversations\ntitle saved]
     B --> C[pgvector cosine search\nuser-scoped · top 5]
+    H[Conversation history\nup to 10 messages] --> D
     C --> D[Claude Haiku 4.5\nstrict RAG prompt]
     D --> E[Stream fragments\nActionCable]
     E --> F[Parse citations\n1 2 → MessageCitation]
     F --> G[Answer + sources]
 ```
 
-Both the web UI and the REST API go through the same `AnswerConversationJob` — no duplicate logic.
-
 ### How RAG works in AskDoc
 
-| Stage | Detail |
-|---|---|
-| **Chunk** | Documents are split at paragraph boundaries, capped at 3000 characters, with 300-character overlap between consecutive chunks to preserve context across boundaries (`app/services/text_chunker.rb`). |
-| **Embed** | Each chunk at ingest time and each query at request time are embedded with OpenAI `text-embedding-3-small` (1536 dimensions, `app/jobs/chunk_document_job.rb`). |
-| **Retrieve** | The 5 nearest chunks by cosine similarity are fetched from pgvector, restricted to the current user's documents (`app/services/chunk_retriever.rb`). |
-| **Prompt** | Chunks are numbered and prepended as context. The system prompt forbids the model from using any knowledge outside the provided excerpts (`app/services/question_answerer.rb`). |
-| **Cite** | The model cites sources as `[1]`, `[2]`, etc. These are parsed, deduplicated, renumbered, and stored as `MessageCitation` records linked to the original `DocumentChunk` (`app/services/citation_builder.rb`). |
-| **Fallback** | If no chunks are found, the response is exactly: *"I could not find an answer in your documents."* |
+| Stage | Detail | Code |
+|---|---|---|
+| **Chunk** | Documents are split at paragraph boundaries, capped at 3000 characters, with 300-character overlap between consecutive chunks to preserve context across boundaries. | [text_chunker.rb](app/services/text_chunker.rb) |
+| **Embed** | Each chunk at ingest time and each query at request time are embedded with OpenAI `text-embedding-3-small`. | [chunk_document_job.rb](app/jobs/chunk_document_job.rb) |
+| **Retrieve** | The 5 nearest chunks by cosine similarity are fetched from pgvector, restricted to the current user's documents. | [chunk_retriever.rb](app/services/chunk_retriever.rb) |
+| **Prompt** | Chunks are numbered and prepended as context. The system prompt forbids the model from using any knowledge outside the provided excerpts. | [question_answerer.rb](app/services/question_answerer.rb) |
+| **Cite** | The model cites sources as `[1]`, `[2]`, etc. These are parsed, deduplicated, renumbered, and stored as `MessageCitation` records linked to the original `DocumentChunk`. | [citation_builder.rb](app/services/citation_builder.rb) |
+| **Fallback** | Retrieval always returns the top-5 chunks by similarity, even if none are truly relevant — there's no similarity threshold. The system prompt instructs the model to judge whether the retrieved excerpts actually contain enough information, and if not, to respond with exactly: *"I could not find an answer in your documents."* | [question_answerer.rb](app/services/question_answerer.rb) |
 
 ---
 
