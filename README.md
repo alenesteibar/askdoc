@@ -118,7 +118,7 @@ Chunk embeddings are stored in a `vector(1536)` column on `document_chunks` and 
 
 **Strict RAG: the model decides when there is no answer**
 
-Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. Instead, the system prompt forbids outside knowledge and tells the model to reply with exactly "I could not find an answer in your documents." if the excerpts are not enough; temperature is 0.1 and answers carry numbered citations.
+Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. The system prompt forbids outside knowledge, sets temperature to 0.1, requires numbered citations, and tells the model to reply with exactly "I could not find an answer in your documents." if the excerpts are not enough.
 
 *Trade-off:* correctness depends on the model following the prompt, tokens are spent on irrelevant chunks, and questions that need reasoning beyond the text get the fallback.
 
@@ -126,7 +126,7 @@ Retrieval always returns the top 5 chunks; there is no similarity threshold, bec
 
 `POST /api/v1/conversations/:id/messages` returns immediately with a pending assistant message; `AnswerConversationJob` generates the answer in the background. The web UI receives it over ActionCable (Turbo Streams); API clients poll `GET messages` until status is `complete` or `failed`. `CleanupStaleMessagesJob` marks any message still `pending` or `streaming` after 10 minutes as `failed`. This reuses one pipeline for both and keeps LLM calls off Puma threads.
 
-*Trade-off:* API clients must poll, and answers are delivered whole, not streamed token by token.
+*Trade-off:* the web UI shows tokens as they arrive, but API clients must poll and only see the completed answer.
 
 **Model split: OpenAI for embeddings, Claude for generation**
 
@@ -148,7 +148,7 @@ Jobs, cache and WebSocket pub/sub all run on the application's PostgreSQL databa
 
 **Stateless JWT (HS256)**
 
-API tokens are HS256 JWTs signed with the Rails `secret_key_base` and valid for 24 hours; the algorithm is pinned on decode. There is no database lookup to validate a token beyond loading the user.
+API tokens are HS256 JWTs signed with the Rails `secret_key_base` and valid for 24 hours; the algorithm is pinned on decode. Validating a token needs only the signature check plus loading the user.
 
 *Trade-off:* tokens cannot be revoked before they expire, there is no refresh flow, and the signing key is shared with Rails sessions, so rotating it invalidates both. A dedicated key plus a per-user token version would address all three.
 
