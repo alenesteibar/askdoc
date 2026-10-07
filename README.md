@@ -111,25 +111,46 @@ flowchart LR
 ## Design decisions
 
 **pgvector instead of a dedicated vector database**
-Chunk embeddings are stored in a `vector(1536)` column on `document_chunks` and queried by cosine distance through the `neighbor` gem. Keeping vectors next to the relational data makes per-user isolation a plain SQL `WHERE`, avoids syncing a second store, and keeps one backup. *Trade-off:* searches are exact scans (no HNSW/IVFFlat index yet), and a dedicated engine such as Pinecone or Qdrant would scale further and offer hybrid search.
+
+Chunk embeddings are stored in a `vector(1536)` column on `document_chunks` and queried by cosine distance through the `neighbor` gem. Keeping vectors next to the relational data makes per-user isolation a plain SQL `WHERE`, avoids syncing a second store, and keeps one backup.
+
+*Trade-off:* searches are exact scans (no HNSW/IVFFlat index yet), and a dedicated engine such as Pinecone or Qdrant would scale further and offer hybrid search.
 
 **Strict RAG: the model decides when there is no answer**
-Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. Instead, the system prompt forbids outside knowledge and tells the model to reply with exactly "I could not find an answer in your documents." if the excerpts are not enough; temperature is 0.1 and answers carry numbered citations. *Trade-off:* correctness depends on the model following the prompt, tokens are spent on irrelevant chunks, and questions that need reasoning beyond the text get the fallback.
+
+Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. Instead, the system prompt forbids outside knowledge and tells the model to reply with exactly "I could not find an answer in your documents." if the excerpts are not enough; temperature is 0.1 and answers carry numbered citations.
+
+*Trade-off:* correctness depends on the model following the prompt, tokens are spent on irrelevant chunks, and questions that need reasoning beyond the text get the fallback.
 
 **Asynchronous answers (202 Accepted)**
-`POST /api/v1/conversations/:id/messages` returns immediately with a pending assistant message; `AnswerConversationJob` generates the answer in the background. The web UI receives it over ActionCable (Turbo Streams); API clients poll `GET messages` until status is `complete` or `failed`. `CleanupStaleMessagesJob` marks any message still `pending` or `streaming` after 10 minutes as `failed`. This reuses one pipeline for both and keeps LLM calls off Puma threads. *Trade-off:* API clients must poll, and answers are delivered whole, not streamed token by token.
+
+`POST /api/v1/conversations/:id/messages` returns immediately with a pending assistant message; `AnswerConversationJob` generates the answer in the background. The web UI receives it over ActionCable (Turbo Streams); API clients poll `GET messages` until status is `complete` or `failed`. `CleanupStaleMessagesJob` marks any message still `pending` or `streaming` after 10 minutes as `failed`. This reuses one pipeline for both and keeps LLM calls off Puma threads.
+
+*Trade-off:* API clients must poll, and answers are delivered whole, not streamed token by token.
 
 **Model split: OpenAI for embeddings, Claude for generation**
-Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/ruby_llm.rb` (Anthropic has no first-party embedding model); Q&A uses Claude Haiku 4.5 for latency and cost, and one-off document summaries use Claude Sonnet 4.6 for quality. All go through `ruby_llm`. *Trade-off:* two vendors and three model profiles to manage, and changing the embedding model means re-embedding every chunk.
+
+Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/ruby_llm.rb` (Anthropic has no first-party embedding model); Q&A uses Claude Haiku 4.5 for latency and cost, and one-off document summaries use Claude Sonnet 4.6 for quality. All go through `ruby_llm`.
+
+*Trade-off:* two vendors and three model profiles to manage, and changing the embedding model means re-embedding every chunk.
 
 **OpenAPI spec generated from integration tests (rswag)**
-`swagger/v1/swagger.yaml` is built from the specs in `spec/integration/` plus the shared definitions in `swagger_helper.rb`. Each spec runs the real request and checks it against the declared schema, and CI regenerates the file and fails if the committed one differs. *Trade-off:* rswag specs need more boilerplate than plain request specs.
+
+`swagger/v1/swagger.yaml` is built from the specs in `spec/integration/` plus the shared definitions in `swagger_helper.rb`. Each spec runs the real request and checks it against the declared schema, and CI regenerates the file and fails if the committed one differs.
+
+*Trade-off:* rswag specs need more boilerplate than plain request specs.
 
 **PostgreSQL-only infrastructure (Solid Queue, Cache, Cable)**
-Jobs, cache and WebSocket pub/sub all run on the application's PostgreSQL database, so there is no Redis to operate or pay for. *Trade-off:* lower throughput than Redis under heavy load, and Solid Cable delivers by polling the database.
+
+Jobs, cache and WebSocket pub/sub all run on the application's PostgreSQL database, so there is no Redis to operate or pay for.
+
+*Trade-off:* lower throughput than Redis under heavy load, and Solid Cable delivers by polling the database.
 
 **Stateless JWT (HS256)**
-API tokens are HS256 JWTs signed with the Rails `secret_key_base` and valid for 24 hours; the algorithm is pinned on decode. There is no database lookup to validate a token beyond loading the user. *Trade-off:* tokens cannot be revoked before they expire, there is no refresh flow, and the signing key is shared with Rails sessions, so rotating it invalidates both. A dedicated key plus a per-user token version would address all three.
+
+API tokens are HS256 JWTs signed with the Rails `secret_key_base` and valid for 24 hours; the algorithm is pinned on decode. There is no database lookup to validate a token beyond loading the user.
+
+*Trade-off:* tokens cannot be revoked before they expire, there is no refresh flow, and the signing key is shared with Rails sessions, so rotating it invalidates both. A dedicated key plus a per-user token version would address all three.
 
 ---
 
