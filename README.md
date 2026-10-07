@@ -134,12 +134,6 @@ Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/r
 
 *Trade-off:* two vendors and three model profiles to manage, and changing the embedding model means re-embedding every chunk.
 
-**OpenAPI spec generated from integration tests (rswag)**
-
-`swagger/v1/swagger.yaml` is built from the specs in `spec/integration/` plus the shared definitions in `swagger_helper.rb`. Each spec runs the real request and checks it against the declared schema, and CI regenerates the file and fails if the committed one differs.
-
-*Trade-off:* rswag specs need more boilerplate than plain request specs.
-
 **PostgreSQL-only infrastructure (Solid Queue, Cache, Cable)**
 
 Jobs, cache and WebSocket pub/sub all run on the application's PostgreSQL database, so there is no Redis to operate or pay for.
@@ -151,6 +145,12 @@ Jobs, cache and WebSocket pub/sub all run on the application's PostgreSQL databa
 API tokens are HS256 JWTs signed with the Rails `secret_key_base` and valid for 24 hours; the algorithm is pinned on decode. Validating a token needs only the signature check plus loading the user.
 
 *Trade-off:* tokens cannot be revoked before they expire, there is no refresh flow, and the signing key is shared with Rails sessions, so rotating it invalidates both. A dedicated key plus a per-user token version would address all three.
+
+**OpenAPI spec generated from integration tests (rswag)**
+
+`swagger/v1/swagger.yaml` is built from the specs in `spec/integration/` plus the shared definitions in `swagger_helper.rb`. Each spec runs the real request and checks it against the declared schema, and CI regenerates the file and fails if the committed one differs.
+
+*Trade-off:* rswag specs need more boilerplate than plain request specs.
 
 ---
 
