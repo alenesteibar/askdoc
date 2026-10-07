@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class GenerateConversationTitleJob < ApplicationJob
-  FALLBACK_TITLE_LENGTH = ConversationTitleGenerator::MAX_TITLE_LENGTH
-
   queue_as :default
 
   discard_on ActiveRecord::RecordNotFound
@@ -22,13 +20,8 @@ class GenerateConversationTitleJob < ApplicationJob
     return if content.blank?
 
     title = ConversationTitleGenerator.new(content).call
-
-    if title.present?
-      conversation.update!(title: title)
-      broadcast_title(conversation, title)
-    else
-      apply_fallback_title(conversation, content)
-    end
+    conversation.update!(title: title)
+    broadcast_title(conversation, title)
   end
 
   def set_fallback_title
@@ -48,7 +41,7 @@ class GenerateConversationTitleJob < ApplicationJob
   end
 
   def apply_fallback_title(conversation, content)
-    fallback = content.truncate(FALLBACK_TITLE_LENGTH)
+    fallback = ConversationTitleGenerator.fallback(content)
     conversation.update!(title: fallback)
     broadcast_title(conversation, fallback)
   end
