@@ -110,26 +110,26 @@ flowchart LR
 
 ## Design decisions
 
-**No Redis**
-Solid Queue (jobs), Solid Cache, and Solid Cable (WebSocket) all run on the existing PostgreSQL database. This eliminates Redis as an operational dependency. The trade-off is lower throughput under sustained high concurrency compared to Redis.
+**pgvector instead of a dedicated vector database**
+Chunk embeddings are stored in a `vector(1536)` column on `document_chunks` and queried by cosine distance through the `neighbor` gem. Keeping vectors next to the relational data makes per-user isolation a plain SQL `WHERE`, avoids syncing a second store, and keeps one backup. *Trade-off:* searches are exact scans (no HNSW/IVFFlat index yet), and a dedicated engine such as Pinecone or Qdrant would scale further and offer hybrid search.
 
-**pgvector over a dedicated vector database**
-Embeddings are stored as a `vector(1536)` column in `document_chunks` and queried with cosine similarity via the Rails `neighbor` gem. This keeps the data layer to a single PostgreSQL instance. The trade-off is losing the advanced indexing, filtering, and scaling options a dedicated vector DB (Pinecone, Qdrant) would provide.
+**Strict RAG: the model decides when there is no answer**
+Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. Instead, the system prompt forbids outside knowledge and tells the model to reply with exactly "I could not find an answer in your documents." if the excerpts are not enough; temperature is 0.1 and answers carry numbered citations. *Trade-off:* correctness depends on the model following the prompt, tokens are spent on irrelevant chunks, and questions that need reasoning beyond the text get the fallback.
 
-**Async Q&A with 202 Accepted**
-`POST /api/v1/conversations/:id/messages` returns immediately with a pending assistant message; the answer is generated in `AnswerConversationJob` and delivered via ActionCable. This keeps the HTTP response time low and makes streaming first-class for both the web UI and API consumers. The trade-off is that REST API clients must poll `GET messages` or subscribe to the WebSocket channel to receive the completed answer.
+**Asynchronous answers (202 Accepted)**
+`POST /api/v1/conversations/:id/messages` returns immediately with a pending assistant message; `AnswerConversationJob` generates the answer in the background. The web UI receives it over ActionCable (Turbo Streams); API clients poll `GET messages` until status is `complete` or `failed`. `CleanupStaleMessagesJob` marks any message still `pending` or `streaming` after 10 minutes as `failed`. This reuses one pipeline for both and keeps LLM calls off Puma threads. *Trade-off:* API clients must poll, and answers are delivered whole, not streamed token by token.
 
-**Haiku for Q&A, Sonnet for summarization**
-Question answering uses Claude Haiku 4.5 (low latency per token). Document summarization uses Claude Sonnet 4.6 (higher quality for a one-time background task). The trade-off is managing two models and their respective cost/quality profiles.
+**Model split: OpenAI for embeddings, Claude for generation**
+Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/ruby_llm.rb` (Anthropic has no first-party embedding model); Q&A uses Claude Haiku 4.5 for latency and cost, and one-off document summaries use Claude Sonnet 4.6 for quality. All go through `ruby_llm`. *Trade-off:* two vendors and three model profiles to manage, and changing the embedding model means re-embedding every chunk.
 
-**Test-driven OpenAPI spec (rswag)**
-`swagger/v1/swagger.yaml` is generated from integration tests (`spec/integration/`), not hand-authored. A CI step regenerates it on every run and fails if the committed file drifts from the output. This guarantees the spec stays in sync with the implementation. The trade-off is that rswag integration tests require more boilerplate than plain request specs.
+**OpenAPI spec generated from integration tests (rswag)**
+`swagger/v1/swagger.yaml` is built from the specs in `spec/integration/` plus the shared definitions in `swagger_helper.rb`. Each spec runs the real request and checks it against the declared schema, and CI regenerates the file and fails if the committed one differs. *Trade-off:* rswag specs need more boilerplate than plain request specs.
 
-**Symmetric HS256 JWT**
-Tokens are signed with `Rails.application.secret_key_base` using HS256. This is sufficient for a single-service deployment. The trade-off is that RS256 would be needed if an external service needed to verify tokens without sharing the secret.
+**PostgreSQL-only infrastructure (Solid Queue, Cache, Cable)**
+Jobs, cache and WebSocket pub/sub all run on the application's PostgreSQL database, so there is no Redis to operate or pay for. *Trade-off:* lower throughput than Redis under heavy load, and Solid Cable delivers by polling the database.
 
-**Strict RAG, no outside knowledge**
-The system prompt explicitly forbids the model from using knowledge outside the provided excerpts, and answer temperature is 0.1. This makes answers auditable and traceable to specific passages. The trade-off is that questions requiring reasoning beyond the document text will always receive the fallback response.
+**Stateless JWT (HS256)**
+API tokens are HS256 JWTs signed with the Rails `secret_key_base` and valid for 24 hours; the algorithm is pinned on decode. There is no database lookup to validate a token beyond loading the user. *Trade-off:* tokens cannot be revoked before they expire, there is no refresh flow, and the signing key is shared with Rails sessions, so rotating it invalidates both. A dedicated key plus a per-user token version would address all three.
 
 ---
 
@@ -222,7 +222,7 @@ The API returns `202 Accepted` immediately with a pending assistant message:
 }
 ```
 
-Poll `GET /api/v1/conversations/1/messages` until `status` is `"complete"`:
+Poll `GET /api/v1/conversations/1/messages` until `status` is `"complete"` or `"failed"`:
 
 ```json
 {
@@ -290,3 +290,4 @@ Each deploy runs `./bin/rails db:prepare` as a release command to apply pending 
 - **No streaming in the REST API** — The WebSocket channel delivers streaming responses to the web UI, but REST API consumers must poll `GET messages`. A Server-Sent Events endpoint would give the same real-time experience without a WebSocket connection.
 - **Documents are private to the uploading user** — There is no shared library or team workspace concept.
 - **`CleanupStaleMessagesJob` is not on a recurring schedule** — The job exists (`app/jobs/cleanup_stale_messages_job.rb`) but must be enqueued manually; no recurring trigger is wired up in `config/queue.yml`.
+- **Auth:** dedicated JWT signing key, token revocation (per-user token version + logout endpoint), refresh tokens.
