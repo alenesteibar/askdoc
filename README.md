@@ -159,8 +159,7 @@ API tokens are HS256 JWTs signed with the Rails `secret_key_base` and valid for 
 ### Prerequisites
 
 - Docker and Docker Compose
-- An Anthropic API key (`ANTHROPIC_API_KEY`)
-- An OpenAI API key (`OPENAI_API_KEY`)
+- An Anthropic API key and an OpenAI API key (required for document upload and AI features; the app boots and tests pass without them)
 
 ### Clone and configure
 
@@ -168,19 +167,36 @@ API tokens are HS256 JWTs signed with the Rails `secret_key_base` and valid for 
 git clone https://github.com/alenesteibar/askdoc.git
 cd askdoc
 cp .env.example .env
-# Edit .env — fill in RAILS_MASTER_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY
+# Edit .env — fill in ANTHROPIC_API_KEY and OPENAI_API_KEY for AI features.
+# RAILS_MASTER_KEY is not used in development or test; leave it empty.
 ```
 
 ### Start the application
 
+Start the database first to avoid a race condition on the first boot:
+
 ```bash
-docker compose up -d
+docker compose up -d db
 docker compose run --rm web bin/rails db:prepare
+docker compose up -d
 ```
 
-The app is available at http://localhost:3000.
+The app is available at http://localhost:3000. On subsequent runs, `docker compose up -d` is self-contained — the entrypoint runs `db:prepare` automatically on server start.
+
+### Create a first user
+
+Sign up at http://localhost:3000/users/new, or load the seed account:
+
+```bash
+docker compose run --rm web bin/rails db:seed
+# Creates test@test.com / password1234
+```
+
+See [Obtain a token](#obtain-a-token) to get a JWT for the API.
 
 ### Run the tests
+
+Tests pass without real API keys — no external calls are made:
 
 ```bash
 docker compose run --rm web bin/rspec
