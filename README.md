@@ -173,15 +173,12 @@ cp .env.example .env
 
 ### Start the application
 
-Start the database first to avoid a race condition on the first boot:
-
 ```bash
-docker compose up -d db
-docker compose run --rm web bin/rails db:prepare
 docker compose up -d
+docker compose run --rm web bin/rails db:prepare
 ```
 
-The app is available at http://localhost:3000. On subsequent runs, `docker compose up -d` is self-contained — the entrypoint runs `db:prepare` automatically on server start.
+The app is available at http://localhost:3000. The entrypoint runs `db:prepare` automatically on server start, so subsequent `docker compose up -d` calls are self-migrating.
 
 ### Create a first user
 

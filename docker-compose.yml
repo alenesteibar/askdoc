@@ -10,6 +10,7 @@ services:
       - .:/rails
     depends_on:
       - db
+    restart: on-failure
 
   worker:
     build:
