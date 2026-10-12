@@ -168,6 +168,31 @@ RSpec.describe "Api::V1::Documents", type: :request do
           expect(response).to have_http_status(:unprocessable_content)
         end
       end
+
+      context "when a file is replaced" do
+        let(:file_params) do
+          { document: { file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } }
+        end
+
+        before { document.update_column(:status, "processed") }
+
+        it "resets status to pending" do
+          patch api_v1_document_path(document), params: file_params, headers: headers
+          expect(document.reload.status).to eq("pending")
+        end
+
+        it "enqueues ChunkDocumentJob" do
+          expect {
+            patch api_v1_document_path(document), params: file_params, headers: headers
+          }.to have_enqueued_job(ChunkDocumentJob).with(document.id)
+        end
+
+        it "enqueues SummarizeDocumentJob" do
+          expect {
+            patch api_v1_document_path(document), params: file_params, headers: headers
+          }.to have_enqueued_job(SummarizeDocumentJob).with(document.id)
+        end
+      end
     end
 
     context "when unauthenticated" do
