@@ -202,6 +202,31 @@ RSpec.describe "Documents", type: :request do
         expect(response).to have_http_status(:unprocessable_content)
       end
     end
+
+    context "when a file is replaced" do
+      let(:file_params) do
+        { document: { file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } }
+      end
+
+      before { document.update_column(:status, "processed") }
+
+      it "resets status to pending" do
+        patch user_document_path(user, document), params: file_params
+        expect(document.reload.status).to eq("pending")
+      end
+
+      it "enqueues ChunkDocumentJob" do
+        expect {
+          patch user_document_path(user, document), params: file_params
+        }.to have_enqueued_job(ChunkDocumentJob).with(document.id)
+      end
+
+      it "enqueues SummarizeDocumentJob" do
+        expect {
+          patch user_document_path(user, document), params: file_params
+        }.to have_enqueued_job(SummarizeDocumentJob).with(document.id)
+      end
+    end
   end
 
   describe "DELETE /users/:user_id/documents/:id" do

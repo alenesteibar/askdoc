@@ -53,15 +53,69 @@ RSpec.describe Document, type: :model do
     end
   end
 
-  describe "after_create_commit" do
-    it "enqueues SummarizeDocumentJob with the document id" do
-      document = create(:document)
-      expect(SummarizeDocumentJob).to have_been_enqueued.with(document.id)
+  describe "enqueue_processing_jobs" do
+    context "when a file is attached on create" do
+      let(:file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
+
+      it "enqueues SummarizeDocumentJob" do
+        expect { create(:document, file: file) }.to have_enqueued_job(SummarizeDocumentJob)
+      end
+
+      it "enqueues ChunkDocumentJob" do
+        expect { create(:document, file: file) }.to have_enqueued_job(ChunkDocumentJob)
+      end
     end
 
-    it "enqueues ChunkDocumentJob with the document id" do
-      document = create(:document)
-      expect(ChunkDocumentJob).to have_been_enqueued.with(document.id)
+    context "when no file is attached on create" do
+      it "does not enqueue SummarizeDocumentJob" do
+        expect { create(:document) }.not_to have_enqueued_job(SummarizeDocumentJob)
+      end
+
+      it "does not enqueue ChunkDocumentJob" do
+        expect { create(:document) }.not_to have_enqueued_job(ChunkDocumentJob)
+      end
+    end
+
+    context "when a file is replaced on update" do
+      let(:document) { create(:document) }
+      let(:new_file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
+
+      it "resets status to pending" do
+        document.update_column(:status, "processed")
+        document.update!(file: new_file)
+        expect(document.reload.status).to eq("pending")
+      end
+
+      it "clears the summary" do
+        document.update_column(:summary, "Old summary")
+        document.update!(file: new_file)
+        expect(document.reload.summary).to be_nil
+      end
+
+      it "enqueues SummarizeDocumentJob" do
+        expect { document.update!(file: new_file) }.to have_enqueued_job(SummarizeDocumentJob).with(document.id)
+      end
+
+      it "enqueues ChunkDocumentJob" do
+        expect { document.update!(file: new_file) }.to have_enqueued_job(ChunkDocumentJob).with(document.id)
+      end
+    end
+
+    context "when only title is updated" do
+      let(:document) { create(:document) }
+
+      it "does not enqueue SummarizeDocumentJob" do
+        expect { document.update!(title: "New title") }.not_to have_enqueued_job(SummarizeDocumentJob)
+      end
+
+      it "does not enqueue ChunkDocumentJob" do
+        expect { document.update!(title: "New title") }.not_to have_enqueued_job(ChunkDocumentJob)
+      end
+
+      it "does not change status" do
+        document.update_column(:status, "processed")
+        expect { document.update!(title: "New title") }.not_to change { document.reload.status }
+      end
     end
   end
 
