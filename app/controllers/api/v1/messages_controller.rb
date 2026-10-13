@@ -3,7 +3,15 @@
 module Api
   module V1
     class MessagesController < BaseController
+      NO_PROCESSED_DOCUMENTS_CODE = "no_processed_documents"
+      NO_PROCESSED_DOCUMENTS_MESSAGE = "No processed documents found. Upload and process a document before asking questions."
+
+      DAILY_QUESTION_LIMIT_CODE = "daily_question_limit"
+      DAILY_QUESTION_LIMIT_MESSAGE = "Daily question limit reached. Please try again later."
+
       before_action :set_conversation
+      before_action :check_processed_documents, only: [ :create ]
+      before_action :check_daily_question_limit, only: [ :create ]
 
       def index
         messages = @conversation.messages
@@ -44,6 +52,20 @@ module Api
 
       def set_conversation
         @conversation = current_api_user.conversations.find(params[:conversation_id])
+      end
+
+      def check_processed_documents
+        return if current_api_user.documents.processed.exists?
+
+        render json: { error: { code: NO_PROCESSED_DOCUMENTS_CODE, message: NO_PROCESSED_DOCUMENTS_MESSAGE } },
+               status: :conflict
+      end
+
+      def check_daily_question_limit
+        return unless current_api_user.daily_question_limit_exceeded?
+
+        render json: { error: { code: DAILY_QUESTION_LIMIT_CODE, message: DAILY_QUESTION_LIMIT_MESSAGE } },
+               status: :too_many_requests
       end
 
       def message_params
