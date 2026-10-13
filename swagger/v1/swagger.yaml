@@ -225,32 +225,18 @@ components:
       - error
       properties:
         error:
-          type: string
-          example: Unauthorized
-    ValidationErrorResponse:
-      type: object
-      required:
-      - errors
-      properties:
-        errors:
-          type: array
-          items:
-            type: string
-          example:
-          - Title can't be blank
-    RateLimitErrorResponse:
-      type: object
-      properties:
-        error:
           type: object
+          required:
+          - code
+          - message
           properties:
             code:
               type: string
-              example: too_many_requests
+              example: unauthorized
             message:
               type: string
-              example: Rate limit exceeded. Retry after 60 seconds.
-    CodedErrorResponse:
+              example: Unauthorized
+    ValidationErrorResponse:
       type: object
       required:
       - error
@@ -260,13 +246,20 @@ components:
           required:
           - code
           - message
+          - details
           properties:
             code:
               type: string
-              example: no_processed_documents
+              example: validation_error
             message:
               type: string
-              example: No processed documents found.
+              example: Validation failed
+            details:
+              type: array
+              items:
+                type: string
+              example:
+              - Title can't be blank
 paths:
   "/api/v1/auth/token":
     post:
@@ -288,6 +281,12 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+              examples:
+                example:
+                  value:
+                    error:
+                      code: invalid_credentials
+                      message: Invalid email or password
       requestBody:
         content:
           application/json:
@@ -432,6 +431,12 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+              examples:
+                example:
+                  value:
+                    error:
+                      code: not_found
+                      message: Not found
         '401':
           description: missing or invalid token
           content:
@@ -464,6 +469,12 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+              examples:
+                example:
+                  value:
+                    error:
+                      code: not_found
+                      message: Not found
         '401':
           description: missing or invalid token
           content:
@@ -487,6 +498,16 @@ paths:
           description: document deleted
         '404':
           description: document not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+              examples:
+                example:
+                  value:
+                    error:
+                      code: not_found
+                      message: Not found
         '401':
           description: missing or invalid token
   "/api/v1/conversations/{conversation_id}/messages":
@@ -524,6 +545,12 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+              examples:
+                example:
+                  value:
+                    error:
+                      code: not_found
+                      message: Not found
         '401':
           description: missing or invalid token
           content:
@@ -553,13 +580,26 @@ paths:
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/CodedErrorResponse"
+                "$ref": "#/components/schemas/ErrorResponse"
+              examples:
+                example:
+                  value:
+                    error:
+                      code: no_processed_documents
+                      message: No processed documents found. Upload and process a
+                        document before asking questions.
         '429':
           description: daily question limit exceeded
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/CodedErrorResponse"
+                "$ref": "#/components/schemas/ErrorResponse"
+              examples:
+                example:
+                  value:
+                    error:
+                      code: daily_question_limit
+                      message: Daily question limit reached. Please try again later.
         '422':
           description: validation failed
           content:
@@ -572,6 +612,12 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+              examples:
+                example:
+                  value:
+                    error:
+                      code: not_found
+                      message: Not found
         '401':
           description: missing or invalid token
           content:

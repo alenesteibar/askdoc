@@ -7,6 +7,7 @@ module Api
 
       TOKEN_EXPIRY = 24.hours
       INVALID_CREDENTIALS_ERROR = "Invalid email or password"
+      INVALID_CREDENTIALS_CODE = "invalid_credentials"
 
       def create
         user = find_user
@@ -14,7 +15,7 @@ module Api
         if user&.authenticate(params[:password])
           render json: { token: generate_token(user) }, status: :ok
         else
-          render json: { error: INVALID_CREDENTIALS_ERROR }, status: :unauthorized
+          render json: { error: { code: INVALID_CREDENTIALS_CODE, message: INVALID_CREDENTIALS_ERROR } }, status: :unauthorized
         end
       end
 

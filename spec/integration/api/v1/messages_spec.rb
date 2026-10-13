@@ -36,6 +36,15 @@ RSpec.describe "Messages API", type: :request do
       response "404", "conversation not found" do
         schema "$ref" => "#/components/schemas/ErrorResponse"
 
+        metadata[:response][:content] = {
+          "application/json" => {
+            schema: { "$ref" => "#/components/schemas/ErrorResponse" },
+            examples: {
+              example: { value: { error: { code: "not_found", message: "Not found" } } }
+            }
+          }
+        }
+
         let(:conversation_id) { 0 }
 
         run_test!
@@ -76,7 +85,16 @@ RSpec.describe "Messages API", type: :request do
       end
 
       response "409", "no processed documents" do
-        schema "$ref" => "#/components/schemas/CodedErrorResponse"
+        schema "$ref" => "#/components/schemas/ErrorResponse"
+
+        metadata[:response][:content] = {
+          "application/json" => {
+            schema: { "$ref" => "#/components/schemas/ErrorResponse" },
+            examples: {
+              example: { value: { error: { code: "no_processed_documents", message: "No processed documents found. Upload and process a document before asking questions." } } }
+            }
+          }
+        }
 
         let(:body) { { message: { content: "What is the refund policy?" } } }
 
@@ -84,7 +102,16 @@ RSpec.describe "Messages API", type: :request do
       end
 
       response "429", "daily question limit exceeded" do
-        schema "$ref" => "#/components/schemas/CodedErrorResponse"
+        schema "$ref" => "#/components/schemas/ErrorResponse"
+
+        metadata[:response][:content] = {
+          "application/json" => {
+            schema: { "$ref" => "#/components/schemas/ErrorResponse" },
+            examples: {
+              example: { value: { error: { code: "daily_question_limit", message: "Daily question limit reached. Please try again later." } } }
+            }
+          }
+        }
 
         let(:body) { { message: { content: "Hello" } } }
 
@@ -108,6 +135,15 @@ RSpec.describe "Messages API", type: :request do
 
       response "404", "conversation not found" do
         schema "$ref" => "#/components/schemas/ErrorResponse"
+
+        metadata[:response][:content] = {
+          "application/json" => {
+            schema: { "$ref" => "#/components/schemas/ErrorResponse" },
+            examples: {
+              example: { value: { error: { code: "not_found", message: "Not found" } } }
+            }
+          }
+        }
 
         let(:conversation_id) { 0 }
         let(:body) { { message: { content: "Hello" } } }

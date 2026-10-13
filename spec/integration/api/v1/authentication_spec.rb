@@ -26,6 +26,15 @@ RSpec.describe "POST /api/v1/auth/token", type: :request do
       response "401", "invalid credentials" do
         schema "$ref" => "#/components/schemas/ErrorResponse"
 
+        metadata[:response][:content] = {
+          "application/json" => {
+            schema: { "$ref" => "#/components/schemas/ErrorResponse" },
+            examples: {
+              example: { value: { error: { code: "invalid_credentials", message: "Invalid email or password" } } }
+            }
+          }
+        }
+
         let(:user) { create(:user, password: "supersecretpassword") }
         let(:credentials) { { email: user.email, password: "wrongpassword" } }
 
