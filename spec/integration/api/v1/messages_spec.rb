@@ -70,6 +70,29 @@ RSpec.describe "Messages API", type: :request do
 
         let(:body) { { message: { content: "What is the refund policy?" } } }
 
+        before { create(:document, user: user, status: :processed) }
+
+        run_test!
+      end
+
+      response "409", "no processed documents" do
+        schema "$ref" => "#/components/schemas/CodedErrorResponse"
+
+        let(:body) { { message: { content: "What is the refund policy?" } } }
+
+        run_test!
+      end
+
+      response "429", "daily question limit exceeded" do
+        schema "$ref" => "#/components/schemas/CodedErrorResponse"
+
+        let(:body) { { message: { content: "Hello" } } }
+
+        before do
+          create(:document, user: user, status: :processed)
+          create_list(:message, Message::DAILY_QUESTION_LIMIT, conversation: conversation, role: "user")
+        end
+
         run_test!
       end
 
@@ -77,6 +100,8 @@ RSpec.describe "Messages API", type: :request do
         schema "$ref" => "#/components/schemas/ValidationErrorResponse"
 
         let(:body) { { message: { content: "" } } }
+
+        before { create(:document, user: user, status: :processed) }
 
         run_test!
       end

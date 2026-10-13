@@ -167,6 +167,20 @@ RSpec.configure do |config|
                 }
               }
             }
+          },
+          CodedErrorResponse: {
+            type: :object,
+            required: %w[error],
+            properties: {
+              error: {
+                type: :object,
+                required: %w[code message],
+                properties: {
+                  code: { type: :string, example: "no_processed_documents" },
+                  message: { type: :string, example: "No processed documents found." }
+                }
+              }
+            }
           }
         }
       },
