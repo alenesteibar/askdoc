@@ -2,6 +2,7 @@
 
 class Document < ApplicationRecord
   SUPPORTED_CONTENT_TYPES = %w[text/plain text/markdown application/pdf].freeze
+  FAILURE_REASONS = { no_text: "no_text", processing_error: "processing_error" }.freeze
 
   belongs_to :user
   has_one_attached :file
@@ -12,11 +13,16 @@ class Document < ApplicationRecord
   enum :status, { pending: "pending", processing: "processing", processed: "processed", failed: "failed" }
 
   before_save :handle_file_change
+  before_save :clear_failure_reason_on_non_failure
   after_commit :enqueue_processing_jobs, on: %i[create update], if: -> { @file_changed }
 
   validates :title, presence: true
   validates :status, presence: true
   validate :accepted_content_type
+
+  def mark_failed!(reason)
+    update!(status: :failed, failure_reason: FAILURE_REASONS.fetch(reason))
+  end
 
   private
 
@@ -34,6 +40,10 @@ class Document < ApplicationRecord
     @file_changed = false
     SummarizeDocumentJob.perform_later(id)
     ChunkDocumentJob.perform_later(id)
+  end
+
+  def clear_failure_reason_on_non_failure
+    self.failure_reason = nil if status_changed? && !failed?
   end
 
   def accepted_content_type
