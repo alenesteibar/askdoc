@@ -21,6 +21,21 @@ RSpec.describe DocumentSerializer do
       expect(serializer.as_json[:status]).to eq(document.status)
     end
 
+    context "when failure_reason is nil" do
+      it "includes failure_reason as nil" do
+        expect(serializer.as_json[:failure_reason]).to be_nil
+      end
+    end
+
+    context "when failure_reason is set" do
+      let(:expected_failure_reason) { "no_text" }
+      let(:document) { build(:document, status: "failed", failure_reason: "no_text") }
+
+      it "includes the failure_reason" do
+        expect(serializer.as_json[:failure_reason]).to eq(expected_failure_reason)
+      end
+    end
+
     context "when no file is attached" do
       it "returns nil for file_url" do
         expect(serializer.as_json[:file_url]).to be_nil

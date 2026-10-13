@@ -70,6 +70,14 @@ components:
           - processed
           - failed
           example: pending
+        failure_reason:
+          type: string
+          nullable: true
+          enum:
+          - no_text
+          - processing_error
+          example:
+          description: Set when status is failed. null otherwise.
         created_at:
           type: string
           format: date-time
@@ -188,6 +196,14 @@ components:
           - failed
           example:
           description: Only present on assistant messages. null for user messages.
+        failure_reason:
+          type: string
+          nullable: true
+          enum:
+          - timeout
+          - llm_error
+          example:
+          description: Set when status is failed. null otherwise.
         citations:
           type: array
           items:

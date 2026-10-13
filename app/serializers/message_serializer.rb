@@ -11,6 +11,7 @@ class MessageSerializer
       role: @message.role,
       content: @message.content,
       status: @message.status,
+      failure_reason: @message.failure_reason,
       citations: serialize_citations,
       created_at: @message.created_at
     }

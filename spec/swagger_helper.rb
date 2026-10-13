@@ -56,6 +56,13 @@ RSpec.configure do |config|
               title: { type: :string, example: "Q3 Refund Policy" },
               description: { type: :string, nullable: true, example: "Optional description" },
               status: { type: :string, enum: %w[pending processing processed failed], example: "pending" },
+              failure_reason: {
+                type: :string,
+                nullable: true,
+                enum: Document::FAILURE_REASONS.values,
+                example: nil,
+                description: "Set when status is failed. null otherwise."
+              },
               created_at: { type: :string, format: :"date-time", example: "2026-09-25T10:00:00.000Z" },
               file_url: { type: :string, nullable: true, format: :uri, example: nil }
             }
@@ -113,6 +120,13 @@ RSpec.configure do |config|
                 enum: %w[pending streaming complete failed],
                 example: nil,
                 description: "Only present on assistant messages. null for user messages."
+              },
+              failure_reason: {
+                type: :string,
+                nullable: true,
+                enum: Message::FAILURE_REASONS.values,
+                example: nil,
+                description: "Set when status is failed. null otherwise."
               },
               citations: {
                 type: :array,
