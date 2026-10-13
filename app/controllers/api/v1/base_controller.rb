@@ -13,6 +13,13 @@ module Api
       BAD_REQUEST_ERROR = "Bad request"
       INTERNAL_SERVER_ERROR = "Internal server error"
 
+      UNAUTHORIZED_CODE = "unauthorized"
+      NOT_FOUND_CODE = "not_found"
+      BAD_REQUEST_CODE = "bad_request"
+      INTERNAL_SERVER_ERROR_CODE = "internal_server_error"
+      VALIDATION_ERROR_CODE = "validation_error"
+      VALIDATION_ERROR_MESSAGE = "Validation failed"
+
       protect_from_forgery with: :null_session
       wrap_parameters false
 
@@ -42,24 +49,30 @@ module Api
       end
 
       def render_not_found
-        render json: { error: NOT_FOUND_ERROR }, status: :not_found
+        render json: { error: { code: NOT_FOUND_CODE, message: NOT_FOUND_ERROR } }, status: :not_found
       end
 
       def render_unauthorized
-        render json: { error: UNAUTHORIZED_ERROR }, status: :unauthorized
+        render json: { error: { code: UNAUTHORIZED_CODE, message: UNAUTHORIZED_ERROR } }, status: :unauthorized
       end
 
       def render_bad_request
-        render json: { error: BAD_REQUEST_ERROR }, status: :bad_request
+        render json: { error: { code: BAD_REQUEST_CODE, message: BAD_REQUEST_ERROR } }, status: :bad_request
       end
 
       def render_internal_server_error(exception)
         Rails.logger.error(exception)
-        render json: { error: INTERNAL_SERVER_ERROR }, status: :internal_server_error
+        render json: { error: { code: INTERNAL_SERVER_ERROR_CODE, message: INTERNAL_SERVER_ERROR } }, status: :internal_server_error
       end
 
       def render_validation_errors(resource)
-        render json: { errors: resource.errors.full_messages }, status: :unprocessable_content
+        render json: {
+          error: {
+            code: VALIDATION_ERROR_CODE,
+            message: VALIDATION_ERROR_MESSAGE,
+            details: resource.errors.full_messages
+          }
+        }, status: :unprocessable_content
       end
 
       def jwt_secret
