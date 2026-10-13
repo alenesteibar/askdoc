@@ -2,6 +2,7 @@
 
 class Message < ApplicationRecord
   ROLES = %w[user assistant].freeze
+  DAILY_QUESTION_LIMIT = 50
 
   belongs_to :conversation
   has_many :message_citations, dependent: :destroy

@@ -14,4 +14,15 @@ class User < ApplicationRecord
   validates :password, length: { minimum: 12 }, allow_nil: true
 
   before_save { email.downcase! }
+
+  def daily_question_count
+    Message.joins(:conversation)
+           .where(conversations: { user_id: id }, "messages.role": "user")
+           .where("messages.created_at": 24.hours.ago..)
+           .count
+  end
+
+  def daily_question_limit_exceeded?
+    daily_question_count >= Message::DAILY_QUESTION_LIMIT
+  end
 end

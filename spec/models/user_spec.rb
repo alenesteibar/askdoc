@@ -93,6 +93,62 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "#daily_question_count" do
+    subject(:user) { create(:user) }
+
+    let(:conversation) { create(:conversation, user: user) }
+    let(:other_user) { create(:user) }
+    let(:other_conversation) { create(:conversation, user: other_user) }
+
+    it "counts user-role messages in the last 24 hours" do
+      create_list(:message, 3, conversation: conversation, role: "user")
+      expect(user.daily_question_count).to eq(3)
+    end
+
+    it "does not count assistant messages" do
+      create(:message, :complete, conversation: conversation)
+      expect(user.daily_question_count).to eq(0)
+    end
+
+    it "does not count messages older than 24 hours" do
+      create(:message, conversation: conversation, role: "user", created_at: 25.hours.ago)
+      expect(user.daily_question_count).to eq(0)
+    end
+
+    it "does not count messages belonging to other users" do
+      create(:message, conversation: other_conversation, role: "user")
+      expect(user.daily_question_count).to eq(0)
+    end
+  end
+
+  describe "#daily_question_limit_exceeded?" do
+    subject(:user) { create(:user) }
+
+    let(:conversation) { create(:conversation, user: user) }
+    let(:limit) { Message::DAILY_QUESTION_LIMIT }
+
+    context "when count is below the limit" do
+      it "returns false" do
+        create_list(:message, limit - 1, conversation: conversation, role: "user")
+        expect(user.daily_question_limit_exceeded?).to be(false)
+      end
+    end
+
+    context "when count equals the limit" do
+      it "returns true" do
+        create_list(:message, limit, conversation: conversation, role: "user")
+        expect(user.daily_question_limit_exceeded?).to be(true)
+      end
+    end
+
+    context "when count exceeds the limit" do
+      it "returns true" do
+        create_list(:message, limit + 1, conversation: conversation, role: "user")
+        expect(user.daily_question_limit_exceeded?).to be(true)
+      end
+    end
+  end
+
   describe "#password" do
     subject(:user) { build(:user, password: password) }
 
