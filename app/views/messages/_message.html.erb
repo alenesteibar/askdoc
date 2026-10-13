@@ -9,7 +9,7 @@
       <span class="text-gray-400 italic" data-message-stream-target="indicator">Generating…</span>
       <span data-message-stream-target="content"></span>
     <% elsif message.failed? %>
-      <span class="text-red-500"><%= message.content.presence || "Something went wrong." %></span>
+      <span class="text-red-500"><%= message_failure_text(message) %></span>
     <% else %>
       <div class="markdown"><%= render_markdown(message.content) %></div>
       <% citations = message.message_citations.with_document %>

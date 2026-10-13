@@ -46,6 +46,9 @@
               </td>
               <td class="px-6 py-4">
                 <%= render "status_badge", status: document.status %>
+                <% if document.failed? %>
+                  <p class="text-xs text-red-400 mt-1"><%= document_failure_short_text(document) %></p>
+                <% end %>
               </td>
               <td class="px-4 py-4 text-right whitespace-nowrap">
                 <div class="flex justify-end items-center gap-2">
