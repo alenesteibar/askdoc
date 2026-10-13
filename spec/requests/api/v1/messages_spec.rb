@@ -58,9 +58,12 @@ RSpec.describe "Api::V1::Messages", type: :request do
   describe "POST /api/v1/conversations/:conversation_id/messages" do
     let(:expected_response_keys) { %w[user_message assistant_message] }
     let(:expected_pending_status) { "pending" }
+    let(:document) { create(:document, user: user, status: :processed) }
 
     context "when authenticated" do
       context "when params are valid" do
+        before { document }
+
         it "returns accepted" do
           post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers
           expect(response).to have_http_status(:accepted)
@@ -107,6 +110,8 @@ RSpec.describe "Api::V1::Messages", type: :request do
       end
 
       context "when content is blank" do
+        before { document }
+
         it "returns unprocessable content" do
           post api_v1_conversation_messages_path(conversation), params: invalid_params, headers: headers
           expect(response).to have_http_status(:unprocessable_content)
@@ -122,6 +127,63 @@ RSpec.describe "Api::V1::Messages", type: :request do
         it "returns not found" do
           post api_v1_conversation_messages_path(other_conversation), params: valid_params, headers: headers
           expect(response).to have_http_status(:not_found)
+        end
+      end
+
+      context "when user has no processed documents" do
+        let(:expected_error_code) { Api::V1::MessagesController::NO_PROCESSED_DOCUMENTS_CODE }
+
+        it "returns conflict" do
+          post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers
+          expect(response).to have_http_status(:conflict)
+        end
+
+        it "returns the no_processed_documents error code" do
+          post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers
+          expect(response.parsed_body.dig("error", "code")).to eq(expected_error_code)
+        end
+
+        it "does not create any messages" do
+          expect {
+            post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers
+          }.not_to change(Message, :count)
+        end
+      end
+
+      context "when some documents are pending but one is processed" do
+        before do
+          create(:document, user: user, status: :pending)
+          document
+        end
+
+        it "returns accepted" do
+          post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers
+          expect(response).to have_http_status(:accepted)
+        end
+      end
+
+      context "when the daily question limit is exceeded" do
+        let(:expected_error_code) { Api::V1::MessagesController::DAILY_QUESTION_LIMIT_CODE }
+
+        before do
+          document
+          create_list(:message, Message::DAILY_QUESTION_LIMIT, conversation: conversation, role: "user")
+        end
+
+        it "returns too many requests" do
+          post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers
+          expect(response).to have_http_status(:too_many_requests)
+        end
+
+        it "returns the daily_question_limit error code" do
+          post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers
+          expect(response.parsed_body.dig("error", "code")).to eq(expected_error_code)
+        end
+
+        it "does not create any messages" do
+          expect {
+            post api_v1_conversation_messages_path(conversation), params: valid_params, headers: headers
+          }.not_to change(Message, :count)
         end
       end
     end
