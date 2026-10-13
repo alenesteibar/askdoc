@@ -14,7 +14,7 @@ class AnswerConversationJob < ApplicationJob
     conversation = message.conversation
     finalize(message, conversation, stream_answer(conversation))
   rescue StandardError
-    message&.update_columns(status: "failed")
+    message&.mark_failed!(:llm_error)
     broadcast_failed(message&.conversation)
     raise
   end
