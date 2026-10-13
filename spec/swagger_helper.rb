@@ -146,38 +146,27 @@ RSpec.configure do |config|
             type: :object,
             required: %w[error],
             properties: {
-              error: { type: :string, example: "Unauthorized" }
-            }
-          },
-          ValidationErrorResponse: {
-            type: :object,
-            required: %w[errors],
-            properties: {
-              errors: { type: :array, items: { type: :string }, example: [ "Title can't be blank" ] }
-            }
-          },
-          RateLimitErrorResponse: {
-            type: :object,
-            properties: {
               error: {
                 type: :object,
+                required: %w[code message],
                 properties: {
-                  code: { type: :string, example: "too_many_requests" },
-                  message: { type: :string, example: "Rate limit exceeded. Retry after 60 seconds." }
+                  code: { type: :string, example: "unauthorized" },
+                  message: { type: :string, example: "Unauthorized" }
                 }
               }
             }
           },
-          CodedErrorResponse: {
+          ValidationErrorResponse: {
             type: :object,
             required: %w[error],
             properties: {
               error: {
                 type: :object,
-                required: %w[code message],
+                required: %w[code message details],
                 properties: {
-                  code: { type: :string, example: "no_processed_documents" },
-                  message: { type: :string, example: "No processed documents found." }
+                  code: { type: :string, example: "validation_error" },
+                  message: { type: :string, example: "Validation failed" },
+                  details: { type: :array, items: { type: :string }, example: [ "Title can't be blank" ] }
                 }
               }
             }

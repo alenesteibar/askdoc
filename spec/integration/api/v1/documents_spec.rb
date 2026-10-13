@@ -108,6 +108,15 @@ RSpec.describe "Documents API", type: :request do
       response "404", "document not found" do
         schema "$ref" => "#/components/schemas/ErrorResponse"
 
+        metadata[:response][:content] = {
+          "application/json" => {
+            schema: { "$ref" => "#/components/schemas/ErrorResponse" },
+            examples: {
+              example: { value: { error: { code: "not_found", message: "Not found" } } }
+            }
+          }
+        }
+
         let(:id) { 0 }
 
         run_test!
@@ -155,6 +164,15 @@ RSpec.describe "Documents API", type: :request do
       response "404", "document not found" do
         schema "$ref" => "#/components/schemas/ErrorResponse"
 
+        metadata[:response][:content] = {
+          "application/json" => {
+            schema: { "$ref" => "#/components/schemas/ErrorResponse" },
+            examples: {
+              example: { value: { error: { code: "not_found", message: "Not found" } } }
+            }
+          }
+        }
+
         let(:id) { 0 }
         let(:"document[title]") { "Updated Title" }
 
@@ -181,6 +199,15 @@ RSpec.describe "Documents API", type: :request do
 
       response "404", "document not found" do
         schema "$ref" => "#/components/schemas/ErrorResponse"
+
+        metadata[:response][:content] = {
+          "application/json" => {
+            schema: { "$ref" => "#/components/schemas/ErrorResponse" },
+            examples: {
+              example: { value: { error: { code: "not_found", message: "Not found" } } }
+            }
+          }
+        }
 
         let(:id) { 0 }
 
