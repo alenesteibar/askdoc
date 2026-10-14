@@ -141,6 +141,77 @@ RSpec.describe Message, type: :model do
     end
   end
 
+  describe "FAILURE_REASONS" do
+    let(:expected_reasons) { { timeout: "timeout", llm_error: "llm_error" } }
+
+    it "defines the expected codes" do
+      expect(Message::FAILURE_REASONS).to eq(expected_reasons)
+    end
+  end
+
+  describe "#mark_failed!" do
+    subject(:message) { create(:message, :pending) }
+
+    context "with :timeout" do
+      let(:expected_failure_reason) { "timeout" }
+
+      it "sets status to failed" do
+        message.mark_failed!(:timeout)
+        expect(message.reload.status).to eq("failed")
+      end
+
+      it "sets failure_reason to the timeout code" do
+        message.mark_failed!(:timeout)
+        expect(message.reload.failure_reason).to eq(expected_failure_reason)
+      end
+    end
+
+    context "with :llm_error" do
+      let(:expected_failure_reason) { "llm_error" }
+
+      it "sets status to failed" do
+        message.mark_failed!(:llm_error)
+        expect(message.reload.status).to eq("failed")
+      end
+
+      it "sets failure_reason to the llm_error code" do
+        message.mark_failed!(:llm_error)
+        expect(message.reload.failure_reason).to eq(expected_failure_reason)
+      end
+    end
+
+    context "with an unknown reason" do
+      it "raises KeyError" do
+        expect { message.mark_failed!(:unknown_code) }.to raise_error(KeyError)
+      end
+    end
+  end
+
+  describe "#failure_reason auto-clear (before_save)" do
+    subject(:message) { create(:message, :failed, failure_reason: "llm_error") }
+
+    context "when status transitions to streaming" do
+      it "clears failure_reason" do
+        message.streaming!
+        expect(message.reload.failure_reason).to be_nil
+      end
+    end
+
+    context "when status transitions to complete" do
+      it "clears failure_reason" do
+        message.update!(status: :complete, content: "answer")
+        expect(message.reload.failure_reason).to be_nil
+      end
+    end
+
+    context "when status stays failed" do
+      it "does not clear failure_reason" do
+        message.update_columns(failure_reason: "timeout")
+        expect(message.reload.failure_reason).to eq("timeout")
+      end
+    end
+  end
+
   describe "#cite!" do
     subject(:message) { create(:message) }
 

@@ -53,6 +53,86 @@ RSpec.describe Document, type: :model do
     end
   end
 
+  describe "FAILURE_REASONS" do
+    let(:expected_reasons) { { no_text: "no_text", processing_error: "processing_error" } }
+
+    it "defines the expected codes" do
+      expect(Document::FAILURE_REASONS).to eq(expected_reasons)
+    end
+  end
+
+  describe "#mark_failed!" do
+    subject(:document) { create(:document) }
+
+    context "with :no_text" do
+      let(:expected_failure_reason) { "no_text" }
+
+      it "sets status to failed" do
+        document.mark_failed!(:no_text)
+        expect(document.reload.status).to eq("failed")
+      end
+
+      it "sets failure_reason to the no_text code" do
+        document.mark_failed!(:no_text)
+        expect(document.reload.failure_reason).to eq(expected_failure_reason)
+      end
+    end
+
+    context "with :processing_error" do
+      let(:expected_failure_reason) { "processing_error" }
+
+      it "sets status to failed" do
+        document.mark_failed!(:processing_error)
+        expect(document.reload.status).to eq("failed")
+      end
+
+      it "sets failure_reason to the processing_error code" do
+        document.mark_failed!(:processing_error)
+        expect(document.reload.failure_reason).to eq(expected_failure_reason)
+      end
+    end
+
+    context "with an unknown reason" do
+      it "raises KeyError" do
+        expect { document.mark_failed!(:unknown_code) }.to raise_error(KeyError)
+      end
+    end
+  end
+
+  describe "#failure_reason auto-clear (before_save)" do
+    subject(:document) { create(:document, status: "failed", failure_reason: "no_text") }
+
+    context "when status transitions to processing" do
+      it "clears failure_reason" do
+        document.processing!
+        expect(document.reload.failure_reason).to be_nil
+      end
+    end
+
+    context "when status transitions to processed" do
+      it "clears failure_reason" do
+        document.processed!
+        expect(document.reload.failure_reason).to be_nil
+      end
+    end
+
+    context "when a file is replaced on a failed document" do
+      let(:new_file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
+
+      it "clears failure_reason when status resets to pending" do
+        document.update!(file: new_file)
+        expect(document.reload.failure_reason).to be_nil
+      end
+    end
+
+    context "when status stays failed" do
+      it "does not clear failure_reason" do
+        document.update_columns(failure_reason: "processing_error")
+        expect(document.reload.failure_reason).to eq("processing_error")
+      end
+    end
+  end
+
   describe "enqueue_processing_jobs" do
     context "when a file is attached on create" do
       let(:file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }

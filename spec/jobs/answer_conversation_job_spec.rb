@@ -132,11 +132,18 @@ RSpec.describe AnswerConversationJob, type: :job do
     end
 
     context "when QuestionAnswerer raises a StandardError" do
+      let(:expected_failure_reason) { "llm_error" }
+
       before { allow(answerer).to receive(:stream).and_raise(StandardError, "LLM error") }
 
       it "sets message status to failed" do
         suppress(StandardError) { perform }
         expect(message.reload.status).to eq("failed")
+      end
+
+      it "sets failure_reason to llm_error" do
+        suppress(StandardError) { perform }
+        expect(message.reload.failure_reason).to eq(expected_failure_reason)
       end
 
       it "broadcasts a failed message" do

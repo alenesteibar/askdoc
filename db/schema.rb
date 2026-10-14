@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_25_102303) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_13_115137) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -69,6 +69,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_25_102303) do
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.string "failure_reason"
     t.index ["user_id"], name: "index_documents_on_user_id"
   end
 
@@ -91,6 +92,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_25_102303) do
     t.string "role", null: false
     t.string "status"
     t.datetime "updated_at", null: false
+    t.string "failure_reason"
     t.index ["conversation_id"], name: "index_messages_on_conversation_id"
     t.index ["status", "updated_at"], name: "index_messages_on_status_and_updated_at"
   end

@@ -17,7 +17,7 @@ RSpec.describe "Api::V1::Messages", type: :request do
   let(:invalid_params) { { message: { content: "" } } }
 
   describe "GET /api/v1/conversations/:conversation_id/messages" do
-    let(:expected_message_keys) { %w[id role content status citations created_at] }
+    let(:expected_message_keys) { %w[id role content status failure_reason citations created_at] }
 
     context "when authenticated" do
       it "returns ok" do

@@ -11,6 +11,7 @@ RSpec.describe CleanupStaleMessagesJob, type: :job do
     let(:expected_failed_status) { "failed" }
 
     context "when a pending message has been stale longer than the threshold" do
+      let(:expected_failure_reason) { "timeout" }
       let!(:stale_message) do
         create(:message, :pending, conversation: conversation).tap do |m|
           m.update_columns(updated_at: (threshold + 1).minutes.ago)
@@ -21,6 +22,16 @@ RSpec.describe CleanupStaleMessagesJob, type: :job do
         expect { perform }.to change { stale_message.reload.status }.to(expected_failed_status)
       end
 
+      it "sets failure_reason to timeout" do
+        perform
+        expect(stale_message.reload.failure_reason).to eq(expected_failure_reason)
+      end
+
+      it "sets updated_at to approximately the current time" do
+        perform
+        expect(stale_message.reload.updated_at).to be_within(5.seconds).of(Time.current)
+      end
+
       it "broadcasts a failed event on the conversation channel" do
         expect { perform }
           .to have_broadcasted_to("conversation_#{conversation.id}").with(type: expected_failed_status)
@@ -28,6 +39,7 @@ RSpec.describe CleanupStaleMessagesJob, type: :job do
     end
 
     context "when a streaming message has been stale longer than the threshold" do
+      let(:expected_failure_reason) { "timeout" }
       let!(:stale_message) do
         create(:message, :streaming, conversation: conversation).tap do |m|
           m.update_columns(updated_at: (threshold + 1).minutes.ago)
@@ -36,6 +48,11 @@ RSpec.describe CleanupStaleMessagesJob, type: :job do
 
       it "marks the message as failed" do
         expect { perform }.to change { stale_message.reload.status }.to(expected_failed_status)
+      end
+
+      it "sets failure_reason to timeout" do
+        perform
+        expect(stale_message.reload.failure_reason).to eq(expected_failure_reason)
       end
 
       it "broadcasts a failed event on the conversation channel" do

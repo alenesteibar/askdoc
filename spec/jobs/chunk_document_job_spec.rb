@@ -89,6 +89,7 @@ RSpec.describe ChunkDocumentJob, type: :job do
 
     context "when the file has no content" do
       let(:content) { "" }
+      let(:expected_failure_reason) { "no_text" }
 
       it "returns without calling RubyLLM.embed" do
         perform
@@ -103,9 +104,16 @@ RSpec.describe ChunkDocumentJob, type: :job do
       it "sets status to failed" do
         expect { perform }.to change { document.reload.status }.from("pending").to("failed")
       end
+
+      it "sets failure_reason to no_text" do
+        perform
+        expect(document.reload.failure_reason).to eq(expected_failure_reason)
+      end
     end
 
     context "when TextChunker returns no chunks" do
+      let(:expected_failure_reason) { "no_text" }
+
       before do
         allow(TextChunker).to receive(:new).with(content).and_return(instance_double(TextChunker, call: []))
       end
@@ -123,14 +131,26 @@ RSpec.describe ChunkDocumentJob, type: :job do
       it "sets status to failed" do
         expect { perform }.to change { document.reload.status }.from("pending").to("failed")
       end
+
+      it "sets failure_reason to no_text" do
+        perform
+        expect(document.reload.failure_reason).to eq(expected_failure_reason)
+      end
     end
 
     context "when RubyLLM raises a StandardError" do
+      let(:expected_failure_reason) { "processing_error" }
+
       before { allow(RubyLLM).to receive(:embed).and_raise(StandardError, "embedding failed") }
 
       it "sets status to failed" do
         suppress(StandardError) { perform }
         expect(document.reload.status).to eq("failed")
+      end
+
+      it "sets failure_reason to processing_error" do
+        suppress(StandardError) { perform }
+        expect(document.reload.failure_reason).to eq(expected_failure_reason)
       end
 
       it "re-raises the error" do

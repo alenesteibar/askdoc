@@ -11,7 +11,7 @@ class CleanupStaleMessagesJob < ApplicationJob
 
   def perform
     stale_messages.find_each do |message|
-      message.update_columns(status: FAILED_STATUS, updated_at: Time.current)
+      message.mark_failed!(:timeout)
       broadcast_failed(message)
     end
   end

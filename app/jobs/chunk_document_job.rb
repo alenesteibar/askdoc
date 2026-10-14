@@ -14,16 +14,16 @@ class ChunkDocumentJob < ApplicationJob
     document.processing!
 
     content = DocumentTextExtractor.new(document).call
-    return document.failed! if content.blank?
+    return document.mark_failed!(:no_text) if content.blank?
 
     chunks = TextChunker.new(content).call
-    return document.failed! if chunks.empty?
+    return document.mark_failed!(:no_text) if chunks.empty?
 
     embeddings = embed(chunks)
     replace_chunks(document, chunks, embeddings)
     document.processed!
   rescue StandardError
-    document&.failed!
+    document&.mark_failed!(:processing_error)
     raise
   end
 
