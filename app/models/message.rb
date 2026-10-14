@@ -16,10 +16,8 @@ class Message < ApplicationRecord
   validates :role, inclusion: { in: ROLES }
   validates :content, presence: true, unless: -> { pending? || streaming? || failed? }
 
-  def mark_failed!(reason, updated_at: nil)
-    cols = { status: "failed", failure_reason: FAILURE_REASONS.fetch(reason) }
-    cols[:updated_at] = updated_at if updated_at
-    update_columns(**cols)
+  def mark_failed!(reason)
+    update!(status: :failed, failure_reason: FAILURE_REASONS.fetch(reason))
   end
 
   def cite!(citations)

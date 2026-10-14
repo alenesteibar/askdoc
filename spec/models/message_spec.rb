@@ -185,15 +185,6 @@ RSpec.describe Message, type: :model do
         expect { message.mark_failed!(:unknown_code) }.to raise_error(KeyError)
       end
     end
-
-    context "with updated_at kwarg" do
-      let(:timestamp) { 1.hour.ago.change(usec: 0) }
-
-      it "sets updated_at to the given value" do
-        message.mark_failed!(:timeout, updated_at: timestamp)
-        expect(message.reload.updated_at).to eq(timestamp)
-      end
-    end
   end
 
   describe "#failure_reason auto-clear (before_save)" do
