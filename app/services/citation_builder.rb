@@ -9,31 +9,33 @@ class CitationBuilder
   end
 
   def call
-    citations, content = renumber_markers
-    Result.new(citations, deduplicate(content))
+    @counter = 0
+    @seen = {}
+    @citations = []
+
+    Result.new(@citations, deduplicate(rewrite_markers))
   end
 
   private
 
-  def renumber_markers
-    counter = 0
-    seen = {}
-    citations = []
+  def rewrite_markers
+    @raw_content.gsub(/\[(\d+)\]/) { renumber_marker($1.to_i) }
+  end
 
-    content = @raw_content.gsub(/\[(\d+)\]/) do
-      pos = $1.to_i
-      unless seen.key?(pos)
-        chunk = @chunks[pos - 1]
-        if chunk
-          counter += 1
-          seen[pos] = counter
-          citations << [ counter, chunk ]
-        end
-      end
-      seen.key?(pos) ? "[#{seen[pos]}]" : "[#{pos}]"
-    end
+  def renumber_marker(pos)
+    register_new_citation(pos)
+    "[#{@seen.fetch(pos, pos)}]"
+  end
 
-    [ citations, content ]
+  def register_new_citation(pos)
+    return if @seen.key?(pos)
+
+    chunk = @chunks[pos - 1]
+    return unless chunk
+
+    @counter += 1
+    @seen[pos] = @counter
+    @citations << [ @counter, chunk ]
   end
 
   def deduplicate(content)
