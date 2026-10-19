@@ -41,10 +41,12 @@ class QuestionAnswerer
 
   def build_prompt
     parts = [ "Context:\n#{build_context}" ]
+
     unless @previous_messages.empty?
       history = @previous_messages.map { |m| "#{m.role.capitalize}: #{history_content(m)}" }.join("\n\n")
       parts << "Previous conversation:\n#{history}"
     end
+
     parts << "Question: #{@question}"
     parts.join("\n\n")
   end
@@ -54,21 +56,33 @@ class QuestionAnswerer
       .gsub(/\[\d+\]/, "")
       .gsub(/ ([.,;:!?])/, '\1')
       .squish
-    return content unless message.role == "assistant" && content.length > HISTORY_ASSISTANT_MAX_LENGTH
+
+    truncate_history(content, message.role)
+  end
+
+  def truncate_history(content, role)
+    return content unless role == "assistant" && content.length > HISTORY_ASSISTANT_MAX_LENGTH
+
     "#{content[0, HISTORY_ASSISTANT_MAX_LENGTH]}…"
   end
 
   def generate_streaming(&block)
     content = +""
+
+    build_chat.ask(build_prompt) do |chunk|
+      next unless chunk.content
+
+      content << chunk.content
+      block.call(chunk.content)
+    end
+
+    content
+  end
+
+  def build_chat
     RubyLLM.chat
       .with_instructions(SYSTEM_PROMPT)
       .with_temperature(ANSWER_TEMPERATURE)
-      .ask(build_prompt) do |chunk|
-        next unless chunk.content
-        content << chunk.content
-        block.call(chunk.content)
-      end
-    content
   end
 
   def empty_result
