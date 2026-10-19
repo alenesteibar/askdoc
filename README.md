@@ -1,24 +1,292 @@
-# README
+# AskDoc
 
-This README would normally document whatever steps are necessary to get the
-application up and running.
+A web application and REST API for asking questions about your own documents. Upload a file, ask a question, and get an answer generated from passages retrieved from your documents — the source excerpts are cited alongside each answer.
 
-Things you may want to cover:
+**[Live app](https://askdoc.alenesteibar.com)** · **[API docs](https://askdoc.alenesteibar.com/api-docs)** · [![CI](https://github.com/alenesteibar/askdoc/actions/workflows/ci.yml/badge.svg)](https://github.com/alenesteibar/askdoc/actions/workflows/ci.yml)
 
-* Ruby version
+[Architecture](#architecture) · [Design decisions](#design-decisions) · [API docs](https://askdoc.alenesteibar.com/api-docs) · [Getting started](#getting-started)
 
-* System dependencies
+---
 
-* Configuration
+## Features
 
-* Database creation
+- Upload documents (plain text, Markdown, PDF) and query them in natural language
+- Answers are drawn from your documents only: the model is instructed to use the retrieved excerpts and to say so when they are not enough
+- Answers carry numbered citations to the original document excerpts
+- Real-time streaming responses in the web UI via WebSocket (ActionCable); REST API clients poll for the completed answer
+- REST API with JWT authentication and a full OpenAPI reference at `/api-docs`
+- Automatic document summarization on upload
+- Automatic conversation titles generated from the first message
+- Semantic document search in the web UI — find documents by the meaning of their content using the same embedding model (user-scoped)
+- Rate limiting: 60 req/min per IP and 100 req/min per token on all API endpoints; 5 login attempts/min per IP; sign-ups capped at 10 per IP per hour; per-user daily question limit
 
-* Database initialization
+---
 
-* How to run the test suite
+## Tech stack
 
-* Services (job queues, cache servers, search engines, etc.)
+**Backend**
+- Ruby 3.4.9 / Rails 8.1.4
+- PostgreSQL 18 with pgvector extension
+- Solid Queue (jobs), Solid Cable (WebSocket)
+- Rack::Attack (rate limiting)
+- pdf-reader (PDF text extraction)
 
-* Deployment instructions
+**Data & AI**
+- OpenAI `text-embedding-3-small` (1536-dim embeddings)
+- Claude Haiku 4.5 — question answering and conversation titles
+- Claude Sonnet 4.6 — document summarization
+- [RubyLLM](https://github.com/crmne/ruby_llm) for LLM client abstraction
 
-* ...
+**Frontend**
+- Hotwire (Turbo + Stimulus), Tailwind CSS — server-rendered HTML
+
+**Infrastructure**
+- AWS S3 (file storage in production), local disk in development
+- Fly.io (Paris, CDG region)
+- GitHub Actions (CI/CD)
+
+---
+
+## Architecture
+
+### Ingestion
+
+```mermaid
+flowchart LR
+    A[Upload file] --> B[Active Storage\nS3 / local disk]
+    B --> C[ChunkDocumentJob]
+    C --> D[Extract text\nPDF or plain text]
+    D --> E[TextChunker\n3000 chars · 300 overlap]
+    E --> F[OpenAI embed\ntext-embedding-3-small]
+    F --> G[pgvector\ndocument_chunks]
+    B --> H[SummarizeDocumentJob]
+    H --> I[Claude Sonnet 4.6\n≤ 80-word summary]
+    I --> J[documents\nsummary saved]
+```
+
+### Query
+
+```mermaid
+flowchart LR
+    A[User question] --> B[OpenAI embed\nquery vector]
+    A -.->|first message only| T[GenerateConversationTitleJob]
+    T --> U[Claude Haiku 4.5\ntitle generation]
+    U --> V[conversations\ntitle saved]
+    B --> C[pgvector cosine search\nuser-scoped · top 5]
+    H[Conversation history\nup to 10 messages] --> D
+    H -.->|last 2 user turns| B
+    C --> D[Claude Haiku 4.5\nstrict RAG prompt]
+    D --> E[Stream fragments\nActionCable]
+    E --> F[Parse citations\n1 2 → MessageCitation]
+    F --> G[Answer + sources]
+```
+
+### How RAG works in AskDoc
+
+| Stage | Detail | Code |
+|---|---|---|
+| **Chunk** | Documents are split at paragraph boundaries, capped at 3000 characters, with 300-character overlap between consecutive chunks to preserve context across boundaries. | [text_chunker.rb](app/services/text_chunker.rb) |
+| **Embed** | Each chunk at ingest time and each query at request time are embedded with OpenAI `text-embedding-3-small`. | [chunk_document_job.rb](app/jobs/chunk_document_job.rb) · [chunk_retriever.rb](app/services/chunk_retriever.rb) |
+| **Retrieve** | The 5 nearest chunks by cosine similarity are fetched from pgvector, restricted to the current user's documents. | [chunk_retriever.rb](app/services/chunk_retriever.rb) |
+| **Prompt** | Chunks are numbered and prepended as context. The system prompt forbids the model from using any knowledge outside the provided excerpts. | [question_answerer.rb](app/services/question_answerer.rb) |
+| **Cite** | The model cites sources as `[1]`, `[2]`, etc. These are parsed, deduplicated, renumbered, and stored as `MessageCitation` records linked to the original `DocumentChunk`. | [citation_builder.rb](app/services/citation_builder.rb) |
+| **Fallback** | No similarity threshold is used; the model decides when the retrieved excerpts are not enough — see [Strict RAG](#design-decisions). | [question_answerer.rb](app/services/question_answerer.rb) |
+
+---
+
+## Design decisions
+
+**<ins>pgvector instead of a dedicated vector database</ins>**
+
+Chunk embeddings are stored in a `vector(1536)` column on `document_chunks` and queried by cosine distance through the `neighbor` gem. Keeping vectors next to the relational data makes per-user isolation a plain SQL `WHERE`, avoids syncing a second store, and keeps one backup.
+
+*Trade-off:* searches are exact scans (no HNSW/IVFFlat index yet), and a dedicated engine such as Pinecone or Qdrant would scale further and offer hybrid search.
+
+**<ins>Strict RAG: the model decides when there is no answer</ins>**
+
+Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. The system prompt forbids outside knowledge, sets temperature to 0.1, requires numbered citations, and tells the model to reply with exactly "I could not find an answer in your documents." if the excerpts are not enough.
+
+*Trade-off:* correctness depends on the model following the prompt, tokens are spent on irrelevant chunks, and questions that need reasoning beyond the text get the fallback.
+
+**<ins>Asynchronous answers (202 Accepted)</ins>**
+
+`POST /api/v1/conversations/:id/messages` returns immediately with a pending assistant message; `AnswerConversationJob` generates the answer in the background. The web UI receives it over ActionCable (Turbo Streams); API clients poll `GET messages` until status is `complete` or `failed`. `CleanupStaleMessagesJob` marks any message still `pending` or `streaming` after 10 minutes as `failed` with `failure_reason: "timeout"`. This reuses one pipeline for both and keeps LLM calls off Puma threads.
+
+*Trade-off:* the web UI receives tokens as they arrive; API clients get no push and must poll. While the status is `streaming`, `content` is still `""` in the database — the answer is written atomically on completion — so clients must wait for `complete`.
+
+**<ins>Model split: OpenAI for embeddings, Claude for generation</ins>**
+
+Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/ruby_llm.rb` (Anthropic has no first-party embedding model); Q&A uses Claude Haiku 4.5 for latency and cost, and one-off document summaries use Claude Sonnet 4.6 for quality. All go through `ruby_llm`.
+
+*Trade-off:* two vendors and three model profiles to manage, and changing the embedding model means re-embedding every chunk.
+
+**<ins>PostgreSQL-only infrastructure (Solid Queue, Cable)</ins>**
+
+Jobs and WebSocket pub/sub all run on the application's PostgreSQL database, so there is no Redis to operate or pay for.
+
+*Trade-off:* lower throughput than Redis under heavy load, and Solid Cable delivers by polling the database.
+
+**<ins>Stateless JWT (HS256)</ins>**
+
+API tokens are HS256 JWTs signed with the Rails `secret_key_base` and valid for 24 hours; the algorithm is pinned on decode. Validating a token needs only the signature check plus loading the user.
+
+*Trade-off:* tokens cannot be revoked before they expire, there is no refresh flow, and the signing key is shared with Rails sessions, so rotating it invalidates both. A dedicated key plus a per-user token version would address all three.
+
+**<ins>OpenAPI spec generated from integration tests (rswag)</ins>**
+
+`swagger/v1/swagger.yaml` is built from the specs in `spec/integration/` plus the shared definitions in `swagger_helper.rb`. Each spec runs the real request and checks it against the declared schema, and CI regenerates the file and fails if the committed one differs.
+
+*Trade-off:* rswag specs need more boilerplate than plain request specs.
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- Docker and Docker Compose
+- An Anthropic API key and an OpenAI API key (required for document upload and AI features; the app boots and tests pass without them)
+
+### Clone and configure
+
+```bash
+git clone https://github.com/alenesteibar/askdoc.git
+cd askdoc
+cp .env.example .env
+# Edit .env — fill in ANTHROPIC_API_KEY and OPENAI_API_KEY for AI features.
+# RAILS_MASTER_KEY is not used in development or test; leave it empty.
+```
+
+### Start the application
+
+```bash
+docker compose up -d
+```
+
+The entrypoint runs `db:prepare` on start, so the database is created and migrated automatically. The app is available at http://localhost:3000.
+
+### Create a first user
+
+Sign up at http://localhost:3000/users/new, or load the seed account (development only):
+
+```bash
+docker compose run --rm web bin/rails db:seed
+# Creates test@test.com / password1234
+```
+
+See the [API](#api) section to get a JWT.
+
+### Run the tests
+
+Tests pass without real API keys — no external calls are made:
+
+```bash
+docker compose run --rm web bin/rails db:test:prepare
+docker compose run --rm web bin/rspec
+```
+
+---
+
+## API
+
+The OpenAPI reference at `/api-docs` — [live](https://askdoc.alenesteibar.com/api-docs) · [local](http://localhost:3000/api-docs) — is interactive: paste a token into the **Authorize** button to try any endpoint in the browser. All endpoints except `POST /api/v1/auth/token` require a JWT bearer token (24-hour expiry). No sign-up endpoint — create an account at `/users/new` first.
+
+All errors use `{ "error": { "code": "...", "message": "..." } }`; validation errors add a `"details"` array.
+
+| Step | Call | Notes |
+|------|------|-------|
+| Authenticate | `POST /api/v1/auth/token` | Returns a JWT |
+| Upload document | `POST /api/v1/documents` | text/plain · text/markdown · application/pdf; poll `GET /documents/:id` until `status: "processed"` |
+| Create conversation | `POST /api/v1/conversations` | No request body |
+| Send question | `POST /api/v1/conversations/:id/messages` | Returns `202 Accepted` immediately; see the Asynchronous answers entry in [Design decisions](#design-decisions) |
+| Poll for answer | `GET /api/v1/conversations/:id/messages` | Returns a bare array; filter by message id; poll every 1–2 s |
+
+The examples require [`jq`](https://jqlang.org); `TOKEN` and `CONVERSATION_ID` come from the Authenticate and Create conversation steps above.
+
+```bash
+BASE_URL=https://askdoc.alenesteibar.com  # or http://localhost:3000
+
+MESSAGE_ID=$(curl -s -X POST "$BASE_URL/api/v1/conversations/$CONVERSATION_ID/messages" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"message": {"content": "What is the refund policy?"}}' | jq -r .assistant_message.id)
+
+curl -s "$BASE_URL/api/v1/conversations/$CONVERSATION_ID/messages" \
+  -H "Authorization: Bearer $TOKEN" | jq ".[] | select(.id == $MESSAGE_ID)"
+```
+
+Completed response:
+
+```json
+{
+  "id": 2, "role": "assistant",
+  "content": "Refunds are processed within 5 business days. [1]",
+  "status": "complete", "failure_reason": null,
+  "citations": [{ "id": 1, "document_id": 1, "document_title": "Q3 Refund Policy", "content": "Refunds are processed within 5 business days." }],
+  "created_at": "..."
+}
+```
+
+- `content` is `""` while `status` is `"pending"` or `"streaming"` — it is written atomically on `"complete"`.
+- On `"failed"`, check `failure_reason`: `"timeout"` or `"llm_error"` → re-send the question; document `failure_reason` values `"no_text"` (scanned PDF) or `"processing_error"` → re-upload.
+- No processed documents → `409` (`no_processed_documents`). Over 50 questions per rolling 24-hour window → `429` (`daily_question_limit`).
+
+---
+
+## Testing & CI
+
+```bash
+docker compose run --rm web bin/rspec                                                    # full suite
+docker compose run --rm web bin/rspec spec/models/                                       # models only
+docker compose run --rm web bin/rubocop                                                  # lint
+docker compose run --rm web bin/brakeman --no-pager                                      # security scan
+docker compose run --rm web bin/bundler-audit                                            # gem CVE audit
+docker compose run --rm -e RAILS_ENV=test web bundle exec rails rswag:specs:swaggerize  # regenerate OpenAPI spec
+```
+
+The suite covers models, services, jobs, requests, serializers, channels, and integration specs; LLM and embedding calls are stubbed so the suite runs without API keys.
+
+**CI** runs on every pull request and push to `main`:
+
+| Job | What it checks |
+|---|---|
+| `scan_ruby` | Brakeman (static security analysis), bundler-audit (gem CVEs) |
+| `scan_js` | importmap audit (JS dependency vulnerabilities) |
+| `lint` | RuboCop with the Omakase style guide |
+| `test` | Full RSpec suite + OpenAPI spec drift check |
+| `deploy` | Deploys to Fly.io; runs only on push to `main`, after all other jobs pass |
+
+The `test` job regenerates `swagger/v1/swagger.yaml` from the rswag integration specs and fails the build if the committed file differs from the output. If the drift check fails, run the swaggerize command above and commit the result.
+
+---
+
+## Deployment
+
+Deployed to [Fly.io](https://fly.io) (`askdoc.alenesteibar.com`), Paris (`cdg`) region.
+
+**CI/CD** — a push to `main` runs `scan_ruby`, `scan_js`, `lint`, and `test`; Fly.io deploys only if all pass (`.github/workflows/ci.yml`).
+
+**Process groups** (each on a dedicated `512mb` / 1 CPU machine):
+- `app` — `./bin/thrust ./bin/rails server` (Thruster + Puma)
+- `solidq` — Solid Queue worker
+
+**Release command** — `./bin/rails db:prepare` runs before traffic switches over on each deploy.
+
+**File storage** — AWS S3 in production.
+
+**Secrets and environment variables:**
+- App: `DATABASE_URL`, `RAILS_MASTER_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
+- GitHub Actions: `FLY_API_TOKEN`
+
+---
+
+## Limitations & possible improvements
+
+- **Retrieval is fixed at top-5** — No re-ranking, MMR, or hybrid search. Relevant sections from different parts of a long document can be crowded out by more similar but less useful chunks.
+- **No vector index** — Retrieval is an exact scan; add an HNSW index once the number of chunks makes search slow.
+- **Answer quality is not evaluated** — Tests stub the LLM, so they verify the pipeline but not that the model sticks to the retrieved excerpts; a small evaluation set (questions with and without an answer in the documents) run against the real model would.
+- **Retrieval is not scoped to a single document** — Questions are always answered across all of the user's documents; there is no way to target a specific one.
+- **No streaming in the REST API** — REST consumers must poll `GET messages`; a Server-Sent Events endpoint would give real-time delivery without a WebSocket connection.
+- **Scanned PDFs are not supported** — `pdf-reader` extracts the text layer only; image-only PDFs are marked `failed` with `failure_reason: no_text`.
+- **Open sign-up** — Anyone can create an account; spend is bounded by the per-user daily question limit, the sign-up throttle (10 per IP per hour), and the IP/token rate limits, but the app's LLM keys remain a shared cost.
+- **Minimal token auth** — JWTs are signed with `secret_key_base`, cannot be revoked and have no refresh flow; a dedicated signing key, a per-user token version with a logout endpoint, and refresh tokens would address this.
