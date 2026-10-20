@@ -59,6 +59,10 @@ RSpec.describe ChunkDocumentJob, type: :job do
         perform
         expect(processing_status).to eq("processing")
       end
+
+      it "enqueues GenerateChunkContextsJob for the document" do
+        expect { perform }.to have_enqueued_job(GenerateChunkContextsJob).with(document.id)
+      end
     end
 
     context "when the job runs twice" do
