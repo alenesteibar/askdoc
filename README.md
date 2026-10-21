@@ -259,21 +259,13 @@ The `test` job regenerates `swagger/v1/swagger.yaml` from the rswag integration 
 
 ## Deployment
 
-Deployed to [Fly.io](https://fly.io) (`askdoc.alenesteibar.com`), Paris (`cdg`) region.
+Deployed to [Fly.io](https://fly.io/) in the Paris (`cdg`) region. A push to `main` deploys only after the CI jobs pass (see [Testing & CI](#testing--ci)).
 
-**CI/CD** — a push to `main` runs `scan_ruby`, `scan_js`, `lint`, and `test`; Fly.io deploys only if all pass (`.github/workflows/ci.yml`).
-
-**Process groups** (each on a dedicated `512mb` / 1 CPU machine):
-- `app` — `./bin/thrust ./bin/rails server` (Thruster + Puma)
-- `solidq` — Solid Queue worker
-
-**Release command** — `./bin/rails db:prepare` runs before traffic switches over on each deploy.
-
-**File storage** — AWS S3 in production.
-
-**Secrets and environment variables:**
-- App: `DATABASE_URL`, `RAILS_MASTER_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
-- GitHub Actions: `FLY_API_TOKEN`
+* **Processes** — `app` (Thruster + Puma) and `solidq` (Solid Queue worker), each on its own `512mb` / 1 CPU machine
+* **Database** — PostgreSQL on Fly.io (Fly Postgres, deployed as its own app), with the pgvector extension
+* **Release command** — `./bin/rails db:prepare` runs before traffic switches over on each deploy
+* **File storage** — AWS S3 in production
+* **Configuration** — required secrets and environment variables are listed in [`.env.example`](.env.example)
 
 ---
 
