@@ -10,15 +10,12 @@ A web application and REST API for asking questions about your own documents. Up
 
 ## Features
 
-- Upload documents (plain text, Markdown, PDF) and query them in natural language
-- Answers are drawn from your documents only: the model is instructed to use the retrieved excerpts and to say so when they are not enough
-- Answers carry numbered citations to the original document excerpts
-- Real-time streaming responses in the web UI via WebSocket (ActionCable); REST API clients poll for the completed answer
-- REST API with JWT authentication and a full OpenAPI reference at `/api-docs`
-- Automatic document summarization on upload
-- Automatic conversation titles generated from the first message
-- Semantic document search in the web UI — find documents by the meaning of their content using the same embedding model (user-scoped)
-- Rate limiting: 60 req/min per IP and 100 req/min per token on all API endpoints; 5 login attempts/min per IP; sign-ups capped at 10 per IP per hour; per-user daily question limit
+* Upload documents (plain text, Markdown, PDF) and ask questions about them in natural language
+* Answers are drawn only from your documents, with numbered citations to the source excerpts; the model is instructed to say so when the excerpts are not enough
+* Streaming answers in the web UI (WebSocket); REST API with JWT authentication, OpenAPI docs at `/api-docs`, and polling for the completed answer
+* Semantic document search in the web UI (user-scoped)
+* Automatic document summaries and conversation titles
+* Rate limiting on the API, login and sign-up, plus a per-user daily question limit
 
 ---
 
