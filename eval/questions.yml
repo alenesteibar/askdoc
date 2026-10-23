@@ -1,6 +1,6 @@
 # RAG evaluation dataset. See eval/README.md for the format.
 - id: c3-1
-  document: services_contract_3_annexes.md
+  document: services_contract_3_annexes.pdf
   question: "How many days' notice do I need to give to terminate the cleaning contract?"
   expected:
     - "30 calendar days"
@@ -9,7 +9,7 @@
     - "90 calendar days"
 
 - id: c3-2
-  document: services_contract_3_annexes.md
+  document: services_contract_3_annexes.pdf
   question: "What phone number should I call for an urgent incident in the garden?"
   expected:
     - "900 555 666"
@@ -18,7 +18,7 @@
     - "900 111 222"
 
 - id: c3-3
-  document: services_contract_3_annexes.md
+  document: services_contract_3_annexes.pdf
   question: "What is the penalty for terminating the elevator maintenance contract early without just cause?"
   expected:
     - "2 monthly payments"
@@ -27,7 +27,7 @@
     - "3 monthly payments"
 
 - id: c3-4
-  document: services_contract_3_annexes.md
+  document: services_contract_3_annexes.pdf
   question: "What phone number do I call if someone is trapped in the lift?"
   expected:
     - "900 111 222"
@@ -36,7 +36,7 @@
     - "900 555 666"
 
 - id: c3-5
-  document: services_contract_3_annexes.md
+  document: services_contract_3_annexes.pdf
   question: "What penalty applies if we cancel the cleaning contract early without a valid reason?"
   expected:
     - "1 monthly payment"
@@ -45,7 +45,7 @@
     - "3 monthly payments"
 
 - id: c3-6
-  document: services_contract_3_annexes.md
+  document: services_contract_3_annexes.pdf
   question: "How much notice is required to end the gardening contract?"
   expected:
     - "60 calendar days"
@@ -54,7 +54,7 @@
     - "90 calendar days"
 
 - id: c8-1
-  document: services_contract_8_annexes.md
+  document: services_contract_8_annexes.pdf
   question: "What is the emergency phone number for the swimming pool service?"
   expected:
     - "900 802 802"
@@ -68,7 +68,7 @@
     - "900 508 508"
 
 - id: c8-2
-  document: services_contract_8_annexes.md
+  document: services_contract_8_annexes.pdf
   question: "How many days' notice must the community give to terminate the security contract?"
   expected:
     - "15 calendar days"
@@ -82,7 +82,7 @@
     - "180 calendar days"
 
 - id: c8-3
-  document: services_contract_8_annexes.md
+  document: services_contract_8_annexes.pdf
   question: "What penalty applies if we end the heating contract early without cause?"
   expected:
     - "2,400"
@@ -96,7 +96,7 @@
     - "5,200"
 
 - id: c8-4
-  document: services_contract_8_annexes.md
+  document: services_contract_8_annexes.pdf
   question: "How quickly must the pest control company respond to an incident?"
   expected:
     - "96 hours"
@@ -110,7 +110,7 @@
     - "16 hours"
 
 - id: c8-5
-  document: services_contract_8_annexes.md
+  document: services_contract_8_annexes.pdf
   question: "Who provides the fire safety systems and what is their emergency phone number?"
   expected:
     - "Pyrosafe"
@@ -125,7 +125,7 @@
     - "900 407 407"
 
 - id: c8-6
-  document: services_contract_8_annexes.md
+  document: services_contract_8_annexes.pdf
   question: "What is the early termination penalty for the parking management contract?"
   expected:
     - "3,600"
@@ -139,7 +139,7 @@
     - "5,200"
 
 - id: c8-7
-  document: services_contract_8_annexes.md
+  document: services_contract_8_annexes.pdf
   question: "Which company is responsible for the waste collection?"
   expected:
     - "Ecobin"
@@ -149,7 +149,7 @@
     - "Calorex"
 
 - id: travel-1
-  document: travel_expense_policy.txt
+  document: travel_expense_policy.pdf
   question: "What is the maximum nightly hotel rate for a Grade 2 employee?"
   expected:
     - "230 euros"
@@ -158,7 +158,7 @@
     - "160 euros"
 
 - id: travel-2
-  document: travel_expense_policy.txt
+  document: travel_expense_policy.pdf
   question: "What is the daily meal allowance for Grade 3 staff?"
   expected:
     - "52 euros"
@@ -167,7 +167,7 @@
     - "78 euros"
 
 - id: travel-3
-  document: travel_expense_policy.txt
+  document: travel_expense_policy.pdf
   question: "Above what trip cost does a Grade 1 director need finance approval?"
   expected:
     - "7,500"
@@ -176,7 +176,7 @@
     - "1,900"
 
 - id: travel-4
-  document: travel_expense_policy.txt
+  document: travel_expense_policy.pdf
   question: "How much per kilometre is reimbursed to a Grade 2 manager who uses a private car?"
   expected:
     - "0.51"
@@ -185,7 +185,7 @@
     - "0.44"
 
 - id: travel-5
-  document: travel_expense_policy.txt
+  document: travel_expense_policy.pdf
   question: "Which class of flight can Grade 1 employees book?"
   expected:
     - "business class"
@@ -193,7 +193,7 @@
     - "premium economy"
 
 - id: manual-1
-  document: aurora_purifier_manual.md
+  document: aurora_purifier_manual.pdf
   question: "What is the warranty period of the Aurora A300?"
   expected:
     - "5 years"
@@ -202,7 +202,7 @@
     - "3 years"
 
 - id: manual-2
-  document: aurora_purifier_manual.md
+  document: aurora_purifier_manual.pdf
   question: "How long does the filter of the A100 last?"
   expected:
     - "3,000 hours"
@@ -211,7 +211,7 @@
     - "6,000 hours"
 
 - id: manual-3
-  document: aurora_purifier_manual.md
+  document: aurora_purifier_manual.pdf
   question: "What does error E04 mean on the A200?"
   expected:
     - "fan speed sensor"
@@ -220,7 +220,7 @@
     - "humidity sensor"
 
 - id: manual-4
-  document: aurora_purifier_manual.md
+  document: aurora_purifier_manual.pdf
   question: "How long do I hold the reset button after replacing the filter on the A300?"
   expected:
     - "10 seconds"
@@ -229,7 +229,7 @@
     - "8 seconds"
 
 - id: manual-5
-  document: aurora_purifier_manual.md
+  document: aurora_purifier_manual.pdf
   question: "How loud is the A200 at its lowest speed?"
   expected:
     - "31 dB"
@@ -238,7 +238,7 @@
     - "38 dB"
 
 - id: manual-6
-  document: aurora_purifier_manual.md
+  document: aurora_purifier_manual.pdf
   question: "What kind of rooms is the Aurora A100 designed for?"
   expected:
     - "bedrooms"
@@ -247,7 +247,7 @@
     - "shops"
 
 - id: remote-1
-  document: remote_work_policy.md
+  document: remote_work_policy.pdf
   question: "How much is the monthly home-office stipend for employees in Germany?"
   expected:
     - "60 euros"
@@ -258,7 +258,7 @@
     - "70 euros"
 
 - id: remote-2
-  document: remote_work_policy.md
+  document: remote_work_policy.pdf
   question: "How many days' notice is needed to end a remote work arrangement in Portugal?"
   expected:
     - "14 days"
@@ -269,7 +269,7 @@
     - "35 days"
 
 - id: remote-3
-  document: remote_work_policy.md
+  document: remote_work_policy.pdf
   question: "What is the one-time equipment allowance in Ireland?"
   expected:
     - "610"
@@ -280,7 +280,7 @@
     - "340"
 
 - id: remote-4
-  document: remote_work_policy.md
+  document: remote_work_policy.pdf
   question: "How many remote days per week are allowed in Poland?"
   expected:
     - "1 day per week"
@@ -291,7 +291,7 @@
     - "5 days per week"
 
 - id: remote-5
-  document: remote_work_policy.md
+  document: remote_work_policy.pdf
   question: "Which email address should I use for data protection questions in Spain?"
   expected:
     - "privacy-es@brightwave.example"
@@ -302,7 +302,7 @@
     - "privacy-ie@brightwave.example"
 
 - id: remote-6
-  document: remote_work_policy.md
+  document: remote_work_policy.pdf
   question: "How many remote days per week do employees in Spain get, and how much is their monthly home-office stipend?"
   expected:
     - "3 days per week"

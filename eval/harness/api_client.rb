@@ -10,6 +10,11 @@ require "securerandom"
 class ApiClient
   BASE_PATH = "/api/v1"
   MULTIPART_BOUNDARY_PREFIX = "EvalHarness"
+  FILE_MIME_TYPES = {
+    ".pdf" => "application/pdf",
+    ".txt" => "text/plain",
+    ".md" => "text/markdown"
+  }.freeze
 
   def initialize(base_url = "http://localhost:3000")
     uri = URI.parse(base_url)
@@ -89,10 +94,14 @@ class ApiClient
     filename = File.basename(file_path)
     buf << "--#{boundary}\r\n".b
     buf << "Content-Disposition: form-data; name=\"#{file_field}\"; filename=\"#{filename}\"\r\n".b
-    buf << "Content-Type: application/octet-stream\r\n\r\n".b
+    buf << "Content-Type: #{mime_type_for(file_path)}\r\n\r\n".b
     buf << File.binread(file_path)
     buf << "\r\n--#{boundary}--\r\n".b
     buf
+  end
+
+  def mime_type_for(file_path)
+    FILE_MIME_TYPES.fetch(File.extname(file_path).downcase, "application/octet-stream")
   end
 
   def parse(response)

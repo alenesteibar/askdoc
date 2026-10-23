@@ -44,8 +44,13 @@ Results are written to `tmp/eval/` (git-ignored; survives branch switches).
 
 ## Documents (`eval/documents/`)
 
-Place `.txt`, `.md`, or `.pdf` files here. Supported by the app:
-`text/plain`, `text/markdown`, `application/pdf`.
+The dataset contains 5 PDF documents and 30 questions. The PDFs are generated from
+plain text sources and contain no Markdown headings — text runs as continuous paragraphs,
+as is typical of a PDF exported from a word processor or contract template.
+
+The harness supports `.txt`, `.md`, and `.pdf` files; the file's MIME type is inferred
+from the extension and sent in the multipart upload so the app's content-type validation
+passes. Supported by the app: `text/plain`, `text/markdown`, `application/pdf`.
 
 ## Grading
 
