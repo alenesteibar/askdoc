@@ -1,0 +1,87 @@
+# AskDoc RAG Evaluation Harness
+
+Automated evaluation of the RAG pipeline. Replaces the manual process of uploading documents,
+asking questions in new conversations, and reading answers.
+
+## Quick start
+
+> **Important:** use `docker compose exec web` (not `run --rm web`). The harness calls
+> `localhost:3000` to reach the Rails API; that address only resolves inside the already-running
+> `web` container. `run --rm` creates a new, isolated container where port 3000 is not bound.
+
+```bash
+# 1. Make sure the stack is up:
+docker compose up -d
+
+# 2. Run the harness (inside the running web container):
+docker compose exec web bin/rake eval:run
+
+# Skip the confirmation prompt:
+docker compose exec web bin/rake eval:run YES=1
+
+# Change repetitions (default 3):
+docker compose exec web bin/rake eval:run REPS=5
+
+# Compare two result files:
+docker compose exec web bin/rake 'eval:compare[tmp/eval/run_a.json,tmp/eval/run_b.json]'
+```
+
+Results are written to `tmp/eval/` (git-ignored; survives branch switches).
+
+## Dataset format (`eval/questions.yml`)
+
+```yaml
+- id: q1                        # unique identifier shown in the report
+  document: my_doc.pdf          # filename inside eval/documents/
+  question: "What is the max file size?"
+  expected:
+    - "100 MB"                  # ALL strings must appear in the answer
+  forbidden:
+    - "200 MB"                  # ANY string present → "wrong" grade
+```
+
+`forbidden` may be an empty list.
+
+## Documents (`eval/documents/`)
+
+Place `.txt`, `.md`, or `.pdf` files here. Supported by the app:
+`text/plain`, `text/markdown`, `application/pdf`.
+
+## Grading
+
+| Grade       | Condition                                                         |
+|-------------|-------------------------------------------------------------------|
+| `not_found` | Answer starts with "I could not find an answer in your documents."|
+| `correct`   | All `expected` strings present AND no `forbidden` string present  |
+| `wrong`     | Anything else                                                     |
+
+## Recall@k
+
+Computed by calling `ChunkRetriever` directly inside the Rails process (same stored embeddings,
+deterministic). Score = 1 if **all** `expected` strings appear across the top-k retrieved chunks.
+`k` = `ChunkRetriever::CHUNK_LIMIT` (currently 5).
+
+## Comparing pipeline variants
+
+Each variant lives on a separate branch. Overlay the harness onto any branch:
+
+```bash
+git checkout feature/new-chunker -- eval lib/tasks/eval.rake
+docker compose exec web bin/rake eval:run YES=1 EVAL_LABEL=new-chunker
+# results go to tmp/eval/new-chunker_<ts>.json
+
+git checkout main -- eval lib/tasks/eval.rake
+docker compose exec web bin/rake eval:run YES=1 EVAL_LABEL=main
+# results go to tmp/eval/main_<ts>.json
+
+docker compose exec web bin/rake 'eval:compare[tmp/eval/main_<ts>.json,tmp/eval/new-chunker_<ts>.json]'
+```
+
+## ENV options
+
+| Variable     | Default                       | Description                          |
+|--------------|-------------------------------|--------------------------------------|
+| `REPS`       | `3`                           | Repetitions per question             |
+| `YES`        | (unset)                       | Set to `1` to skip confirmation      |
+| `BASE_URL`   | `http://localhost:3000`       | App base URL                         |
+| `EVAL_LABEL` | `<branch>/<short sha>`        | Label written into the result file   |

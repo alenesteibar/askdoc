@@ -1,0 +1,31 @@
+# Evaluation dataset for AskDoc's RAG pipeline.
+#
+# Each entry:
+#   id        — unique identifier used in the results report
+#   document  — filename inside eval/documents/ (must be .txt, .md, or .pdf)
+#   question  — the exact question sent to the assistant
+#   expected  — list of strings that must ALL appear in the answer for a "correct" grade
+#   forbidden — list of strings where ANY match forces a "wrong" grade (can be empty)
+#
+# Grading rules (deterministic, no LLM judge):
+#   not_found → answer starts with "I could not find an answer in your documents."
+#   correct   → all expected strings present AND no forbidden string present
+#   wrong     → anything else (partial match, wrong value, forbidden string, etc.)
+#
+# Example — replace with your actual documents and questions:
+
+# - id: q1
+#   document: example.md
+#   question: "What is the maximum upload size?"
+#   expected:
+#     - "100 MB"
+#   forbidden:
+#     - "200 MB"
+#     - "50 MB"
+#
+# - id: q2
+#   document: example.md
+#   question: "How long are API tokens valid?"
+#   expected:
+#     - "24 hours"
+#   forbidden: []
