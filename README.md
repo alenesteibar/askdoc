@@ -53,7 +53,7 @@ flowchart LR
     A[Upload file] --> B[Active Storage\nS3 / local disk]
     B --> C[ChunkDocumentJob]
     C --> D[Extract text\nPDF or plain text]
-    D --> E[TextChunker\n3000 chars · 300 overlap]
+    D --> E[TextChunker\n1000 chars · paragraph-based]
     E --> F[OpenAI embed\ntext-embedding-3-small]
     F --> G[pgvector\ndocument_chunks]
     B --> H[SummarizeDocumentJob]
@@ -82,7 +82,7 @@ flowchart LR
 
 | Stage | Detail | Code |
 |---|---|---|
-| **Chunk** | Documents are split at paragraph boundaries, capped at 3000 characters, with 300-character overlap between consecutive chunks to preserve context across boundaries. | [text_chunker.rb](app/services/text_chunker.rb) |
+| **Chunk** | Split at blank lines into paragraphs.<br>Long paragraphs are cut into sentences; short ones are merged up to 1000 characters (`CHUNK_SIZE`). | [text_chunker.rb](app/services/text_chunker.rb) |
 | **Embed** | Each chunk at ingest time and each query at request time are embedded with OpenAI `text-embedding-3-small`. | [chunk_document_job.rb](app/jobs/chunk_document_job.rb) · [chunk_retriever.rb](app/services/chunk_retriever.rb) |
 | **Retrieve** | The 5 nearest chunks by cosine similarity are fetched from pgvector, restricted to the current user's documents. | [chunk_retriever.rb](app/services/chunk_retriever.rb) |
 | **Prompt** | Chunks are numbered and prepended as context. The system prompt forbids the model from using any knowledge outside the provided excerpts. | [question_answerer.rb](app/services/question_answerer.rb) |
