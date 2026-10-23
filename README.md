@@ -255,6 +255,23 @@ The suite covers models, services, jobs, requests, serializers, channels, and in
 
 The `test` job regenerates `swagger/v1/swagger.yaml` from the rswag integration specs and fails the build if the committed file differs from the output. If the drift check fails, run the swaggerize command above and commit the result.
 
+### RAG evaluation harness
+
+An automated eval harness lives in `eval/` — it replaces manually uploading documents, asking questions in new conversations, and reading answers. It uploads a dataset of documents, asks each question in an isolated conversation, grades answers deterministically (correct / not_found / wrong), and computes retrieval recall@5 by calling `ChunkRetriever` directly inside the Rails process.
+
+```bash
+# Run inside the already-running web container (not run --rm):
+docker compose exec web bin/rake eval:run
+
+# Skip confirmation, set repetitions:
+docker compose exec web bin/rake eval:run YES=1 REPS=3
+
+# Compare two result files:
+docker compose exec web bin/rake 'eval:compare[tmp/eval/run_a.json,tmp/eval/run_b.json]'
+```
+
+Results are written to `tmp/eval/` (git-ignored). See [`eval/README.md`](eval/README.md) for the dataset format and the branch-overlay workflow for comparing pipeline variants.
+
 ---
 
 ## Deployment
