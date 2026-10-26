@@ -130,7 +130,7 @@ RSpec.describe DocumentContextualizer do
       end
     end
 
-    context "when a slice fails" do
+    context "when a slice fails with a non-parse error" do
       let(:expected_error_message) { "LLM timeout" }
 
       let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
@@ -152,6 +152,109 @@ RSpec.describe DocumentContextualizer do
 
       it "does not raise" do
         expect { contextualizer.call }.not_to raise_error
+      end
+    end
+
+    context "when the generator raises InvalidResponseError on the first batch call but succeeds on retry" do
+      let(:contexts) { [ "note 1", "note 2" ] }
+
+      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
+      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
+
+      before do
+        call_count = 0
+        allow(generator).to receive(:call) do
+          call_count += 1
+          raise ChunkContextGenerator::InvalidResponseError, "bad count" if call_count == 1
+
+          contexts
+        end
+        contextualizer.call
+      end
+
+      it "calls the generator twice for the same slice" do
+        expect(ChunkContextGenerator).to have_received(:new)
+          .with(anything, nil, [ chunk1.content, chunk2.content ]).twice
+      end
+
+      it "updates chunk1 with the context from the retry" do
+        expect(chunk1.reload.chunk_context).to eq(contexts[0])
+      end
+
+      it "updates chunk2 with the context from the retry" do
+        expect(chunk2.reload.chunk_context).to eq(contexts[1])
+      end
+    end
+
+    context "when two batch calls fail with InvalidResponseError and fall back to single chunks" do
+      let(:note_1) { "single note 1" }
+      let(:note_2) { "single note 2" }
+
+      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
+      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
+
+      before do
+        call_count = 0
+        allow(generator).to receive(:call) do
+          call_count += 1
+          raise ChunkContextGenerator::InvalidResponseError, "bad count" if call_count <= 2
+
+          call_count == 3 ? [ note_1 ] : [ note_2 ]
+        end
+        allow(Rails.logger).to receive(:info)
+        contextualizer.call
+      end
+
+      it "logs the fallback" do
+        expect(Rails.logger).to have_received(:info).with(a_string_including("fell back to single chunks"))
+      end
+
+      it "updates chunk1 with the single-chunk note" do
+        expect(chunk1.reload.chunk_context).to eq(note_1)
+      end
+
+      it "updates chunk2 with the single-chunk note" do
+        expect(chunk2.reload.chunk_context).to eq(note_2)
+      end
+
+      it "passes chunk1's note as previous_note for chunk2's single-chunk call" do
+        expect(ChunkContextGenerator).to have_received(:new)
+          .with(anything, note_1, [ chunk2.content ])
+      end
+    end
+
+    context "when a single-chunk fallback call fails" do
+      let(:note_1) { "single note 1" }
+      let(:expected_error_message) { "chunk 2 failed" }
+
+      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
+      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
+
+      before do
+        call_count = 0
+        allow(generator).to receive(:call) do
+          call_count += 1
+          raise ChunkContextGenerator::InvalidResponseError if call_count <= 2
+          raise StandardError, expected_error_message if call_count == 4
+
+          [ note_1 ]
+        end
+        allow(Rails.logger).to receive(:error)
+        allow(Rails.logger).to receive(:info)
+        contextualizer.call
+      end
+
+      it "updates chunk1 with its single-chunk note" do
+        expect(chunk1.reload.chunk_context).to eq(note_1)
+      end
+
+      it "leaves chunk2 without context" do
+        expect(chunk2.reload.chunk_context).to be_nil
+      end
+
+      it "logs the error for the failed chunk" do
+        expect(Rails.logger).to have_received(:error)
+          .with(a_string_including("chunk #{chunk2.id} failed"))
       end
     end
 
