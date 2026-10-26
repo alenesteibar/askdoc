@@ -10,14 +10,15 @@ end
 
 ActiveSupport::Notifications.subscribe("chat.ruby_llm") do |event|
   payload = event.payload
+  tokens = payload[:tokens]
   Rails.logger.info(
-    "[RubyLLM] chat model=#{payload[:model]} input_tokens=#{payload[:input_tokens]} output_tokens=#{payload[:output_tokens]}"
+    "[RubyLLM] chat model=#{payload[:model]} input_tokens=#{tokens&.input} output_tokens=#{tokens&.output}"
   )
 end
 
 ActiveSupport::Notifications.subscribe("embedding.ruby_llm") do |event|
   payload = event.payload
   Rails.logger.info(
-    "[RubyLLM] embed model=#{payload[:model]} input_tokens=#{payload[:input_tokens]}"
+    "[RubyLLM] embed model=#{payload[:model]} input_tokens=#{payload[:tokens]&.input}"
   )
 end
