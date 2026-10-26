@@ -36,7 +36,10 @@ class QuestionAnswerer
   private
 
   def build_context
-    @chunks.each_with_index.map { |chunk, i| "[#{i + 1}] #{chunk.content}" }.join("\n\n")
+    @chunks.each_with_index.map do |chunk, i|
+      prefix = chunk.chunk_context.present? ? "#{chunk.chunk_context}\n" : ""
+      "[#{i + 1}] #{prefix}#{chunk.content}"
+    end.join("\n\n")
   end
 
   def build_prompt

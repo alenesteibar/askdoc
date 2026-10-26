@@ -106,6 +106,26 @@ RSpec.describe QuestionAnswerer do
       it "returns a Hash with :content and :chunks keys" do
         expect(result.keys).to contain_exactly(:content, :chunks)
       end
+
+      context "when chunks have chunk_context" do
+        let(:chunk_context_note) { "This excerpt covers Section 3 definitions." }
+        let(:chunks) do
+          [
+            build_stubbed(:document_chunk, content: "Content with context.", chunk_context: chunk_context_note),
+            build_stubbed(:document_chunk, content: "Content without context.", chunk_context: nil)
+          ]
+        end
+
+        it "prepends the context note before the chunk content in the prompt" do
+          result
+          expect(chat).to have_received(:ask).with(include("#{chunk_context_note}\n"))
+        end
+
+        it "does not add a prefix for chunks with nil chunk_context" do
+          result
+          expect(chat).to have_received(:ask).with(include("[2] Content without context."))
+        end
+      end
     end
 
     context "when a chunk has nil content" do
