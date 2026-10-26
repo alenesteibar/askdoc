@@ -107,6 +107,27 @@ class Reporter
     end
     r_delta = s2["recall_at_k"].to_f - s1["recall_at_k"].to_f
     puts format("  %-12s %.3f → %.3f  (%+.3f)", "recall@k", s1["recall_at_k"].to_f, s2["recall_at_k"].to_f, r_delta)
+
+    ctx1 = context_times_by_doc(run1["results"])
+    ctx2 = context_times_by_doc(run2["results"])
+    if ctx1.any? || ctx2.any?
+      puts "\nContext wait time (seconds, mean per document):"
+      (ctx1.keys | ctx2.keys).sort.each do |doc|
+        t1 = ctx1[doc] ? format("%.1fs", ctx1[doc]) : "(none)"
+        t2 = ctx2[doc] ? format("%.1fs", ctx2[doc]) : "(none)"
+        label = doc.length > 42 ? "#{doc[0, 41]}…" : doc
+        puts format("  %-43s  %s → %s", label, t1, t2)
+      end
+    end
+  end
+
+  def self.context_times_by_doc(results)
+    by_doc = Hash.new { |h, k| h[k] = [] }
+    results.each do |r|
+      times = r["runs"].filter_map { |run| run["context_wait_seconds"] }
+      by_doc[r["document"]].concat(times) if times.any?
+    end
+    by_doc.transform_values { |times| times.sum.to_f / times.size }
   end
 
   private
@@ -160,7 +181,8 @@ class Reporter
       retrieved_chunk_ids: run[:retrieved_chunk_ids],
       recall_at_k: run[:recall_at_k],
       grade: run[:grade],
-      chunk_stats: run[:chunk_stats]
+      chunk_stats: run[:chunk_stats],
+      context_wait_seconds: run[:context_wait_seconds]
     }
   end
 

@@ -313,3 +313,113 @@
     - "4 days per week"
     - "40 euros"
 
+- id: hch-1
+  document: harvest_cooperative_history.pdf
+  question: "How many olive growers founded the Valle Verde cooperative?"
+  expected:
+    - "eleven"
+  forbidden:
+    - "twelve"
+    - "ten"
+
+- id: hch-2
+  document: harvest_cooperative_history.pdf
+  question: "What is the daily processing capacity of the Benissa mill?"
+  expected:
+    - "65 tonnes"
+  forbidden:
+    - "40 tonnes"
+    - "90 tonnes"
+
+- id: hch-3
+  document: harvest_cooperative_history.pdf
+  question: "Who is the current president of the Valle Verde cooperative?"
+  expected:
+    - "Elena Ruiz"
+  forbidden:
+    - "Jordi Pons"
+    - "Marta Soler"
+
+- id: hch-4
+  document: harvest_cooperative_history.pdf
+  question: "How much did the third mill in Cuevas cost?"
+  expected:
+    - "3.4 million euros"
+  forbidden:
+    - "1.2 million euros"
+    - "2.1 million euros"
+
+- id: ob-1
+  document: onboarding_checklists.pdf
+  question: "What laptop specifications do new engineers receive?"
+  expected:
+    - "16-inch"
+    - "32 GB"
+  forbidden:
+    - "14-inch"
+    - "13-inch"
+
+- id: ob-2
+  document: onboarding_checklists.pdf
+  question: "What is the annual training budget for sales representatives?"
+  expected:
+    - "800 euros"
+  forbidden:
+    - "1,500 euros"
+    - "1,200 euros"
+
+- id: ob-3
+  document: onboarding_checklists.pdf
+  question: "How long are the weekly mentor meetings for designers?"
+  expected:
+    - "45 minutes"
+  forbidden:
+    - "30 minutes"
+    - "60 minutes"
+
+- id: ob-4
+  document: onboarding_checklists.pdf
+  question: "Within how many working days is a new sales representative's CRM access granted?"
+  expected:
+    - "3 working days"
+  forbidden:
+    - "1 working day"
+    - "2 working days"
+
+- id: rent-1
+  document: rental_conditions_premises.pdf
+  question: "What is the monthly rent during the third year of the lease?"
+  expected:
+    - "1,350 euros"
+  forbidden:
+    - "1,250 euros"
+    - "1,300 euros"
+    - "1,400 euros"
+
+- id: rent-2
+  document: rental_conditions_premises.pdf
+  question: "How many days' written notice must the tenant give to end the lease early?"
+  expected:
+    - "90 days"
+  forbidden:
+    - "30 days"
+    - "60 days"
+
+- id: rent-3
+  document: rental_conditions_premises.pdf
+  question: "What deposit amount did the tenant pay at signature?"
+  expected:
+    - "3,750 euros"
+  forbidden:
+    - "1,250 euros"
+    - "2,500 euros"
+
+- id: rent-4
+  document: rental_conditions_premises.pdf
+  question: "What minimum public liability insurance cover must the tenant maintain throughout the lease?"
+  expected:
+    - "300,000 euros"
+  forbidden:
+    - "100,000 euros"
+    - "500,000 euros"
+

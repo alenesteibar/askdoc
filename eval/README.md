@@ -44,9 +44,20 @@ Results are written to `tmp/eval/` (git-ignored; survives branch switches).
 
 ## Documents (`eval/documents/`)
 
-The dataset contains 5 PDF documents and 30 questions. The PDFs are generated from
+The dataset contains 8 PDF documents and 42 questions. The PDFs are generated from
 plain text sources and contain no Markdown headings — text runs as continuous paragraphs,
 as is typical of a PDF exported from a word processor or contract template.
+
+| File | Content |
+|------|---------|
+| `aurora_purifier_manual.pdf` | Air purifier user manual: modes, filter replacement, error codes |
+| `harvest_cooperative_history.pdf` | History of the Valle Verde olive oil cooperative and its three mills |
+| `onboarding_checklists.pdf` | Onboarding checklists for engineers, designers, and sales representatives |
+| `remote_work_policy.pdf` | Remote work rules, country-specific allowances, and stipend amounts |
+| `rental_conditions_premises.pdf` | Commercial lease conditions: rent schedule, deposit, termination notice |
+| `services_contract_3_annexes.pdf` | Cleaning services contract with 3 annexes (scope, pricing, SLAs) |
+| `services_contract_8_annexes.pdf` | Cleaning services contract with 8 annexes (extended scope and terms) |
+| `travel_expense_policy.pdf` | Employee travel expense policy: limits, submission deadlines, approvals |
 
 The harness supports `.txt`, `.md`, and `.pdf` files; the file's MIME type is inferred
 from the extension and sent in the multipart upload so the app's content-type validation
@@ -65,6 +76,18 @@ passes. Supported by the app: `text/plain`, `text/markdown`, `application/pdf`.
 Computed by calling `ChunkRetriever` directly inside the Rails process (same stored embeddings,
 deterministic). Score = 1 if **all** `expected` strings appear across the top-k retrieved chunks.
 `k` = `ChunkRetriever::CHUNK_LIMIT` (currently 5).
+
+## Result JSON fields
+
+Each run entry in the JSON output includes:
+
+| Field | Description |
+|-------|-------------|
+| `grade` | `correct`, `not_found`, or `wrong` |
+| `recall_at_k` | `true` if all expected strings appear in the top-k retrieved chunks |
+| `retrieved_chunk_ids` | IDs of the chunks returned by `ChunkRetriever` |
+| `chunk_stats` | `count`, `min_length`, `median_length`, `max_length` from the DB for this repetition |
+| `context_wait_seconds` | Seconds from ingestion completion until all chunk contexts were populated (null on branches without `GenerateChunkContextsJob`) |
 
 ## Comparing pipeline variants
 

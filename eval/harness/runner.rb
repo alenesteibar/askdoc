@@ -7,11 +7,13 @@ require "securerandom"
 # create user → upload docs → wait → sanity check → ask questions → destroy user.
 # Using a fresh user per repetition keeps every user well under DAILY_QUESTION_LIMIT.
 class Runner
-  MAX_QUESTIONS = 45         # hard guard: MAX_QUESTIONS < Message::DAILY_QUESTION_LIMIT
-  INGESTION_INTERVAL = 5     # seconds between document status polls
-  INGESTION_MAX_RETRIES = 60 # 5 minutes total
-  ANSWER_INTERVAL = 3        # seconds between message status polls
-  ANSWER_MAX_RETRIES = 20    # 60 seconds total
+  MAX_QUESTIONS = 45          # hard guard: MAX_QUESTIONS < Message::DAILY_QUESTION_LIMIT
+  INGESTION_INTERVAL = 5      # seconds between document status polls
+  INGESTION_MAX_RETRIES = 60  # 5 minutes total
+  ANSWER_INTERVAL = 3         # seconds between message status polls
+  ANSWER_MAX_RETRIES = 20     # 60 seconds total
+  CONTEXT_INTERVAL = 10       # seconds between chunk_context polls
+  CONTEXT_MAX_RETRIES = 120   # 20 minutes total (one LLM call per chunk, sequential)
   PRODUCTION_GUARD_ERROR = "Refusing to run in production"
   ABORTED_ERROR = "Aborted"
 
@@ -75,12 +77,13 @@ class Runner
       api.authenticate(email, password)
 
       doc_map = upload_documents(api)
-      wait_for_ingestion(api, doc_map)
+      ingestion_times = wait_for_ingestion(api, doc_map)
       check_embeddings(user)
+      context_timing = wait_for_contexts(user, doc_map, ingestion_times)
       chunk_stats = collect_chunk_stats(user)
 
       @questions.each_with_index do |q, idx|
-        run_entry = ask_question(api, user, q, rep_num, chunk_stats)
+        run_entry = ask_question(api, user, q, rep_num, chunk_stats, context_timing)
         results[idx][:runs] << run_entry
         puts "  [#{idx + 1}/#{@questions.size}] #{q["id"]}: #{run_entry[:grade].upcase}"
       end
@@ -100,15 +103,54 @@ class Runner
   end
 
   def wait_for_ingestion(api, doc_map)
+    times = {}
     doc_map.each do |filename, id|
       @ingestion_poller.poll(description: "ingestion of #{filename}") do
         doc = api.get_document(id)
         case doc["status"]
-        when "processed" then true
-        when "failed"    then raise "Document '#{filename}' failed: #{doc["failure_reason"]}"
+        when "processed"
+          times[filename] = Time.current
+          true
+        when "failed" then raise "Document '#{filename}' failed: #{doc["failure_reason"]}"
         end
       end
     end
+    times
+  end
+
+  # Waits for GenerateChunkContextsJob to populate chunk_context on every chunk.
+  # Returns a hash of { filename => seconds_elapsed } when complete, or nil if the
+  # chunk_context column or the job class does not exist on this branch.
+  def wait_for_contexts(user, doc_map, ingestion_times)
+    return nil unless DocumentChunk.column_names.include?("chunk_context")
+    # GenerateChunkContextsJob only exists on branches with contextual retrieval;
+    # skip waiting when the job file is absent so the harness works on any branch.
+    return nil unless Rails.root.join("app/jobs/generate_chunk_contexts_job.rb").exist?
+
+    remaining = doc_map.dup
+    timing = {}
+
+    CONTEXT_MAX_RETRIES.times do
+      done = remaining.select { |_fn, doc_id| chunks_missing_context(user, doc_id).zero? }
+      done.each_key do |filename|
+        timing[filename] = (Time.current - ingestion_times[filename]).round(1)
+        remaining.delete(filename)
+      end
+      return timing if remaining.empty?
+      sleep CONTEXT_INTERVAL
+    end
+
+    total_missing = remaining.sum { |_fn, doc_id| chunks_missing_context(user, doc_id) }
+    raise "Timed out waiting for chunk contexts: #{total_missing} chunk(s) across " \
+          "#{remaining.size} document(s) still have no context " \
+          "(#{CONTEXT_MAX_RETRIES * CONTEXT_INTERVAL}s)"
+  end
+
+  def chunks_missing_context(user, doc_id)
+    DocumentChunk.joins(:document)
+                 .where(documents: { user: user }, document_id: doc_id)
+                 .where("chunk_context IS NULL OR chunk_context = ''")
+                 .count
   end
 
   # The worker process sets status="processed" after embeddings are written, but we
@@ -138,7 +180,7 @@ class Runner
     }
   end
 
-  def ask_question(api, user, question, rep_num, chunk_stats)
+  def ask_question(api, user, question, rep_num, chunk_stats, context_timing = nil)
     conv = api.create_conversation
     api.send_message(conversation_id: conv["id"], content: question["question"])
 
@@ -165,7 +207,8 @@ class Runner
       retrieved_chunk_ids: chunk_ids,
       recall_at_k: recall,
       grade: grade,
-      chunk_stats: chunk_stats
+      chunk_stats: chunk_stats,
+      context_wait_seconds: context_timing&.fetch(question["document"], nil)
     }
   end
 
