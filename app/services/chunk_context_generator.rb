@@ -62,10 +62,11 @@ class ChunkContextGenerator
   def parse_response(raw)
     json = raw.strip.sub(/\A```(?:json)?\n?/, "").sub(/\n?```\z/, "")
     result = JSON.parse(json)
-    unless result.is_a?(Array) && result.length == @excerpts.length
+    unless result.is_a?(Array) && result.length >= @excerpts.length
       raise InvalidResponseError,
             "expected #{@excerpts.length} items, got #{result.is_a?(Array) ? result.length : result.class}"
     end
-    result
+    # Extra items are dropped: the LLM sometimes sub-divides a chunk into multiple notes.
+    result.first(@excerpts.length)
   end
 end

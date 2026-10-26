@@ -84,11 +84,20 @@ RSpec.describe ChunkContextGenerator do
       end
     end
 
-    context "when the array length does not match the number of excerpts" do
+    context "when the array has fewer items than the number of excerpts" do
       let(:response) { instance_double(RubyLLM::Message, content: [ contexts.first ].to_json) }
 
       it "raises InvalidResponseError" do
         expect { result }.to raise_error(described_class::InvalidResponseError)
+      end
+    end
+
+    context "when the array has more items than the number of excerpts" do
+      let(:extra_contexts) { contexts + [ "extra note the LLM added" ] }
+      let(:response)       { instance_double(RubyLLM::Message, content: extra_contexts.to_json) }
+
+      it "returns only the first excerpts.length items" do
+        expect(result).to eq(contexts)
       end
     end
 
