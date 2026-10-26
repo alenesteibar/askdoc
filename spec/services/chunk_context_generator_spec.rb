@@ -3,16 +3,14 @@
 require "rails_helper"
 
 RSpec.describe ChunkContextGenerator do
-  subject(:generator) { described_class.new(summary, prev_context, prev_chunk, next_chunk, chunk_text) }
+  subject(:generator) { described_class.new(summary, previous_note, excerpts) }
 
-  let(:summary)      { "A contract covering software licensing." }
-  let(:prev_context) { nil }
-  let(:prev_chunk)   { nil }
-  let(:next_chunk)   { nil }
-  let(:chunk_text)   { "The deadline is extended to 30 days." }
-  let(:context_text) { "This excerpt is in Section 8 and covers the notice period." }
-  let(:chat)         { instance_double(RubyLLM::Chat) }
-  let(:response)     { instance_double(RubyLLM::Message, content: context_text) }
+  let(:summary)       { "A contract covering software licensing." }
+  let(:previous_note) { nil }
+  let(:excerpts)      { [ "The deadline is extended to 30 days.", "Fees are due on receipt." ] }
+  let(:contexts)      { [ "Section 8; notice period extension.", "Section 9; payment terms." ] }
+  let(:chat)          { instance_double(RubyLLM::Chat) }
+  let(:response)      { instance_double(RubyLLM::Message, content: contexts.to_json) }
 
   before do
     allow(RubyLLM).to receive(:chat).and_return(chat)
@@ -24,112 +22,82 @@ RSpec.describe ChunkContextGenerator do
   describe "#call" do
     subject(:result) { generator.call }
 
-    before { result }
+    context "when the LLM returns a valid JSON array" do
+      before { result }
 
-    it "calls RubyLLM.chat with CONTEXT_MODEL" do
-      expect(RubyLLM).to have_received(:chat).with(model: described_class::CONTEXT_MODEL)
-    end
+      it "calls RubyLLM.chat with CONTEXT_MODEL" do
+        expect(RubyLLM).to have_received(:chat).with(model: described_class::CONTEXT_MODEL)
+      end
 
-    it "sets the temperature" do
-      expect(chat).to have_received(:with_temperature).with(described_class::CONTEXT_TEMPERATURE)
-    end
+      it "sets the temperature" do
+        expect(chat).to have_received(:with_temperature).with(described_class::CONTEXT_TEMPERATURE)
+      end
 
-    it "asks with the user message" do
-      expect(chat).to have_received(:ask).with(a_kind_of(String))
-    end
+      it "returns an array of context strings" do
+        expect(result).to eq(contexts)
+      end
 
-    it "returns the context string from the response" do
-      expect(result).to eq(context_text)
-    end
+      context "when summary is present" do
+        it "includes the summary in the system prompt" do
+          expect(chat).to have_received(:with_instructions).with(a_string_including(summary))
+        end
+      end
 
-    context "when summary is present" do
-      it "includes the summary in the system prompt" do
-        expect(chat).to have_received(:with_instructions).with(a_string_including(summary))
+      context "when summary is blank" do
+        let(:summary) { "" }
+
+        it "omits the Document summary section" do
+          expect(chat).not_to have_received(:with_instructions).with(a_string_including("Document summary:"))
+        end
+
+        it "still sends the instructions" do
+          expect(chat).to have_received(:with_instructions).with(a_string_including("JSON array"))
+        end
+      end
+
+      context "when previous_note is present" do
+        let(:previous_note) { "Section 7 covers definitions." }
+
+        it "includes Previous note in the user message" do
+          expect(chat).to have_received(:ask).with(a_string_including("Previous note:\n#{previous_note}"))
+        end
+      end
+
+      context "when previous_note is nil" do
+        it "omits the Previous note section" do
+          expect(chat).not_to have_received(:ask).with(a_string_including("Previous note:"))
+        end
+      end
+
+      it "labels each excerpt with its 1-based index" do
+        expect(chat).to have_received(:ask).with(
+          a_string_including("Excerpt 1:\n#{excerpts[0]}").and(a_string_including("Excerpt 2:\n#{excerpts[1]}"))
+        )
       end
     end
 
-    context "when summary is blank" do
-      let(:summary) { "" }
+    context "when the response is wrapped in a ```json fence" do
+      let(:response) { instance_double(RubyLLM::Message, content: "```json\n#{contexts.to_json}\n```") }
 
-      it "omits the Document summary section from the system prompt" do
-        expect(chat).not_to have_received(:with_instructions).with(a_string_including("Document summary:"))
-      end
-
-      it "still sends the instructions" do
-        expect(chat).to have_received(:with_instructions).with(a_string_including("Output only the sentences"))
+      it "strips the fence and returns the parsed array" do
+        expect(result).to eq(contexts)
       end
     end
 
-    context "when prev_context is present" do
-      let(:prev_context) { "This is the note from the previous chunk." }
+    context "when the array length does not match the number of excerpts" do
+      let(:response) { instance_double(RubyLLM::Message, content: [ contexts.first ].to_json) }
 
-      it "includes the previous note in the user message" do
-        expect(chat).to have_received(:ask).with(a_string_including("Previous note:\n#{prev_context}"))
+      it "raises InvalidResponseError" do
+        expect { result }.to raise_error(described_class::InvalidResponseError)
       end
     end
 
-    context "when prev_context is nil" do
-      it "omits the Previous note section" do
-        expect(chat).not_to have_received(:ask).with(a_string_including("Previous note:"))
+    context "when the response is not valid JSON" do
+      let(:response) { instance_double(RubyLLM::Message, content: "not json at all") }
+
+      it "raises JSON::ParserError" do
+        expect { result }.to raise_error(JSON::ParserError)
       end
-    end
-
-    context "when prev_chunk is present" do
-      let(:prev_chunk) { "Some previous excerpt text." }
-
-      it "includes the previous excerpt in the user message" do
-        expect(chat).to have_received(:ask).with(a_string_including("Previous excerpt:\n#{prev_chunk}"))
-      end
-    end
-
-    context "when prev_chunk is nil" do
-      it "omits the Previous excerpt section" do
-        expect(chat).not_to have_received(:ask).with(a_string_including("Previous excerpt:"))
-      end
-    end
-
-    context "when next_chunk is present" do
-      let(:next_chunk) { "Some next excerpt text." }
-
-      it "includes the next excerpt in the user message" do
-        expect(chat).to have_received(:ask).with(a_string_including("Next excerpt:\n#{next_chunk}"))
-      end
-    end
-
-    context "when next_chunk is nil" do
-      it "omits the Next excerpt section" do
-        expect(chat).not_to have_received(:ask).with(a_string_including("Next excerpt:"))
-      end
-    end
-
-    context "when prev_chunk exceeds NEIGHBOR_LIMIT characters" do
-      let(:neighbor_limit)    { described_class::NEIGHBOR_LIMIT }
-      let(:long_prev_chunk)   { "x" * (neighbor_limit + 50) }
-      let(:expected_truncated) { "x" * neighbor_limit }
-      let(:prev_chunk) { long_prev_chunk }
-
-      it "truncates the previous excerpt to NEIGHBOR_LIMIT" do
-        expect(chat).to have_received(:ask).with(a_string_including(expected_truncated))
-      end
-
-      it "does not include content beyond NEIGHBOR_LIMIT" do
-        expect(chat).not_to have_received(:ask).with(a_string_including(long_prev_chunk))
-      end
-    end
-
-    context "when next_chunk exceeds NEIGHBOR_LIMIT characters" do
-      let(:neighbor_limit)    { described_class::NEIGHBOR_LIMIT }
-      let(:long_next_chunk)   { "y" * (neighbor_limit + 50) }
-      let(:expected_truncated) { "y" * neighbor_limit }
-      let(:next_chunk) { long_next_chunk }
-
-      it "truncates the next excerpt to NEIGHBOR_LIMIT" do
-        expect(chat).to have_received(:ask).with(a_string_including(expected_truncated))
-      end
-    end
-
-    it "includes chunk text in the user message under Target excerpt" do
-      expect(chat).to have_received(:ask).with(a_string_including("Target excerpt:\n#{chunk_text}"))
     end
   end
 end
