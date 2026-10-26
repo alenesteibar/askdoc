@@ -1,43 +1,48 @@
 # frozen_string_literal: true
 
 class DocumentContextualizer
+  BATCH_SIZE = 10
+
   def initialize(document)
     @document = document
   end
 
   def call
     chunks = @document.document_chunks.to_a
-    note = nil # latest non-blank chunk_context seen in the sequence
+    note = nil
 
-    chunks.each_with_index do |chunk, i|
-      previous = i.positive? ? chunks[i - 1] : nil
-      following = chunks[i + 1]
-      add_note(chunk, note, previous, following) if chunk.chunk_context.blank?
-      note = chunk.chunk_context.presence || note
+    chunks.each_slice(BATCH_SIZE) do |slice|
+      note = process_slice(slice, note)
     end
   end
 
   private
 
-  def add_note(chunk, note, previous, following)
-    context = ChunkContextGenerator.new(
-      summary,
-      note,
-      previous&.content,
-      following&.content,
-      chunk.content
-    ).call
-    chunk.update!(
-      chunk_context: context,
-      embedding: RubyLLM.embed("#{context}\n\n#{chunk.content}").vectors
-    )
+  def process_slice(slice, note)
+    # Skip fully-processed slices and carry the last context forward.
+    return slice.last.chunk_context.presence || note if slice.all? { |c| c.chunk_context.present? }
+
+    generate_slice(slice, note)
+  end
+
+  def generate_slice(slice, note)
+    contexts = ChunkContextGenerator.new(summary, note, slice.map(&:content)).call
+
+    combined = slice.zip(contexts).map { |chunk, ctx| "#{ctx}\n\n#{chunk.content}" }
+    vectors  = RubyLLM.embed(combined).vectors
+
+    slice.each_with_index do |chunk, i|
+      chunk.update!(chunk_context: contexts[i], embedding: vectors[i])
+    end
+
+    contexts.reverse.find(&:present?) || note
   rescue RubyLLM::RateLimitError
     raise
   rescue StandardError => e
-    Rails.logger.error("[DocumentContextualizer] chunk #{chunk.id} failed: #{e.message}")
+    Rails.logger.error("[DocumentContextualizer] slice starting at chunk #{slice.first.id} failed: #{e.message}")
+    note
   end
 
-  # Returns blank when the stored summary is only the fallback sentinel, not a real summary.
   def summary
     return "" if @document.summary == DocumentSummarizer::SUMMARY_UNAVAILABLE
 

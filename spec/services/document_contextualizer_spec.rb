@@ -7,127 +7,190 @@ RSpec.describe DocumentContextualizer do
 
   let(:document)         { create(:document, summary: document_summary) }
   let(:document_summary) { "A contract about software licensing." }
-  let(:context_1)  { "Section 3 of the contract; definitions." }
-  let(:context_2)  { "Section 4 of the contract; scope." }
-  let(:new_vector) { Array.new(1536, 0.5) }
-  let(:embedding)  { instance_double(RubyLLM::Embedding, vectors: new_vector) }
-  let(:generator)  { instance_double(ChunkContextGenerator) }
+  let(:new_vector)       { Array.new(1536, 0.5) }
+  let(:generator)        { instance_double(ChunkContextGenerator) }
+
+  # Returns an embedding double whose vectors length matches the input array.
+  def embed_double(count)
+    instance_double(RubyLLM::Embedding, vectors: Array.new(count, new_vector))
+  end
 
   before do
     allow(ChunkContextGenerator).to receive(:new).and_return(generator)
-    allow(generator).to receive(:call).and_return(context_1, context_2)
-    allow(RubyLLM).to receive(:embed).and_return(embedding)
+    allow(RubyLLM).to receive(:embed) { |texts| embed_double(texts.length) }
   end
 
   describe "#call" do
-    context "when document has two pending chunks" do
+    context "when document has two pending chunks in one slice" do
+      let(:contexts) { [ "Section 3; definitions.", "Section 4; scope." ] }
+
       let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
       let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
 
-      before { contextualizer.call }
+      before do
+        allow(generator).to receive(:call).and_return(contexts)
+        contextualizer.call
+      end
 
-      it "calls ChunkContextGenerator for each chunk" do
-        expect(ChunkContextGenerator).to have_received(:new).twice
+      it "calls ChunkContextGenerator once with both excerpts" do
+        expect(ChunkContextGenerator).to have_received(:new)
+          .with(anything, nil, [ chunk1.content, chunk2.content ])
       end
 
       it "updates chunk1 with the generated context" do
-        expect(chunk1.reload.chunk_context).to eq(context_1)
+        expect(chunk1.reload.chunk_context).to eq(contexts[0])
       end
 
       it "updates chunk2 with the generated context" do
-        expect(chunk2.reload.chunk_context).to eq(context_2)
+        expect(chunk2.reload.chunk_context).to eq(contexts[1])
       end
 
-      it "re-embeds chunk1 with context prepended to content" do
-        expect(RubyLLM).to have_received(:embed).with("#{context_1}\n\n#{chunk1.content}")
+      it "makes exactly one embed call with both combined texts" do
+        expect(RubyLLM).to have_received(:embed).with(
+          [ "#{contexts[0]}\n\n#{chunk1.content}", "#{contexts[1]}\n\n#{chunk2.content}" ]
+        ).once
       end
 
-      it "re-embeds chunk2 with context prepended to content" do
-        expect(RubyLLM).to have_received(:embed).with("#{context_2}\n\n#{chunk2.content}")
-      end
-
-      it "updates the embedding for chunk1" do
+      it "stores the embedding for each chunk" do
         expect(chunk1.reload.embedding).to eq(new_vector)
-      end
-
-      it "updates the embedding for chunk2" do
         expect(chunk2.reload.embedding).to eq(new_vector)
       end
+    end
 
-      it "passes the generated context of chunk1 as prev_context for chunk2" do
+    context "when document has more than BATCH_SIZE chunks" do
+      let(:batch_size) { described_class::BATCH_SIZE }
+      let!(:chunks)    { (batch_size + 1).times.map { |i| create(:document_chunk, document: document, position: i) } }
+
+      before do
+        allow(generator).to receive(:call)
+          .and_return(Array.new(batch_size, "note"), [ "note" ])
+        contextualizer.call
+      end
+
+      it "calls ChunkContextGenerator twice" do
+        expect(ChunkContextGenerator).to have_received(:new).twice
+      end
+
+      it "passes BATCH_SIZE excerpts to the first generator call" do
         expect(ChunkContextGenerator).to have_received(:new)
-          .with(anything, context_1, chunk1.content, nil, chunk2.content)
+          .with(anything, anything, have_attributes(length: batch_size))
+      end
+
+      it "makes one embed call per slice" do
+        expect(RubyLLM).to have_received(:embed).twice
       end
     end
 
-    context "when document summary is DocumentSummarizer::SUMMARY_UNAVAILABLE" do
-      let(:document_summary) { DocumentSummarizer::SUMMARY_UNAVAILABLE }
-      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
-
-      before { contextualizer.call }
-
-      it "passes an empty summary to ChunkContextGenerator" do
-        expect(ChunkContextGenerator).to have_received(:new)
-          .with("", anything, anything, anything, anything)
+    context "when a preceding slice is fully processed" do
+      let(:batch_size) { described_class::BATCH_SIZE }
+      # First slice: all batch_size chunks already have context.
+      let!(:first_chunks) do
+        batch_size.times.map { |i| create(:document_chunk, document: document, position: i, chunk_context: "note #{i}") }
       end
-    end
+      let!(:pending_chunk) { create(:document_chunk, document: document, position: batch_size) }
+      let(:expected_note)  { "note #{batch_size - 1}" }
 
-    context "when a preceding chunk already has chunk_context" do
-      let(:stored_note) { "stored note from a previous run" }
-      let!(:chunk1) { create(:document_chunk, document: document, position: 0, chunk_context: stored_note) }
-      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
+      before do
+        allow(generator).to receive(:call).and_return([ "new note" ])
+        contextualizer.call
+      end
 
-      before { contextualizer.call }
-
-      it "skips calling ChunkContextGenerator for the already-processed chunk" do
+      it "does not call ChunkContextGenerator for the fully-processed slice" do
         expect(ChunkContextGenerator).to have_received(:new).once
       end
 
-      it "passes the stored chunk_context as prev_context for the pending chunk" do
+      it "does not call RubyLLM.embed for the fully-processed slice" do
+        expect(RubyLLM).to have_received(:embed).once
+      end
+
+      it "passes the last context of the completed slice as previous_note" do
         expect(ChunkContextGenerator).to have_received(:new)
-          .with(anything, stored_note, chunk1.content, nil, chunk2.content)
+          .with(anything, expected_note, [ pending_chunk.content ])
       end
     end
 
-    context "when a chunk fails but the preceding chunk succeeded" do
-      let(:expected_error_message) { "LLM error" }
-      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
+    context "when a slice is partially processed" do
+      let(:contexts) { [ "regenerated note 1", "regenerated note 2" ] }
+
+      let!(:chunk1) { create(:document_chunk, document: document, position: 0, chunk_context: "existing note") }
       let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
-      let!(:chunk3) { create(:document_chunk, document: document, position: 2) }
 
       before do
-        call_count = 0
-        allow(generator).to receive(:call) do
-          call_count += 1
-          raise StandardError, expected_error_message if call_count == 2
-
-          "note #{call_count}"
-        end
-      end
-
-      it "continues to process chunk3 after chunk2 fails" do
+        allow(generator).to receive(:call).and_return(contexts)
         contextualizer.call
-        expect(chunk3.reload.chunk_context).to eq("note 3")
       end
 
-      it "passes chunk1's context (not nil) as prev_context for chunk3" do
-        received_prev_contexts = []
-        allow(ChunkContextGenerator).to receive(:new) do |_summary, prev_context, *|
-          received_prev_contexts << prev_context
-          generator
-        end
+      it "regenerates the whole slice" do
+        expect(ChunkContextGenerator).to have_received(:new)
+          .with(anything, nil, [ chunk1.content, chunk2.content ])
+      end
+
+      it "overwrites the existing context with the regenerated value" do
+        expect(chunk1.reload.chunk_context).to eq(contexts[0])
+      end
+    end
+
+    context "when a slice fails" do
+      let(:expected_error_message) { "LLM timeout" }
+
+      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
+      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
+
+      before { allow(generator).to receive(:call).and_raise(StandardError, expected_error_message) }
+
+      it "leaves the slice without context" do
         contextualizer.call
-        expect(received_prev_contexts[2]).to eq("note 1")
+        expect(chunk1.reload.chunk_context).to be_nil
+        expect(chunk2.reload.chunk_context).to be_nil
       end
 
-      it "logs the error for the failed chunk" do
+      it "logs the error" do
         allow(Rails.logger).to receive(:error)
         contextualizer.call
         expect(Rails.logger).to have_received(:error).with(a_string_including(expected_error_message))
       end
 
-      it "does not mark the document as failed" do
-        expect { contextualizer.call }.not_to change { document.reload.status }
+      it "does not raise" do
+        expect { contextualizer.call }.not_to raise_error
+      end
+    end
+
+    context "when the first slice fails and a later slice succeeds" do
+      let(:batch_size) { described_class::BATCH_SIZE }
+      let!(:first_slice) { batch_size.times.map { |i| create(:document_chunk, document: document, position: i) } }
+      let!(:last_chunk)  { create(:document_chunk, document: document, position: batch_size) }
+
+      before do
+        call_count = 0
+        allow(generator).to receive(:call) do
+          call_count += 1
+          raise StandardError, "first slice failed" if call_count == 1
+
+          [ "note for last chunk" ]
+        end
+        contextualizer.call
+      end
+
+      it "leaves the failed slice without context" do
+        expect(first_slice.map { |c| c.reload.chunk_context }).to all(be_nil)
+      end
+
+      it "continues to process the later slice" do
+        expect(last_chunk.reload.chunk_context).to eq("note for last chunk")
+      end
+    end
+
+    context "when document summary is DocumentSummarizer::SUMMARY_UNAVAILABLE" do
+      let(:document_summary) { DocumentSummarizer::SUMMARY_UNAVAILABLE }
+      let!(:chunk1)          { create(:document_chunk, document: document, position: 0) }
+
+      before do
+        allow(generator).to receive(:call).and_return([ "note" ])
+        contextualizer.call
+      end
+
+      it "passes an empty summary to ChunkContextGenerator" do
+        expect(ChunkContextGenerator).to have_received(:new).with("", anything, anything)
       end
     end
 
