@@ -87,7 +87,6 @@ Each run entry in the JSON output includes:
 | `recall_at_k` | `true` if all expected strings appear in the top-k retrieved chunks |
 | `retrieved_chunk_ids` | IDs of the chunks returned by `ChunkRetriever` |
 | `chunk_stats` | `count`, `min_length`, `median_length`, `max_length` from the DB for this repetition |
-| `context_wait_seconds` | Seconds from ingestion completion until all chunk contexts were populated (null on branches without `GenerateChunkContextsJob`) |
 
 ## Comparing pipeline variants
 
