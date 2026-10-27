@@ -21,6 +21,10 @@ RSpec.describe ChunkDocumentJob, type: :job do
     end
 
     context "when document exists and has a file" do
+      it "enqueues GenerateChunkContextsJob after processing" do
+        expect { perform }.to have_enqueued_job(GenerateChunkContextsJob).with(document_id)
+      end
+
       it "embeds all chunks in a single batch call" do
         perform
         expect(RubyLLM).to have_received(:embed).with(chunks).once

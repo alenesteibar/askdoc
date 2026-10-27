@@ -56,9 +56,13 @@ flowchart LR
     D --> E[TextChunker\n1000 chars · paragraph-based]
     E --> F[OpenAI embed\ntext-embedding-3-small]
     F --> G[pgvector\ndocument_chunks]
+    G --> K[GenerateChunkContextsJob]
+    K --> L[Claude Haiku 4.5\n1–2 sentence context note]
+    L --> M[re-embed context + chunk\nupdate document_chunks]
     B --> H[SummarizeDocumentJob]
     H --> I[Claude Sonnet 4.6\n≤ 80-word summary]
     I --> J[documents\nsummary saved]
+    J -.->|summary used by| K
 ```
 
 ### Query
@@ -83,9 +87,10 @@ flowchart LR
 | Stage | Detail | Code |
 |---|---|---|
 | **Chunk** | Split at blank lines into paragraphs.<br>Long paragraphs are cut into sentences; short ones are merged up to 1000 characters (`CHUNK_SIZE`). | [text_chunker.rb](app/services/text_chunker.rb) |
-| **Embed** | Each chunk at ingest time and each query at request time are embedded with OpenAI `text-embedding-3-small`. | [chunk_document_job.rb](app/jobs/chunk_document_job.rb) · [chunk_retriever.rb](app/services/chunk_retriever.rb) |
+| **Contextualise** | After chunking, each chunk gets a 1–2 sentence LLM-generated note (Claude Haiku 4.5, max 40 words) that situates it within the document using the document summary and its neighbours. The note is prepended before re-embedding so the vector captures the chunk's role, not just its text. | [chunk_context_generator.rb](app/services/chunk_context_generator.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [generate_chunk_contexts_job.rb](app/jobs/generate_chunk_contexts_job.rb) |
+| **Embed** | Each chunk is first embedded as plain text. After contextualising, it is embedded again as `"context note\n\nchunk text"`, replacing the first vector (if the note fails, the plain vector stays). Queries are embedded as-is at request time. Both use OpenAI `text-embedding-3-small`. | [chunk_document_job.rb](app/jobs/chunk_document_job.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [chunk_retriever.rb](app/services/chunk_retriever.rb) |
 | **Retrieve** | The 5 nearest chunks by cosine similarity are fetched from pgvector, restricted to the current user's documents. | [chunk_retriever.rb](app/services/chunk_retriever.rb) |
-| **Prompt** | Chunks are numbered and prepended as context. The system prompt forbids the model from using any knowledge outside the provided excerpts. | [question_answerer.rb](app/services/question_answerer.rb) |
+| **Prompt** | Chunks are numbered and sent to the model. When a chunk has a context note, it is prepended before the chunk text. The system prompt forbids the model from using any knowledge outside the provided excerpts. | [question_answerer.rb](app/services/question_answerer.rb) |
 | **Cite** | The model cites sources as `[1]`, `[2]`, etc. These are parsed, deduplicated, renumbered, and stored as `MessageCitation` records linked to the original `DocumentChunk`. | [citation_builder.rb](app/services/citation_builder.rb) |
 | **Fallback** | No similarity threshold is used; the model decides when the retrieved excerpts are not enough — see [Strict RAG](#design-decisions). | [question_answerer.rb](app/services/question_answerer.rb) |
 
@@ -113,7 +118,7 @@ Retrieval always returns the top 5 chunks; there is no similarity threshold, bec
 
 **<ins>Model split: OpenAI for embeddings, Claude for generation</ins>**
 
-Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/ruby_llm.rb` (Anthropic has no first-party embedding model); Q&A uses Claude Haiku 4.5 for latency and cost, and one-off document summaries use Claude Sonnet 4.6 for quality. All go through `ruby_llm`.
+Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/ruby_llm.rb` (Anthropic has no first-party embedding model); Q&A and per-chunk context generation use Claude Haiku 4.5 for latency and cost; one-off document summaries use Claude Sonnet 4.6 for quality. All go through `ruby_llm`.
 
 *Trade-off:* two vendors and three model profiles to manage, and changing the embedding model means re-embedding every chunk.
 
