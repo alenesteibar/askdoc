@@ -11,9 +11,7 @@ class ApiClient
   BASE_PATH = "/api/v1"
   MULTIPART_BOUNDARY_PREFIX = "EvalHarness"
   FILE_MIME_TYPES = {
-    ".pdf" => "application/pdf",
-    ".txt" => "text/plain",
-    ".md" => "text/markdown"
+    ".pdf" => "application/pdf"
   }.freeze
 
   def initialize(base_url = "http://localhost:3000")

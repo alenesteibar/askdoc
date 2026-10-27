@@ -59,9 +59,9 @@ as is typical of a PDF exported from a word processor or contract template.
 | `services_contract_8_annexes.pdf` | Cleaning services contract with 8 annexes (extended scope and terms) |
 | `travel_expense_policy.pdf` | Employee travel expense policy: limits, submission deadlines, approvals |
 
-The harness supports `.txt`, `.md`, and `.pdf` files; the file's MIME type is inferred
-from the extension and sent in the multipart upload so the app's content-type validation
-passes. Supported by the app: `text/plain`, `text/markdown`, `application/pdf`.
+The harness supports `.pdf` files; the file's MIME type is inferred from the extension
+and sent in the multipart upload so the app's content-type validation passes.
+Supported by the app: `application/pdf`.
 
 ## Grading
 
