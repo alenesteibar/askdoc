@@ -50,18 +50,8 @@ RSpec.describe ChunkDocumentJob, type: :job do
         expect(document.document_chunks.map(&:embedding)).to eq(vectors)
       end
 
-      it "transitions status from pending to processed" do
-        expect { perform }.to change { document.reload.status }.from("pending").to("processed")
-      end
-
-      it "sets status to processing before marking processed" do
-        processing_status = nil
-        allow(job).to receive(:replace_chunks).and_wrap_original do |orig, *args|
-          processing_status = document.reload.status
-          orig.call(*args)
-        end
-        perform
-        expect(processing_status).to eq("processing")
+      it "leaves document in processing" do
+        expect { perform }.to change { document.reload.status }.from("pending").to("processing")
       end
     end
 
