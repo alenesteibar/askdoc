@@ -22,7 +22,7 @@ class ChunkRetriever
   def retrieve(query_vector)
     DocumentChunk
       .nearest_neighbors(:embedding, query_vector, distance: DISTANCE)
-      .where(document: @user.documents)
+      .where(document: @user.documents.processed)
       .where.not(embedding: nil)
       .limit(CHUNK_LIMIT)
       .to_a
