@@ -6,7 +6,7 @@ RSpec.describe ChunkRetriever do
   subject(:retriever) { described_class.new(user, question) }
 
   let(:user) { create(:user) }
-  let(:document) { create(:document, user: user) }
+  let(:document) { create(:document, user: user, status: :processed) }
   let(:query_vector) { Array.new(1536, 0.1) }
   let(:question) { "What is this document about?" }
 
@@ -92,6 +92,25 @@ RSpec.describe ChunkRetriever do
       it "returns an empty array" do
         result = retriever.call
         expect(result).to eq([])
+      end
+    end
+
+    context "when a document is still processing" do
+      let!(:processing_document) { create(:document, user: user, status: :processing) }
+      let!(:processing_chunk) { create(:document_chunk, document: processing_document, embedding: query_vector) }
+
+      it "does not return chunks of the processing document" do
+        result = retriever.call
+        expect(result).not_to include(processing_chunk)
+      end
+
+      context "and the user also has a processed document" do
+        let!(:processed_chunk) { create(:document_chunk, document: document, embedding: query_vector) }
+
+        it "returns chunks of the processed document" do
+          result = retriever.call
+          expect(result).to include(processed_chunk)
+        end
       end
     end
   end
