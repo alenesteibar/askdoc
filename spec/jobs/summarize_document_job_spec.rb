@@ -12,9 +12,11 @@ RSpec.describe SummarizeDocumentJob, type: :job do
     let(:content) { "This is a document about Ruby on Rails." }
     let(:summary) { "A concise summary." }
     let(:summarizer) { instance_double(DocumentSummarizer, call: summary) }
+    let(:extractor) { instance_double(DocumentTextExtractor, call: content) }
 
     before do
-      document.file.attach(io: StringIO.new(content), filename: "doc.txt", content_type: "text/plain")
+      document.file.attach(io: StringIO.new(""), filename: "doc.pdf", content_type: "application/pdf")
+      allow(DocumentTextExtractor).to receive(:new).with(document).and_return(extractor)
       allow(DocumentSummarizer).to receive(:new).and_return(summarizer)
     end
 

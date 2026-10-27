@@ -49,8 +49,8 @@ RSpec.describe DocumentSerializer do
       before do
         document.file.attach(
           io: StringIO.new("hello"),
-          filename: "test.txt",
-          content_type: "text/plain"
+          filename: "test.pdf",
+          content_type: "application/pdf"
         )
       end
 

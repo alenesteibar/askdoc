@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class DocumentTextExtractor
-  PDF_CONTENT_TYPE = "application/pdf"
-
   def initialize(document)
     @document = document
   end
@@ -10,11 +8,7 @@ class DocumentTextExtractor
   def call
     return "" unless @document.file.attached?
 
-    if @document.file.blob.content_type == PDF_CONTENT_TYPE
-      extract_pdf_text
-    else
-      @document.file.download
-    end
+    extract_pdf_text
   end
 
   private
