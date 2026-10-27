@@ -29,13 +29,20 @@ RSpec.describe "Api rate limiting", type: :request do
     end
 
     context "when over the limit" do
-      it "returns 429 on the 6th request" do
+      # freeze_time ensures all requests fall in the same Rack::Attack time bucket
+      # (bucket = Time.now.to_i / period); without it a CI minute-boundary causes
+      # the counter to reset mid-test and the throttle never fires.
+      around { |example| freeze_time { example.run } }
+
+      before do
         5.times do
           post api_v1_auth_token_path,
                params: { email: "x@example.com", password: "wrong" },
                env: { "REMOTE_ADDR" => non_localhost_ip }
         end
+      end
 
+      it "returns 429 on the 6th request" do
         post api_v1_auth_token_path,
              params: { email: "x@example.com", password: "wrong" },
              env: { "REMOTE_ADDR" => non_localhost_ip }
@@ -44,11 +51,9 @@ RSpec.describe "Api rate limiting", type: :request do
       end
 
       it "returns a JSON error body" do
-        6.times do
-          post api_v1_auth_token_path,
-               params: { email: "x@example.com", password: "wrong" },
-               env: { "REMOTE_ADDR" => non_localhost_ip }
-        end
+        post api_v1_auth_token_path,
+             params: { email: "x@example.com", password: "wrong" },
+             env: { "REMOTE_ADDR" => non_localhost_ip }
 
         expect(response.parsed_body.dig("error", "code")).to eq(expected_error_code)
       end
