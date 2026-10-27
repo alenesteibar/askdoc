@@ -126,6 +126,35 @@ RSpec.describe "Api::V1::Documents", type: :request do
           expect(response).to have_http_status(:unprocessable_content)
         end
       end
+
+      context "when the file has an unsupported type" do
+        let(:txt_params) do
+          { document: { title: "Text Doc", file: fixture_file_upload("spec/fixtures/files/sample.txt", "text/plain") } }
+        end
+        let(:md_params) do
+          { document: { title: "MD Doc", file: fixture_file_upload("spec/fixtures/files/sample.md", "text/markdown") } }
+        end
+
+        it "returns unprocessable entity for a .txt file" do
+          post api_v1_documents_path, params: txt_params, headers: headers
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+
+        it "does not create a document for a .txt file" do
+          expect { post api_v1_documents_path, params: txt_params, headers: headers }
+            .not_to change(Document, :count)
+        end
+
+        it "returns unprocessable entity for a .md file" do
+          post api_v1_documents_path, params: md_params, headers: headers
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+
+        it "does not create a document for a .md file" do
+          expect { post api_v1_documents_path, params: md_params, headers: headers }
+            .not_to change(Document, :count)
+        end
+      end
     end
 
     context "when document param is missing" do

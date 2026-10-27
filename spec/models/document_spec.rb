@@ -235,8 +235,8 @@ RSpec.describe Document, type: :model do
       before do
         document.file.attach(
           io: StringIO.new("content"),
-          filename: "test.txt",
-          content_type: "text/plain"
+          filename: "test.pdf",
+          content_type: "application/pdf"
         )
       end
 
@@ -254,29 +254,37 @@ RSpec.describe Document, type: :model do
     describe "content type" do
       subject(:document) { build(:document) }
 
-      let(:content_type) { "text/plain" }
-      let(:filename) { "doc.txt" }
+      let(:content_type) { "application/pdf" }
+      let(:filename) { "doc.pdf" }
 
       before do
         document.file.attach(io: StringIO.new("hello"), filename: filename, content_type: content_type)
       end
 
-      context "when content type is text/plain" do
+      context "when content type is application/pdf" do
         it { is_expected.to be_valid }
+      end
+
+      context "when content type is text/plain" do
+        let(:content_type) { "text/plain" }
+        let(:filename) { "doc.txt" }
+        let(:expected_error) { "has an invalid content type" }
+
+        it "includes a content type error" do
+          document.valid?
+          expect(document.errors[:file]).to include(expected_error)
+        end
       end
 
       context "when content type is text/markdown" do
         let(:content_type) { "text/markdown" }
         let(:filename) { "doc.md" }
+        let(:expected_error) { "has an invalid content type" }
 
-        it { is_expected.to be_valid }
-      end
-
-      context "when content type is application/pdf" do
-        let(:content_type) { "application/pdf" }
-        let(:filename) { "doc.pdf" }
-
-        it { is_expected.to be_valid }
+        it "includes a content type error" do
+          document.valid?
+          expect(document.errors[:file]).to include(expected_error)
+        end
       end
 
       context "when content type is not allowed" do

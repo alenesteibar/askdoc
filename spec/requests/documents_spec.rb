@@ -169,6 +169,33 @@ RSpec.describe "Documents", type: :request do
         expect(response).to have_http_status(:unprocessable_content)
       end
     end
+
+    context "when the file has an unsupported type" do
+      let(:txt_params) do
+        { document: { title: "Text Doc", file: fixture_file_upload("spec/fixtures/files/sample.txt", "text/plain") } }
+      end
+      let(:md_params) do
+        { document: { title: "MD Doc", file: fixture_file_upload("spec/fixtures/files/sample.md", "text/markdown") } }
+      end
+
+      it "does not create a document when a .txt file is uploaded" do
+        expect { post user_documents_path(user), params: txt_params }.not_to change(Document, :count)
+      end
+
+      it "renders unprocessable entity when a .txt file is uploaded" do
+        post user_documents_path(user), params: txt_params
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "does not create a document when a .md file is uploaded" do
+        expect { post user_documents_path(user), params: md_params }.not_to change(Document, :count)
+      end
+
+      it "renders unprocessable entity when a .md file is uploaded" do
+        post user_documents_path(user), params: md_params
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
   end
 
   describe "GET /users/:user_id/documents/:id/edit" do

@@ -45,7 +45,7 @@ RSpec.describe "Documents API", type: :request do
       consumes "multipart/form-data"
       produces "application/json"
       security [ { bearerAuth: [] } ]
-      description "Upload a new document. Supported file types: text/plain, text/markdown, application/pdf."
+      description "Upload a new document. Supported file types: application/pdf."
 
       parameter name: :Authorization, in: :header, required: true,
                 schema: { type: :string }, description: "Bearer <token>"
@@ -55,7 +55,7 @@ RSpec.describe "Documents API", type: :request do
                 schema: { type: :string }, description: "Optional description"
       parameter name: "document[file]", in: :formData, required: false,
                 schema: { type: :string, format: :binary },
-                description: "File attachment (text/plain, text/markdown, or application/pdf)"
+                description: "File attachment (application/pdf)"
 
       response "201", "document created" do
         schema "$ref" => "#/components/schemas/Document"
@@ -143,7 +143,7 @@ RSpec.describe "Documents API", type: :request do
                 schema: { type: :string }, description: "Optional description"
       parameter name: "document[file]", in: :formData, required: false,
                 schema: { type: :string, format: :binary },
-                description: "File attachment (text/plain, text/markdown, or application/pdf)"
+                description: "File attachment (application/pdf)"
 
       response "200", "document updated" do
         schema "$ref" => "#/components/schemas/Document"

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Document < ApplicationRecord
-  SUPPORTED_CONTENT_TYPES = %w[text/plain text/markdown application/pdf].freeze
+  SUPPORTED_CONTENT_TYPES = %w[application/pdf].freeze
   FAILURE_REASONS = { no_text: "no_text", processing_error: "processing_error" }.freeze
 
   belongs_to :user

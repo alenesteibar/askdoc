@@ -13,9 +13,11 @@ RSpec.describe ChunkDocumentJob, type: :job do
     let(:chunks) { [ "First paragraph.", "Second paragraph." ] }
     let(:vectors) { [ Array.new(1536, 0.1), Array.new(1536, 0.2) ] }
     let(:embedding) { instance_double(RubyLLM::Embedding, vectors: vectors) }
+    let(:extractor) { instance_double(DocumentTextExtractor, call: content) }
 
     before do
-      document.file.attach(io: StringIO.new(content), filename: "doc.txt", content_type: "text/plain")
+      document.file.attach(io: StringIO.new(""), filename: "doc.pdf", content_type: "application/pdf")
+      allow(DocumentTextExtractor).to receive(:new).with(document).and_return(extractor)
       allow(TextChunker).to receive(:new).with(content).and_return(instance_double(TextChunker, call: chunks))
       allow(RubyLLM).to receive(:embed).with(chunks).and_return(embedding)
     end

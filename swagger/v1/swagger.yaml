@@ -379,8 +379,7 @@ paths:
       - Documents
       security:
       - bearerAuth: []
-      description: 'Upload a new document. Supported file types: text/plain, text/markdown,
-        application/pdf.'
+      description: 'Upload a new document. Supported file types: application/pdf.'
       parameters:
       - name: Authorization
         in: header

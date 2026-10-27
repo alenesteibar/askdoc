@@ -10,7 +10,7 @@ A web application and REST API for asking questions about your own documents. Up
 
 ## Features
 
-* Upload documents (plain text, Markdown, PDF) and ask questions about them in natural language
+* Upload PDF documents and ask questions about them in natural language
 * Answers are drawn only from your documents, with numbered citations to the source excerpts; the model is instructed to say so when the excerpts are not enough
 * Streaming answers in the web UI (WebSocket); REST API with JWT authentication, OpenAPI docs at `/api-docs`, and polling for the completed answer
 * Semantic document search in the web UI (user-scoped)
@@ -52,7 +52,7 @@ A web application and REST API for asking questions about your own documents. Up
 flowchart LR
     A[Upload file] --> B[Active Storage\nS3 / local disk]
     B --> C[ChunkDocumentJob]
-    C --> D[Extract text\nPDF or plain text]
+    C --> D[Extract text\nPDF]
     D --> E[TextChunker\n1000 chars · paragraph-based]
     E --> F[OpenAI embed\ntext-embedding-3-small]
     F --> G[pgvector\ndocument_chunks]
@@ -198,7 +198,7 @@ All errors use `{ "error": { "code": "...", "message": "..." } }`; validation er
 | Step | Call | Notes |
 |------|------|-------|
 | Authenticate | `POST /api/v1/auth/token` | Returns a JWT |
-| Upload document | `POST /api/v1/documents` | text/plain · text/markdown · application/pdf; poll `GET /documents/:id` until `status: "processed"` |
+| Upload document | `POST /api/v1/documents` | application/pdf; poll `GET /documents/:id` until `status: "processed"` |
 | Create conversation | `POST /api/v1/conversations` | No request body |
 | Send question | `POST /api/v1/conversations/:id/messages` | Returns `202 Accepted` immediately; see the Asynchronous answers entry in [Design decisions](#design-decisions) |
 | Poll for answer | `GET /api/v1/conversations/:id/messages` | Returns a bare array; filter by message id; poll every 1–2 s |

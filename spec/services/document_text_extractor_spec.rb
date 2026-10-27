@@ -14,34 +14,6 @@ RSpec.describe DocumentTextExtractor do
       end
     end
 
-    context "when the file is plain text" do
-      before do
-        document.file.attach(
-          io: StringIO.new("plain text content"),
-          filename: "doc.txt",
-          content_type: "text/plain"
-        )
-      end
-
-      it "returns the file content directly" do
-        expect(extractor.call).to eq("plain text content")
-      end
-    end
-
-    context "when the file is markdown" do
-      before do
-        document.file.attach(
-          io: StringIO.new("# Heading\n\nSome text"),
-          filename: "doc.md",
-          content_type: "text/markdown"
-        )
-      end
-
-      it "returns the file content directly" do
-        expect(extractor.call).to eq("# Heading\n\nSome text")
-      end
-    end
-
     context "when the file is a PDF" do
       let(:pdf_path) { Rails.root.join("spec/fixtures/files/sample.pdf") }
       let(:expected_text) { "Hello PDF" }
