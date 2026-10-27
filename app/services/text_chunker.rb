@@ -1,58 +1,53 @@
 # frozen_string_literal: true
 
+# Splits a document into chunks (the pieces that get embedded and searched):
+#
+#   1. Split at blank lines into paragraphs.
+#   2. Cut any paragraph longer than `size` into sentences.
+#   3. Merge consecutive short pieces up to `size`.
 class TextChunker
-  MAX_CHUNK_SIZE = 3000
-  OVERLAP_SIZE = 300
+  # Maximum chunk length in characters (override with the CHUNK_SIZE env var).
+  SIZE = (ENV["CHUNK_SIZE"] || 1000).to_i
 
-  def initialize(text, max_chunk_size: MAX_CHUNK_SIZE, overlap_size: OVERLAP_SIZE)
-    @text = text
-    @max_chunk_size = max_chunk_size
-    @overlap_size = overlap_size
+  def initialize(text, size: SIZE)
+    @text = text.to_s
+    @size = size
   end
 
   def call
-    return [] if @text.to_s.strip.empty?
-
-    pieces = extract_paragraphs.flat_map { |p| split_paragraph(p) }
-    return [] if pieces.empty?
-
-    add_overlaps(accumulate(pieces))
+    merge(paragraphs.flat_map { |paragraph| split_long(paragraph) })
   end
 
   private
 
-  def extract_paragraphs
+  # Blocks of text separated by blank lines.
+  def paragraphs
     @text.split(/\n{2,}/).map(&:strip).reject(&:empty?)
   end
 
-  def split_paragraph(paragraph)
-    return [ paragraph ] if paragraph.length <= @max_chunk_size
+  # A block that is too long is cut into sentences (and at line breaks, which PDFs
+  # put in the middle of sentences), then repacked up to `size`.
+  def split_long(block)
+    return [ block ] if block.length <= @size
 
-    paragraph.scan(word_wrap_pattern)
+    sentences = block.split(/(?<=[.!?])\s+|\n/).flat_map { |sentence| wrap(sentence) }
+    merge(sentences, separator: " ")
   end
 
-  def word_wrap_pattern
-    /\S.{0,#{@max_chunk_size - 1}}(?=\s|\z)|\S.{#{@max_chunk_size - 1}}/m
+  # Last resort for a sentence longer than `size`: break it at spaces, never inside a word.
+  def wrap(text)
+    text.gsub(/(.{1,#{@size}})(\s+|\z)/, "\\1\n").split("\n")
   end
 
-  def accumulate(pieces)
+  # Joins consecutive pieces up to `size`.
+  def merge(pieces, separator: "\n\n")
     pieces.each_with_object([]) do |piece, chunks|
-      merged = "#{chunks.last}\n\n#{piece}"
-      if chunks.empty? || merged.length > @max_chunk_size
-        chunks << piece
+      last = chunks.last
+      if last && last.length + separator.length + piece.length <= @size
+        chunks[-1] = "#{last}#{separator}#{piece}"
       else
-        chunks[-1] = merged
+        chunks << piece
       end
     end
-  end
-
-  def add_overlaps(chunks)
-    overlapped = chunks.each_cons(2).map { |prev, chunk| tail_of(prev) + "\n\n" + chunk }
-    [ chunks.first, *overlapped ]
-  end
-
-  def tail_of(chunk)
-    tail = chunk[(-@overlap_size)..]
-    chunk.length > @overlap_size ? tail : chunk
   end
 end
