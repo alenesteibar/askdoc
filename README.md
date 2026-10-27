@@ -272,6 +272,8 @@ docker compose exec web bin/rake 'eval:compare[tmp/eval/run_a.json,tmp/eval/run_
 
 Results are written to `tmp/eval/` (git-ignored). See [`eval/README.md`](eval/README.md) for the dataset format and the branch-overlay workflow for comparing pipeline variants.
 
+**Experiment reports:** [`docs/experiments/chunking-and-context.md`](docs/experiments/chunking-and-context.md) — chunk size and per-chunk context experiment.
+
 ---
 
 ## Deployment
