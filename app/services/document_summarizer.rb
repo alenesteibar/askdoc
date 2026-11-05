@@ -2,7 +2,7 @@
 
 class DocumentSummarizer
   CONTENT_TRUNCATION_LIMIT = 8000
-  SUMMARY_MODEL = "claude-sonnet-4-6"
+  SUMMARY_MODEL = "gpt-4.1-mini"
   SUMMARY_TEMPERATURE = 0.2
   SUMMARY_UNAVAILABLE = "Could not generate summary"
 

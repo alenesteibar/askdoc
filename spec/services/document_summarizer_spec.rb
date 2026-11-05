@@ -9,7 +9,7 @@ RSpec.describe DocumentSummarizer do
   let(:summary) { "A concise summary." }
   let(:chat) { instance_double(RubyLLM::Chat) }
   let(:response) { instance_double(RubyLLM::Message, content: summary) }
-  let(:expected_model) { "claude-sonnet-4-6" }
+  let(:expected_model) { "gpt-4.1-mini" }
   let(:expected_temperature) { 0.2 }
 
   before do
