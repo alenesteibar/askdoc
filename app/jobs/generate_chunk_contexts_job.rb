@@ -12,7 +12,7 @@ class GenerateChunkContextsJob < ApplicationJob
 
   discard_on ActiveRecord::RecordNotFound
 
-  # SummarizeDocumentJob (Sonnet) and ChunkDocumentJob run in parallel; the summary may
+  # SummarizeDocumentJob and ChunkDocumentJob run in parallel; the summary may
   # not exist yet when this job starts. Retry for up to 150 s (30 × 5 s) before giving up.
   retry_on SummaryNotReadyError, attempts: 30, wait: 5.seconds, &GIVE_UP
   retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff, &GIVE_UP
