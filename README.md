@@ -22,7 +22,7 @@ A web application and REST API for asking questions about your own documents. Up
 ## Tech stack
 
 **Backend**
-- Ruby 3.4.9 / Rails 8.1.4
+- Ruby 3.4.13 / Rails 8.1.4
 - PostgreSQL 18 with pgvector extension
 - Solid Queue (jobs), Solid Cable (WebSocket)
 - Rack::Attack (rate limiting)
