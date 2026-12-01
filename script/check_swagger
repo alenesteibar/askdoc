@@ -1,0 +1,18 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "digest"
+
+SWAGGER_PATH = "swagger/v1/swagger.yaml"
+
+before = File.exist?(SWAGGER_PATH) ? Digest::SHA256.file(SWAGGER_PATH).hexdigest : nil
+
+success = system({ "RAILS_ENV" => "test" }, "bundle", "exec", "rails", "rswag:specs:swaggerize")
+exit(1) unless success
+
+after = Digest::SHA256.file(SWAGGER_PATH).hexdigest
+
+if before != after
+  warn "#{SWAGGER_PATH} estaba desactualizado y se ha regenerado. Revísalo y vuelve a ejecutar bin/ci."
+  exit(1)
+end
