@@ -26,10 +26,23 @@ gh issue view <issue> --json title,body
 ```
 
 ## 2. Plan
+The issue is the user's approval. Do not stop to ask for plan approval.
+
 Invoke the `planner` subagent with the issue title and body.
-- If the planner reports the problem no longer exists, report that to the user and stop.
 - Save the plan to `.factory/runs/<issue>/plan.md`.
-- Show the plan to the user and **STOP** until the user explicitly approves it.
+- If the first line is `STATUS: STOP_NOT_REPRODUCIBLE` or `STATUS: STOP_NEEDS_CLARIFICATION`, report the reason to the user and stop. Open no PR.
+
+## 2b. Review the plan
+Invoke a fresh `plan-reviewer` subagent with ONLY the issue body and the plan.
+Save the output to `.factory/runs/<issue>/plan-review-1.md`.
+
+If the verdict is `CHANGES_REQUESTED`, revise ONCE:
+- Invoke a fresh `planner` with the issue title and body, its previous plan, and ONLY the `[blocking]` items.
+- Overwrite `.factory/runs/<issue>/plan.md` with the revised plan (apply the STOP rule above again).
+- Invoke a fresh `plan-reviewer` with the issue body and the revised plan. Save to `.factory/runs/<issue>/plan-review-2.md`.
+- If it is still `CHANGES_REQUESTED`, stop and report the blocking items to the user. Open no PR.
+
+If the verdict is `APPROVED`, continue to step 3.
 
 ## 3. Implement
 Invoke a fresh `implementer` subagent and pass the full plan (`.factory/runs/<issue>/plan.md`, including **Relevant files**) on every round:
@@ -66,11 +79,13 @@ When the reviewer returns `APPROVED`:
   - `Fixes #<issue>`
   - Short summary of changes
   - Non-blocking `[suggestion]` items from the final review (if any)
+  - A collapsible `<details><summary>Plan</summary>` section with the final plan and the final plan review, placed above `## QA`
   - A `## QA` section with exact manual verification commands and expected results
 - **NEVER** merge the PR.
 
 ## 7. Log the run
 Append a short entry to `.factory/runs/<issue>/log.md` recording:
+- Number of plan review rounds
 - Number of review rounds
 - CI failures encountered
 - Review issues found
