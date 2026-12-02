@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class UsersController < ApplicationController
+  before_action :authenticate_user!, only: [ :show, :edit, :update, :destroy ]
   before_action :set_user, only: [ :show, :edit, :update, :destroy ]
 
   def index
@@ -43,7 +44,8 @@ class UsersController < ApplicationController
   private
 
   def set_user
-    @user = User.find(params[:id])
+    # Scoped to the logged-in user so other ids raise RecordNotFound (404)
+    @user = User.where(id: current_user.id).find(params[:id])
   end
 
   def user_params

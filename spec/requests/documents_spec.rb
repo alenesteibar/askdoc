@@ -6,6 +6,8 @@ RSpec.describe "Documents", type: :request do
   let(:password) { "supersecretpassword" }
   let(:user) { create(:user, password: password) }
   let(:document) { create(:document, user: user) }
+  let(:other_user) { create(:user) }
+  let(:other_document) { create(:document, user: other_user) }
   let(:valid_params) do
     { document: { title: "My Doc", description: "Some text" } }
   end
@@ -265,6 +267,60 @@ RSpec.describe "Documents", type: :request do
     it "redirects to documents index" do
       delete user_document_path(user, document)
       expect(response).to redirect_to(user_documents_path(user))
+    end
+  end
+
+  context "when accessing another user's documents" do
+    let(:new_title) { "Hijacked" }
+
+    it "returns not found for index" do
+      get user_documents_path(other_user)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns not found for show" do
+      get user_document_path(other_user, other_document)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns not found for new" do
+      get new_user_document_path(other_user)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns not found for create" do
+      post user_documents_path(other_user), params: valid_params
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "does not create a document" do
+      expect { post user_documents_path(other_user), params: valid_params }.not_to change(Document, :count)
+    end
+
+    it "returns not found for edit" do
+      get edit_user_document_path(other_user, other_document)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns not found for update" do
+      patch user_document_path(other_user, other_document), params: { document: { title: new_title } }
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "does not update the document" do
+      other_document
+      expect { patch user_document_path(other_user, other_document), params: { document: { title: new_title } } }
+        .not_to change { other_document.reload.title }
+    end
+
+    it "returns not found for destroy" do
+      delete user_document_path(other_user, other_document)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "does not destroy the document" do
+      other_document
+      expect { delete user_document_path(other_user, other_document) }.not_to change(Document, :count)
     end
   end
 
