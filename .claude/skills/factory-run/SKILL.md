@@ -3,6 +3,12 @@ name: factory-run
 description: Orchestrate planning, implementation, CI, review, and PR creation for a GitHub issue.
 argument-hint: <issue-number>
 disable-model-invocation: true
+hooks:
+  PreToolUse:
+    - matcher: Bash
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/block-gh-pr-merge.sh'
 ---
 
 You are the factory orchestrator for issue `$ARGUMENTS`.
