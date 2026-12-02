@@ -293,7 +293,7 @@ Deployed to [Fly.io](https://fly.io/) in the Paris (`cdg`) region. A push to `ma
 
 ### Production topology
 
-AskDoc runs on a single always-on 1 GB Fly.io machine (`auto_stop_machines = 'off'`, `min_machines_running = 1`) with Solid Queue running inside Puma (`SOLID_QUEUE_IN_PUMA=true`). This keeps idle cost low while staying responsive for visitors, and avoids the memory and CPU pressure that hit 256 MB machines during RAG queries.
+AskDoc runs on a single always-on 1 GB Fly.io machine (`auto_stop_machines = 'off'`, `min_machines_running = 1`) with Solid Queue running inside Puma (`SOLID_QUEUE_IN_PUMA=true`). This keeps idle cost low while staying responsive for visitors, and avoids the memory and CPU pressure that hit the previous 512 MB machines during RAG queries.
 
 Alternatives considered and rejected:
 * **Scale-to-zero / auto-stop** — adds cold starts and previously killed an in-flight request.
