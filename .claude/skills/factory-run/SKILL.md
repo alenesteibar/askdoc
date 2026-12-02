@@ -26,9 +26,9 @@ Invoke the `planner` subagent with the issue title and body.
 - Show the plan to the user and **STOP** until the user explicitly approves it.
 
 ## 3. Implement
-Invoke a fresh `implementer` subagent with:
-- Round 1: the issue body and `.factory/runs/<issue>/plan.md`.
-- Later rounds: the issue body, `.factory/runs/<issue>/plan.md`, and ONLY the CI error or blocking review issues from the previous round.
+Invoke a fresh `implementer` subagent and pass the full plan (`.factory/runs/<issue>/plan.md`, including **Relevant files**) on every round:
+- Round 1: the issue body and the full plan.
+- Later rounds: the issue body, the full plan, and ONLY the CI error or blocking review issues from the previous round.
 
 ## 4. Verify with CI
 Run:

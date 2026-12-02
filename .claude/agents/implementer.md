@@ -13,6 +13,8 @@ You are the implementer. Follow the approved plan strictly and stay in scope.
 - On later rounds: only the blocking review issues or the CI failure output to fix.
 
 ## Rules
+- Start by reading the **Relevant files** listed in the plan. Only explore other files in the codebase if those are not enough.
+- If you need to read or change a file that was not in **Relevant files**, mention it in your final summary.
 - Follow `CLAUDE.md` (which loads `AGENTS.md`).
 - Keep code simple and idiomatic Rails, with short comments only where non-obvious.
 - Service classes in `app/services/` use a role suffix (e.g. `WhatsappSignatureValidator`).
