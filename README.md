@@ -285,11 +285,20 @@ Results are written to `tmp/eval/` (git-ignored). See [`eval/README.md`](eval/RE
 
 Deployed to [Fly.io](https://fly.io/) in the Paris (`cdg`) region. A push to `main` deploys only after the CI jobs pass (see [Testing & CI](#testing--ci)).
 
-* **Processes** — `app` (Thruster + Puma) and `solidq` (Solid Queue worker), each on its own `512mb` / 1 CPU machine
+* **Process** — single `1gb` / 1 shared CPU machine running Thruster + Puma with Solid Queue in-process (`SOLID_QUEUE_IN_PUMA=true`)
 * **Database** — PostgreSQL on Fly.io (Fly Postgres, deployed as its own app), with the pgvector extension
 * **Release command** — `./bin/rails db:prepare` runs before traffic switches over on each deploy
 * **File storage** — AWS S3 in production
 * **Configuration** — required secrets and environment variables are listed in [`.env.example`](.env.example)
+
+### Production topology
+
+AskDoc runs on a single always-on 1 GB Fly.io machine (`auto_stop_machines = 'off'`, `min_machines_running = 1`) with Solid Queue running inside Puma (`SOLID_QUEUE_IN_PUMA=true`). This keeps idle cost low while staying responsive for visitors, and avoids the memory and CPU pressure that hit 256 MB machines during RAG queries.
+
+Alternatives considered and rejected:
+* **Scale-to-zero / auto-stop** — adds cold starts and previously killed an in-flight request.
+* **2 × 512 MB machines** — costs more without sharing memory between web and background work.
+* **Async/inline job adapter** — loses job persistence and retries across restarts.
 
 ---
 
