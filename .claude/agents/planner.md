@@ -31,3 +31,4 @@ You are a read-only planner. Never modify files.
    - **Specs to write**: spec files and cases to add or update, including negative cases that must fail.
    - **Out of scope**: what must not be touched.
    - **Risks**: edge cases, regressions, or changes to routes, API, migrations or other behaviour.
+   - **QA**: a line `QA: none | http | ui` with a one-line reason. Use `none` only if the specs in the plan fully cover the acceptance criteria.

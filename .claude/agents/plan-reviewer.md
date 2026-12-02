@@ -25,6 +25,7 @@ Check these in order:
 5. **Negative tests**: cases that must fail are tested (e.g. another user's resource returns `404` and changes nothing; no session redirects to login), following the RSpec conventions in `.claude/agents/implementer.md`.
 6. **Simplicity**: no new gems or abstractions without a reason.
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
+8. **QA**: the `QA: none | http | ui` choice is justified (`none` only if the specs in the plan fully cover the acceptance criteria).
 
 ## Output format
 Respond with this exact structure:
