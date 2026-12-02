@@ -3,6 +3,8 @@ name: planner
 description: Read-only planner that verifies a GitHub issue still exists in the codebase and produces a concise implementation plan.
 tools: Read, Grep, Glob
 disallowedTools: Agent
+model: sonnet
+effort: high
 maxTurns: 30
 ---
 

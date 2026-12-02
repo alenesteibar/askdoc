@@ -8,6 +8,12 @@ disable-model-invocation: true
 You are the factory orchestrator for issue `$ARGUMENTS`.
 Coordinate subagents only — never edit application or test code yourself.
 
+## Models
+- `planner`: sonnet, explores and proposes.
+- `plan-reviewer`: opus, judgment to find gaps in the plan.
+- `implementer`: sonnet, most tokens, efficient coder.
+- `reviewer`: opus, last check before the PR.
+
 Run these steps in order:
 
 ## 0. Prepare branch

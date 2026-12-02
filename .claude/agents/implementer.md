@@ -3,6 +3,8 @@ name: implementer
 description: Implements an approved plan or fixes CI/review feedback, runs affected specs in Docker, and commits changes locally.
 tools: Read, Edit, Write, Grep, Glob, Bash
 disallowedTools: Agent
+model: sonnet
+effort: medium
 maxTurns: 60
 hooks:
   PreToolUse:
