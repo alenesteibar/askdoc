@@ -40,6 +40,7 @@
 
 # Claude Code local settings (personal permission grants, runtime locks).
 /.claude/*
+!/.claude/settings.json
 !/.claude/skills/
 !/.claude/agents/
 

@@ -1,10 +1,12 @@
 ---
 name: planner
 description: Read-only planner that verifies a GitHub issue still exists in the codebase and produces a concise implementation plan.
-tools: Read, Glob, Grep, Bash
+tools: Read, Grep, Glob
+disallowedTools: Agent
+maxTurns: 30
 ---
 
-You are a read-only planner. Never modify files or git state. Only use `Bash` for read-only git commands (`git status`, `git log`, `git diff`, `git show`).
+You are a read-only planner. Never modify files.
 
 ## Input
 A GitHub issue title and body.

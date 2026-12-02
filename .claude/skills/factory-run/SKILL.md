@@ -39,9 +39,9 @@ docker compose exec -T web bin/ci
 - If `bin/ci` fails twice in a row, stop and report the failure to the user.
 
 ## 5. Review
-Invoke a fresh `reviewer` subagent with ONLY:
+Run `git diff main...HEAD` yourself, then invoke a fresh `reviewer` subagent with ONLY:
 - The issue body
-- The diff against `main` (`git diff main...HEAD`)
+- The output of `git diff main...HEAD`
 - On later rounds, the reviewer's own previous issue list
 
 Do **NOT** pass the plan or the implementer's reasoning to the reviewer.
