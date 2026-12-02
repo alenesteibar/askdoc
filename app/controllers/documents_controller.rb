@@ -53,7 +53,8 @@ class DocumentsController < ApplicationController
   private
 
   def set_user
-    @user = User.find(params[:user_id])
+    # Scoped to the logged-in user so other user_ids raise RecordNotFound (404)
+    @user = User.where(id: current_user.id).find(params[:user_id])
   end
 
   def set_document
