@@ -344,19 +344,31 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
-    context "when passing the production domain in tool_input.url" do
-      let(:payload) { JSON.generate(tool_input: { url: "https://askdoc.alenesteibar.com/documents" }) }
+    describe "Playwright browser_navigate" do
+      let(:payload) { JSON.generate(tool_name: "mcp__playwright__browser_navigate", tool_input: { url: url }) }
 
-      it "blocks the tool call" do
-        expect(exit_code).to eq(blocked_exit_code)
+      context "when navigating to the production domain" do
+        let(:url) { "https://askdoc.alenesteibar.com/documents" }
+
+        it "blocks the tool call" do
+          expect(exit_code).to eq(blocked_exit_code)
+        end
       end
-    end
 
-    context "when passing a fly.dev URL in tool_input.url" do
-      let(:payload) { JSON.generate(tool_input: { url: "https://askdoc-alen-esteibar.fly.dev/login" }) }
+      context "when navigating to a fly.dev URL" do
+        let(:url) { "https://askdoc-alen-esteibar.fly.dev/login" }
 
-      it "blocks the tool call" do
-        expect(exit_code).to eq(blocked_exit_code)
+        it "blocks the tool call" do
+          expect(exit_code).to eq(blocked_exit_code)
+        end
+      end
+
+      context "when navigating to localhost" do
+        let(:url) { "http://localhost:3000/documents" }
+
+        it "allows the tool call" do
+          expect(exit_code).to eq(allowed_exit_code)
+        end
       end
     end
 
@@ -372,14 +384,6 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       let(:command) { "curl -s http://localhost:3000/up" }
 
       it "allows the command" do
-        expect(exit_code).to eq(allowed_exit_code)
-      end
-    end
-
-    context "when passing a localhost URL in tool_input.url" do
-      let(:payload) { JSON.generate(tool_input: { url: "http://localhost:3000/documents" }) }
-
-      it "allows the tool call" do
         expect(exit_code).to eq(allowed_exit_code)
       end
     end
