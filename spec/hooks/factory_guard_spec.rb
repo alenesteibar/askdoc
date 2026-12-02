@@ -204,4 +204,208 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
   end
+
+  describe ".claude/hooks/qa-guard.sh" do
+    let(:script_path) { File.expand_path("../../.claude/hooks/qa-guard.sh", __dir__) }
+
+    context "when running git push" do
+      let(:command) { "git push -u origin factory/123-fix" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh pr create" do
+      let(:command) { "gh pr create --title 'Fix bug'" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh issue view" do
+      let(:command) { "gh issue view 123" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when gh runs on a second line" do
+      let(:command) { "echo ok\ngh pr create --fill" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when gh runs inside a command substitution" do
+      let(:command) { "x=$(gh pr list)" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when gh runs inside backticks" do
+      let(:command) { "x=`gh pr list`" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when gh runs inside a subshell" do
+      let(:command) { "(gh pr list)" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when gh runs through env" do
+      let(:command) { "env gh pr list" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when gh runs by absolute path" do
+      let(:command) { "/usr/bin/gh pr list" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when git push has global flags before it" do
+      let(:command) { "git -C . push origin HEAD" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when committing" do
+      let(:command) { "git commit -m 'qa'" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when stashing changes" do
+      let(:command) { "git stash" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when checking out files" do
+      let(:command) { "git checkout ." }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when resetting the branch" do
+      let(:command) { "git reset --hard HEAD~1" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when curling the production domain" do
+      let(:command) { "curl -s https://askdoc.alenesteibar.com/up" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when curling the production domain in uppercase" do
+      let(:command) { "curl -s https://ASKDOC.ALENESTEIBAR.COM/up" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when curling a fly.dev URL" do
+      let(:command) { "curl -s https://askdoc-alen-esteibar.fly.dev/up" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when passing the production domain in tool_input.url" do
+      let(:payload) { JSON.generate(tool_input: { url: "https://askdoc.alenesteibar.com/documents" }) }
+
+      it "blocks the tool call" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when passing a fly.dev URL in tool_input.url" do
+      let(:payload) { JSON.generate(tool_input: { url: "https://askdoc-alen-esteibar.fly.dev/login" }) }
+
+      it "blocks the tool call" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when stdin is invalid JSON" do
+      let(:payload) { "{not valid json" }
+
+      it "fails closed" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when curling localhost" do
+      let(:command) { "curl -s http://localhost:3000/up" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when passing a localhost URL in tool_input.url" do
+      let(:payload) { JSON.generate(tool_input: { url: "http://localhost:3000/documents" }) }
+
+      it "allows the tool call" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when reading the branch diff" do
+      let(:command) { "git diff main...HEAD" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when searching git history for a word like push" do
+      let(:command) { "git log --grep push" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when running rails runner in Docker" do
+      let(:command) { "docker compose exec -T web bin/rails runner 'puts User.count'" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+  end
 end

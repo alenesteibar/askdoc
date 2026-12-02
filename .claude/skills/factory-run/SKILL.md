@@ -19,7 +19,8 @@ Run `/factory-run` in its own session and `/clear` afterwards, because skill hoo
 - `planner`: sonnet, explores and proposes.
 - `plan-reviewer`: opus, judgment to find gaps in the plan.
 - `implementer`: sonnet, most tokens, efficient coder.
-- `reviewer`: opus, last check before the PR.
+- `reviewer`: opus, last check before QA.
+- `qa`: sonnet, live verification against localhost.
 
 Run these steps in order:
 
@@ -54,7 +55,7 @@ If the verdict is `APPROVED`, continue to step 3.
 ## 3. Implement
 Invoke a fresh `implementer` subagent and pass the full plan (`.factory/runs/<issue>/plan.md`, including **Relevant files**) on every round:
 - Round 1: the issue body and the full plan.
-- Later rounds: the issue body, the full plan, and ONLY the CI error or blocking review issues from the previous round.
+- Later rounds: the issue body, the full plan, and ONLY the CI error, blocking review issues, or QA failure report from the previous round.
 
 ## 4. Verify with CI
 Run:
@@ -79,21 +80,63 @@ If the verdict is `CHANGES_REQUESTED`, go back to step 3 with only the `[blockin
 - A previously fixed blocking issue reappears.
 - 6 review rounds are reached without `APPROVED`.
 
-## 6. Push and open PR
-When the reviewer returns `APPROVED`:
+## 6. QA
+When the reviewer returns `APPROVED`, decide the QA mode:
+1. Read ONLY the issue labels (never comments):
+   ```bash
+   gh issue view <issue> --json labels
+   ```
+2. Check whether `git diff --name-only main...HEAD` touches `app/views/`, `app/javascript/`, or `app/assets/`.
+3. Select the mode:
+   - Label `qa:skip` -> `none`
+   - Label `qa:force` -> `ui` if the diff touches `app/views/`, `app/javascript/`, or `app/assets/`, otherwise `http`
+   - Otherwise -> the planner's `QA:` line, but force `ui` if the diff touches `app/views/`, `app/javascript/`, or `app/assets/`.
+
+If the mode is `none`, skip to step 7.
+
+Otherwise, bring the dev app up to date with the branch before QA (`bin/ci` only prepares the test database):
+1. Run pending migrations on the development database:
+   ```bash
+   docker compose exec -T web bin/rails db:migrate
+   ```
+2. If `git diff --name-only main...HEAD` touches `Gemfile`, `Gemfile.lock`, `config/initializers/`, or any `config/*.rb`, restart the app and wait until it responds:
+   ```bash
+   docker compose restart web
+   curl -sf --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/up
+   ```
+   (If `Gemfile.lock` changed, run `docker compose exec -T web bundle install` before restarting.)
+
+Then invoke a fresh `qa` subagent with:
+- The issue number and QA mode (`http` or `ui`)
+- The issue body
+- The output of `git diff main...HEAD`
+- The implementer's QA notes (if any) as a hint only
+
+Save the output to `.factory/runs/<issue>/qa-<n>.md`.
+
+If the result is `QA: FAIL`, go back to step 3 with the QA report, then run `bin/ci` (step 4), `reviewer` (step 5), and `qa` (step 6) again.
+**Stop and report** to the user if any of these happen:
+- The same failing check repeats after a fix attempt.
+- A previously fixed check reappears.
+- 6 QA rounds are reached without `QA: PASS`.
+
+## 7. Push and open PR
+When QA returns `QA: PASS` (or QA mode is `none`):
 - Push the branch to `origin`.
 - Open a pull request with `gh pr create` containing:
   - `Fixes #<issue>`
   - Short summary of changes
   - Non-blocking `[suggestion]` items from the final review (if any)
   - A collapsible `<details><summary>Plan</summary>` section with the final plan and the final plan review, placed above `## QA`
+  - If QA ran, a collapsible `<details><summary>Automated QA</summary>` section with the final QA report and any screenshot paths, placed above `## QA`
   - A `## QA` section with exact manual verification commands and expected results
 - **NEVER** merge the PR.
 
-## 7. Log the run
+## 8. Log the run
 Append a short entry to `.factory/runs/<issue>/log.md` recording:
 - Number of plan review rounds
 - Number of review rounds
+- QA mode and number of QA rounds
 - CI failures encountered
 - Review issues found
 - Any step skipped or deviated from
