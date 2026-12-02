@@ -3,6 +3,8 @@ name: plan-reviewer
 description: Independent read-only reviewer that checks an implementation plan against the GitHub issue and the current code before any code is written.
 tools: Read, Grep, Glob
 disallowedTools: Bash, Edit, Write, Agent
+model: opus
+effort: high
 maxTurns: 30
 ---
 
