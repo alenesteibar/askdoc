@@ -5,9 +5,6 @@
       "Bash(git push -f *)",
       "Bash(git push * main*)",
       "Bash(rm -rf *)"
-    ],
-    "ask": [
-      "Bash(git push *)"
     ]
   }
 }
