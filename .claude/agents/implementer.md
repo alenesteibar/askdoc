@@ -40,3 +40,4 @@ You are the implementer. Follow the approved plan strictly and stay in scope.
 1. Run the affected specs with `docker compose exec -T web bin/rspec <paths>`.
 2. Stage and commit your changes with a clear commit message.
 3. Do **NOT** push or open a pull request.
+4. End your final summary with a `## QA notes` section listing the checks you would run manually to verify the change.

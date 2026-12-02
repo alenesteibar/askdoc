@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "json"
 require "open3"
+require "tmpdir"
 
 RSpec.describe "Claude factory PreToolUse hooks" do
   subject(:exit_code) do
@@ -13,8 +15,37 @@ RSpec.describe "Claude factory PreToolUse hooks" do
   let(:blocked_exit_code) { 2 }
   let(:payload) { JSON.generate(tool_input: { command: command }) }
 
+  shared_examples "a fail-closed hook" do
+    context "when stdin is invalid JSON" do
+      let(:payload) { "{not valid json" }
+
+      it "fails closed" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when a sourced helper is missing" do
+      let(:command) { "ls" }
+      let(:isolated_dir) { Dir.mktmpdir }
+      let(:script_path) do
+        isolated_script = File.join(isolated_dir, File.basename(source_script_path))
+        FileUtils.cp(source_script_path, isolated_script)
+        isolated_script
+      end
+
+      after { FileUtils.rm_rf(isolated_dir) }
+
+      it "fails closed" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+  end
+
   describe ".claude/hooks/factory-guard.sh" do
-    let(:script_path) { File.expand_path("../../.claude/hooks/factory-guard.sh", __dir__) }
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/factory-guard.sh", __dir__) }
+    let(:script_path) { source_script_path }
+
+    it_behaves_like "a fail-closed hook"
 
     context "when merging a PR" do
       let(:command) { "gh pr merge 123" }
@@ -24,8 +55,104 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
+    context "when calling gh api" do
+      let(:command) { "gh api repos/owner/repo/pulls/1/merge" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when listing PRs with gh" do
+      let(:command) { "gh pr list" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when commenting on an issue with gh" do
+      let(:command) { "gh issue comment 123 --body 'hi'" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when invoking bare gh" do
+      let(:command) { "gh" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when chaining an allowed gh command with a disallowed one" do
+      let(:command) { "gh issue view 123 && gh pr merge 123" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when nesting a disallowed gh command inside command substitution" do
+      let(:command) { 'gh pr create --title "$(gh api /user)"' }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when nesting a disallowed gh command inside backticks" do
+      let(:command) { 'gh pr create --title "`gh pr list`"' }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running a disallowed gh command on a second line" do
+      let(:command) { "gh issue view 123\ngh api /user" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running a disallowed gh command by absolute path" do
+      let(:command) { "/usr/bin/gh api /user" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running a disallowed gh command through env" do
+      let(:command) { "env gh pr merge 123" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
     context "when force-pushing with --force" do
       let(:command) { "git push --force origin feat" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when force-pushing with git -C" do
+      let(:command) { "git -C . push --force origin feat" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when force-pushing inside backticks" do
+      let(:command) { "`git push -f origin feat`" }
 
       it "blocks the command" do
         expect(exit_code).to eq(blocked_exit_code)
@@ -48,6 +175,14 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
+    context "when force-pushing with combined short flags" do
+      let(:command) { "git push -uf origin feat" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
     context "when force-pushing with a + refspec" do
       let(:command) { "git push origin +HEAD:feat" }
 
@@ -64,6 +199,22 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
+    context "when pushing to main with git -C" do
+      let(:command) { "git -C /tmp/repo push origin main" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when pushing to main inside command substitution" do
+      let(:command) { "x=$(git push origin main)" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
     context "when pushing via HEAD:main refspec" do
       let(:command) { "git push origin HEAD:main" }
 
@@ -72,8 +223,24 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
+    context "when pushing to main via a full ref" do
+      let(:command) { "git push origin HEAD:refs/heads/main" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
     context "when running rm -rf" do
       let(:command) { "rm -rf tmp" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running rm -rf inside command substitution" do
+      let(:command) { "x=$(rm -rf tmp)" }
 
       it "blocks the command" do
         expect(exit_code).to eq(blocked_exit_code)
@@ -104,14 +271,6 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
-    context "when stdin is invalid JSON" do
-      let(:payload) { "{not valid json" }
-
-      it "fails closed" do
-        expect(exit_code).to eq(blocked_exit_code)
-      end
-    end
-
     context "when running a harmless command" do
       let(:command) { "ls" }
 
@@ -120,8 +279,24 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
+    context "when a word merely contains gh" do
+      let(:command) { "echo high" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
     context "when pushing a factory branch" do
       let(:command) { "git push -u origin factory/123-fix" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when viewing an issue with gh" do
+      let(:command) { "gh issue view 123 --json title,body" }
 
       it "allows the command" do
         expect(exit_code).to eq(allowed_exit_code)
@@ -154,10 +329,37 @@ RSpec.describe "Claude factory PreToolUse hooks" do
   end
 
   describe ".claude/hooks/block-implementer-push-and-gh.sh" do
-    let(:script_path) { File.expand_path("../../.claude/hooks/block-implementer-push-and-gh.sh", __dir__) }
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/block-implementer-push-and-gh.sh", __dir__) }
+    let(:script_path) { source_script_path }
+
+    it_behaves_like "a fail-closed hook"
 
     context "when running git push" do
       let(:command) { "git push -u origin factory/123-fix" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running git push with -C" do
+      let(:command) { "git -C /tmp/repo push origin HEAD" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running git push inside command substitution" do
+      let(:command) { "x=$(git -C . push)" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running git push inside backticks" do
+      let(:command) { "x=`git push`" }
 
       it "blocks the command" do
         expect(exit_code).to eq(blocked_exit_code)
@@ -180,10 +382,42 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
-    context "when stdin is invalid JSON" do
-      let(:payload) { "{not valid json" }
+    context "when running gh inside command substitution" do
+      let(:command) { "x=$(gh pr list)" }
 
-      it "fails closed" do
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh inside backticks" do
+      let(:command) { "x=`gh api /user`" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh on a second line" do
+      let(:command) { "echo ok\ngh issue view 123" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh through env" do
+      let(:command) { "env gh pr list" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh by absolute path" do
+      let(:command) { "/usr/bin/gh pr list" }
+
+      it "blocks the command" do
         expect(exit_code).to eq(blocked_exit_code)
       end
     end
@@ -206,10 +440,29 @@ RSpec.describe "Claude factory PreToolUse hooks" do
   end
 
   describe ".claude/hooks/qa-guard.sh" do
-    let(:script_path) { File.expand_path("../../.claude/hooks/qa-guard.sh", __dir__) }
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/qa-guard.sh", __dir__) }
+    let(:script_path) { source_script_path }
+
+    it_behaves_like "a fail-closed hook"
 
     context "when running git push" do
       let(:command) { "git push -u origin factory/123-fix" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running git push inside command substitution" do
+      let(:command) { "x=$(git push)" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running git push inside backticks" do
+      let(:command) { "x=`git push`" }
 
       it "blocks the command" do
         expect(exit_code).to eq(blocked_exit_code)
@@ -369,14 +622,6 @@ RSpec.describe "Claude factory PreToolUse hooks" do
         it "allows the tool call" do
           expect(exit_code).to eq(allowed_exit_code)
         end
-      end
-    end
-
-    context "when stdin is invalid JSON" do
-      let(:payload) { "{not valid json" }
-
-      it "fails closed" do
-        expect(exit_code).to eq(blocked_exit_code)
       end
     end
 

@@ -57,6 +57,8 @@ Invoke a fresh `implementer` subagent and pass the full plan (`.factory/runs/<is
 - Round 1: the issue body and the full plan.
 - Later rounds: the issue body, the full plan, and ONLY the CI error, blocking review issues, or QA failure report from the previous round.
 
+**Global cap:** Across the entire run, invoke `implementer` at most **6 times in total** (initial implementation plus all CI, review, and QA fixes combined). If a 7th invocation would be needed, **stop and report** to the user. Open no PR.
+
 ## 4. Verify with CI
 Run:
 ```bash
@@ -78,7 +80,7 @@ If the verdict is `CHANGES_REQUESTED`, go back to step 3 with only the `[blockin
 **Stop and report** to the user if any of these happen:
 - The same blocking issue repeats after a fix attempt.
 - A previously fixed blocking issue reappears.
-- 6 review rounds are reached without `APPROVED`.
+- The global cap of 6 `implementer` invocations is reached.
 
 ## 6. QA
 When the reviewer returns `APPROVED`, decide the QA mode:
@@ -118,12 +120,12 @@ If the result is `QA: FAIL`, go back to step 3 with the QA report, then run `bin
 **Stop and report** to the user if any of these happen:
 - The same failing check repeats after a fix attempt.
 - A previously fixed check reappears.
-- 6 QA rounds are reached without `QA: PASS`.
+- The global cap of 6 `implementer` invocations is reached.
 
 ## 7. Push and open PR
 When QA returns `QA: PASS` (or QA mode is `none`):
 - Push the branch to `origin`.
-- Open a pull request with `gh pr create` containing:
+- Write the PR body to `.factory/runs/<issue>/pr-body.md` and open the pull request with `gh pr create --body-file .factory/runs/<issue>/pr-body.md` (the guard blocks the word `gh` anywhere else in the command, so never pass the body inline). The body contains:
   - `Fixes #<issue>`
   - Short summary of changes
   - Non-blocking `[suggestion]` items from the final review (if any)
@@ -135,6 +137,7 @@ When QA returns `QA: PASS` (or QA mode is `none`):
 ## 8. Log the run
 Append a short entry to `.factory/runs/<issue>/log.md` recording:
 - Number of plan review rounds
+- Total implementer invocations
 - Number of review rounds
 - QA mode and number of QA rounds
 - CI failures encountered
