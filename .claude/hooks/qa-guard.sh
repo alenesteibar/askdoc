@@ -10,13 +10,9 @@ cmd=$(read_command 2>/dev/null) || {
   exit 2
 }
 
-# `gh` anywhere it can start a command: new line, $(...), backticks, env gh, /usr/bin/gh.
-GH_PATTERN='(^|[^[:alnum:]_.-])gh([[:space:]]|$)'
-# `git` followed by optional global flags (e.g. -C . or -c k=v) before the subcommand.
-GIT_PREFIX='(^|[^[:alnum:]_.-])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+'
-GIT_WRITE_SUBCOMMANDS='(push|commit|checkout|switch|reset|stash|restore|clean|rebase|merge|cherry-pick|revert|apply|am|add|rm|mv)([[:space:]]|$)'
+GIT_WRITE_SUBCOMMANDS='(push|commit|checkout|switch|reset|stash|restore|clean|rebase|merge|cherry-pick|revert|apply|am|add|rm|mv)([^[:alnum:]_.-]|$)'
 
-if [[ "$cmd" =~ $GH_PATTERN ]] || [[ "$cmd" =~ ${GIT_PREFIX}push([[:space:]]|$) ]]; then
+if [[ "$cmd" =~ $GH_PATTERN ]] || [[ "$cmd" =~ ${GIT_PREFIX}push([^[:alnum:]_.-]|$) ]]; then
   echo "BLOCKED: qa agent cannot run 'git push' or 'gh' commands." >&2
   exit 2
 fi

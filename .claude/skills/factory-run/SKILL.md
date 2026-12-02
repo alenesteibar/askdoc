@@ -123,7 +123,7 @@ If the result is `QA: FAIL`, go back to step 3 with the QA report, then run `bin
 ## 7. Push and open PR
 When QA returns `QA: PASS` (or QA mode is `none`):
 - Push the branch to `origin`.
-- Open a pull request with `gh pr create` containing:
+- Write the PR body to `.factory/runs/<issue>/pr-body.md` and open the pull request with `gh pr create --body-file .factory/runs/<issue>/pr-body.md` (the guard blocks the word `gh` anywhere else in the command, so never pass the body inline). The body contains:
   - `Fixes #<issue>`
   - Short summary of changes
   - Non-blocking `[suggestion]` items from the final review (if any)

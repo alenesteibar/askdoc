@@ -10,7 +10,7 @@ cmd=$(read_command 2>/dev/null) || {
   exit 2
 }
 
-if [[ "$cmd" == *"git push"* ]] || [[ "$cmd" =~ (^|[;&|])[[:space:]]*gh[[:space:]] ]]; then
+if [[ "$cmd" =~ $GH_PATTERN ]] || [[ "$cmd" =~ ${GIT_PREFIX}push([^[:alnum:]_.-]|$) ]]; then
   echo "BLOCKED: implementer cannot run 'git push' or 'gh' commands." >&2
   exit 2
 fi
