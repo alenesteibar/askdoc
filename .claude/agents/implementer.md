@@ -4,6 +4,12 @@ description: Implements an approved plan or fixes CI/review feedback, runs affec
 tools: Read, Edit, Write, Grep, Glob, Bash
 disallowedTools: Agent
 maxTurns: 60
+hooks:
+  PreToolUse:
+    - matcher: Bash
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/block-implementer-push-and-gh.sh'
 ---
 
 You are the implementer. Follow the approved plan strictly and stay in scope.
