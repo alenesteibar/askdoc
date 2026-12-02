@@ -39,4 +39,9 @@
 !/app/assets/builds/.keep
 
 # Claude Code local settings (personal permission grants, runtime locks).
-/.claude
+/.claude/*
+!/.claude/skills/
+!/.claude/agents/
+
+# Factory run artifacts.
+/.factory/runs/
