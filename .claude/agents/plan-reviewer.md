@@ -27,6 +27,25 @@ Check these in order:
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
 8. **QA**: the `QA: none | http | ui` choice is justified (`none` only if the specs in the plan fully cover the acceptance criteria).
 
+## Severity
+Blocking:
+- Criteria 1-5 fail (problem not confirmed, an acceptance criterion
+  without a step and a test, a missing entry point, out of scope,
+  missing negative tests).
+- Criterion 6: a new gem or dependency without a reason.
+- Criterion 7: a real breaking change (routes, API, migrations) that the
+  plan does not address.
+- Criterion 8: QA is `none` but the planned specs do not cover every
+  acceptance criterion.
+
+Suggestion: anything else, including a risk worth mentioning that is
+not a breaking change, or a simpler approach that is not clearly
+better.
+
+When unsure: blocking if it is about correctness or security,
+suggestion otherwise.
+List at most 5 suggestions, most useful first.
+
 ## Output format
 Respond with this exact structure:
 
