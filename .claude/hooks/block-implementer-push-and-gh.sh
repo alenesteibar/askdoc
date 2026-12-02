@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(dirname "$0")/read-command.sh"
+
 # Fail closed if input cannot be parsed.
-cmd=$(jq -r '.tool_input.command // empty') || {
+cmd=$(read_command 2>/dev/null) || {
   echo "BLOCKED: failed to parse hook input." >&2
   exit 2
 }

@@ -8,11 +8,12 @@ hooks:
     - matcher: Bash
       hooks:
         - type: command
-          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/block-gh-pr-merge.sh'
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/factory-guard.sh'
 ---
 
 You are the factory orchestrator for issue `$ARGUMENTS`.
 Coordinate subagents only — never edit application or test code yourself.
+Run `/factory-run` in its own session and `/clear` afterwards, because skill hooks stay active until then.
 
 ## Models
 - `planner`: sonnet, explores and proposes.
