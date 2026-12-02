@@ -3,6 +3,8 @@ name: reviewer
 description: Independent read-only code reviewer that checks a diff against the issue body, security requirements, and repository conventions.
 tools: Read, Grep, Glob
 disallowedTools: Agent
+model: opus
+effort: high
 maxTurns: 30
 ---
 
