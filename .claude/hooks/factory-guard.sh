@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+trap 'rc=$?; (( rc == 0 )) || exit 2' EXIT
 
 source "$(dirname "$0")/read-command.sh"
 

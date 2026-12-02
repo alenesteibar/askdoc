@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "json"
 require "open3"
+require "tmpdir"
 
 RSpec.describe "Claude factory PreToolUse hooks" do
   subject(:exit_code) do
@@ -13,8 +15,37 @@ RSpec.describe "Claude factory PreToolUse hooks" do
   let(:blocked_exit_code) { 2 }
   let(:payload) { JSON.generate(tool_input: { command: command }) }
 
+  shared_examples "a fail-closed hook" do
+    context "when stdin is invalid JSON" do
+      let(:payload) { "{not valid json" }
+
+      it "fails closed" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when a sourced helper is missing" do
+      let(:command) { "ls" }
+      let(:isolated_dir) { Dir.mktmpdir }
+      let(:script_path) do
+        isolated_script = File.join(isolated_dir, File.basename(source_script_path))
+        FileUtils.cp(source_script_path, isolated_script)
+        isolated_script
+      end
+
+      after { FileUtils.rm_rf(isolated_dir) }
+
+      it "fails closed" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+  end
+
   describe ".claude/hooks/factory-guard.sh" do
-    let(:script_path) { File.expand_path("../../.claude/hooks/factory-guard.sh", __dir__) }
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/factory-guard.sh", __dir__) }
+    let(:script_path) { source_script_path }
+
+    it_behaves_like "a fail-closed hook"
 
     context "when merging a PR" do
       let(:command) { "gh pr merge 123" }
@@ -104,14 +135,6 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
-    context "when stdin is invalid JSON" do
-      let(:payload) { "{not valid json" }
-
-      it "fails closed" do
-        expect(exit_code).to eq(blocked_exit_code)
-      end
-    end
-
     context "when running a harmless command" do
       let(:command) { "ls" }
 
@@ -154,7 +177,10 @@ RSpec.describe "Claude factory PreToolUse hooks" do
   end
 
   describe ".claude/hooks/block-implementer-push-and-gh.sh" do
-    let(:script_path) { File.expand_path("../../.claude/hooks/block-implementer-push-and-gh.sh", __dir__) }
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/block-implementer-push-and-gh.sh", __dir__) }
+    let(:script_path) { source_script_path }
+
+    it_behaves_like "a fail-closed hook"
 
     context "when running git push" do
       let(:command) { "git push -u origin factory/123-fix" }
@@ -180,14 +206,6 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
-    context "when stdin is invalid JSON" do
-      let(:payload) { "{not valid json" }
-
-      it "fails closed" do
-        expect(exit_code).to eq(blocked_exit_code)
-      end
-    end
-
     context "when committing locally" do
       let(:command) { "git commit -m 'Implement fix'" }
 
@@ -206,7 +224,10 @@ RSpec.describe "Claude factory PreToolUse hooks" do
   end
 
   describe ".claude/hooks/qa-guard.sh" do
-    let(:script_path) { File.expand_path("../../.claude/hooks/qa-guard.sh", __dir__) }
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/qa-guard.sh", __dir__) }
+    let(:script_path) { source_script_path }
+
+    it_behaves_like "a fail-closed hook"
 
     context "when running git push" do
       let(:command) { "git push -u origin factory/123-fix" }
@@ -369,14 +390,6 @@ RSpec.describe "Claude factory PreToolUse hooks" do
         it "allows the tool call" do
           expect(exit_code).to eq(allowed_exit_code)
         end
-      end
-    end
-
-    context "when stdin is invalid JSON" do
-      let(:payload) { "{not valid json" }
-
-      it "fails closed" do
-        expect(exit_code).to eq(blocked_exit_code)
       end
     end
 
