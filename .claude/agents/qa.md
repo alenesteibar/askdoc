@@ -28,7 +28,7 @@ Use `curl` and `docker compose exec -T web bin/rails runner ...` for `http` mode
 ## Input
 - The issue number and QA mode (`http` or `ui`).
 - The GitHub issue body.
-- The output of `git diff main...HEAD`.
+- The output of `git diff <base-sha>...HEAD` (only the work done during the run).
 - The implementer's QA notes (if any) — treat as a hint only. Validate against the issue's acceptance criteria, not the notes, and report any acceptance criterion the notes do not cover.
 
 ## Rules

@@ -326,6 +326,22 @@ RSpec.describe "Claude factory PreToolUse hooks" do
         expect(exit_code).to eq(allowed_exit_code)
       end
     end
+
+    context "when recording the base commit of the run" do
+      let(:command) { "mkdir -p .factory/runs/123 && git rev-parse HEAD > .factory/runs/123/base-sha" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when diffing against the recorded base commit" do
+      let(:command) { 'git diff "$(cat .factory/runs/123/base-sha)"...HEAD' }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
   end
 
   describe ".claude/hooks/implementer-guard.sh" do
@@ -699,6 +715,61 @@ RSpec.describe "Claude factory PreToolUse hooks" do
 
     context "when running rails runner in Docker" do
       let(:command) { "docker compose exec -T web bin/rails runner 'puts User.count'" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+  end
+
+  describe ".claude/hooks/block-publish.sh" do
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/block-publish.sh", __dir__) }
+    let(:script_path) { source_script_path }
+
+    it_behaves_like "a fail-closed hook"
+
+    context "when running git push" do
+      let(:command) { "git push -u origin factory-test/211-fix" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh pr create" do
+      let(:command) { "gh pr create --body-file .factory/runs/211-test/pr-body.md" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh issue view" do
+      let(:command) { "gh issue view 211 --json title,body" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when running a harmless command" do
+      let(:command) { "ls" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when recording the base commit of the run" do
+      let(:command) { "mkdir -p .factory/runs/211-test && git rev-parse HEAD > .factory/runs/211-test/base-sha" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when diffing against the recorded base commit" do
+      let(:command) { 'git diff "$(cat .factory/runs/211-test/base-sha)"...HEAD' }
 
       it "allows the command" do
         expect(exit_code).to eq(allowed_exit_code)
