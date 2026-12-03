@@ -31,7 +31,7 @@ Analyse first, decide after.
 4. End the response with exactly one ```json block, with nothing after it (see Output format).
 
 ## QA rules
-- `ui`: the change affects what a user sees: views, layouts, forms, flash messages, JS or CSS.
+- `ui`: the change affects what a user sees (views, layouts, forms, flash messages, JS or CSS). `ui` includes all `http` checks too, so choose `ui` whenever a change has both request-level and visible effects.
 - `http`: the change affects request-level behaviour where the full stack matters beyond request specs: controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses. Security fixes are at least `http`.
 - `none`: only internal logic (models, services, jobs, queries) and the planned specs fully cover every acceptance criterion.
 - When unsure between two values, choose the stronger one (`ui` > `http` > `none`).
