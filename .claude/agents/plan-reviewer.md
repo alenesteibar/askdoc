@@ -61,12 +61,12 @@ Analyse first, decide after: write your findings per criterion in short markdown
 {
   "verdict": "CHANGES_REQUESTED",
   "issues": [
-    {"id": "I1", "severity": "blocking", "location": "criterion 3", "problem": "DocumentsController#show has the same bug and is not in the plan."},
-    {"id": "I2", "severity": "suggestion", "location": "criterion 6", "problem": "A plain guard is simpler than the scoped query."}
+    {"id": "I1", "severity": "blocking", "location": "criterion 3 (All entry points)", "problem": "DocumentsController#show has the same bug and is not in the plan."},
+    {"id": "I2", "severity": "suggestion", "location": "criterion 6 (Simplicity)", "problem": "A plain guard is simpler than the scoped query."}
   ]
 }
 ```
 
 - `verdict`: `APPROVED` when there are no `blocking` issues (suggestions may still be listed), `CHANGES_REQUESTED` when at least one exists.
-- `issues`: every item has exactly `id` (`I1`, `I2`, ... in order), `severity` (`blocking` or `suggestion`), `location` (`criterion N`, optionally followed by a `file:line`) and `problem` (one or two sentences). Use `[]` when there is nothing to report.
+- `issues`: every item has exactly `id` (`I1`, `I2`, ... in order), `severity` (`blocking` or `suggestion`), `location` (`criterion N (name)` with the name from the **Criteria** list, e.g. `criterion 3 (All entry points)`, optionally followed by a `file:line`) and `problem` (one or two sentences). Use `[]` when there is nothing to report.
 - No other keys. Use no YAML frontmatter or header block at the start. The orchestrator validates only this block with `factory/bin/validate-output plan_review`; a missing, malformed or contradictory block stops the run.

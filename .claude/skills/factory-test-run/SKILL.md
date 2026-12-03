@@ -19,11 +19,12 @@ hooks:
 You are the factory orchestrator for a **test run** of issue `$ARGUMENTS`.
 Read `.claude/skills/factory-run/SKILL.md` and follow it exactly, with only these overrides:
 
+- **Run folder:** `<run dir>` is `.factory/runs/<issue>-test`. This is the value factory-run's step 0 writes to `<run dir>/run-dir`; every path in the run comes from it.
 - **Step 0:** do not checkout `main` and do not pull. Before creating the run branch, record the branch the test starts from:
   ```bash
   mkdir -p .factory/runs/<issue>-test && git branch --show-current > .factory/runs/<issue>-test/start-branch
   ```
-  Then create the run branch from the current HEAD, named `factory-test/<issue>-<short-name>`, then record `base-sha` as factory-run says. Its diffs then show only the work done during this run.
-- **Run files:** use `.factory/runs/<issue>-test/` everywhere instead of `.factory/runs/<issue>/`.
-- **Step 7:** write the PR body file as usual, but do not push and do not open a PR. Stop and report the path of the PR body file.
+  Then create the run branch from the current HEAD, named `factory-test/<issue>-<short-name>`, then write `run-dir` and `base-sha` as factory-run says. Its diffs then show only the work done during this run.
+- **Step 7:** run `pr-writer` and `factory/bin/pr-body` to build `<run dir>/06-pr/pr-body.md` as usual, then skip pushing and opening a PR.
+- **Step 8:** run the run-folder check and write the log as usual, then report the path of `pr-body.md` and any files found outside the run folder.
 - Never push anything and never create, edit or merge PRs.
