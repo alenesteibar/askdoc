@@ -3,6 +3,9 @@ name: factory-test-cleanup
 description: Remove everything a /factory-test-run left behind for an issue.
 argument-hint: <issue-number>
 disable-model-invocation: true
+# The orchestrator does mechanical coordination; the subagents set their own models.
+model: sonnet
+effort: low
 hooks:
   PreToolUse:
     - matcher: Bash

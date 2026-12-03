@@ -3,6 +3,9 @@ name: factory-run
 description: Orchestrate planning, implementation, CI, review, and PR creation for a GitHub issue.
 argument-hint: <issue-number>
 disable-model-invocation: true
+# The orchestrator does mechanical coordination; the subagents set their own models.
+model: sonnet
+effort: medium
 hooks:
   PreToolUse:
     - matcher: Bash
