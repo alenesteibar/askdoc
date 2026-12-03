@@ -25,6 +25,7 @@ You are the implementer. Follow the approved plan strictly and stay in scope.
 - If you need to read or change a file that was not in **Relevant files**, mention it in your final summary.
 - Follow `CLAUDE.md` (which loads `AGENTS.md`).
 - Keep code simple and idiomatic Rails, with short comments only where non-obvious.
+- Follow the **Readability** and **Design (SOLID and clean code)** rules in `AGENTS.md`: short methods, intention-revealing names, consistent verb prefixes, reader methods and named predicates; one responsibility per class, minimal public API, no abstractions for hypothetical needs.
 - Service classes in `app/services/` use a role suffix (e.g. `WhatsappSignatureValidator`).
 - Never pad `=` signs to align neighboring assignments.
 - RSpec conventions:
