@@ -339,4 +339,21 @@ RSpec.describe Factory::PrBodyBuilder do
       expect(result.errors).to include(expected_error)
     end
   end
+
+  context "when 07-pr/protected-paths.txt lists changed protected files" do
+    let(:run_files) { super().merge("07-pr/protected-paths.txt" => "Gemfile\nGemfile.lock\n") }
+
+    it "starts the PR body with a warning block listing the files" do
+      expect(result.body).to start_with("> [!WARNING]\n")
+      expect(result.body).to include("- `Gemfile`", "- `Gemfile.lock`")
+    end
+  end
+
+  context "when 07-pr/protected-paths.txt is empty" do
+    let(:run_files) { super().merge("07-pr/protected-paths.txt" => "") }
+
+    it "starts with the pr-writer content without a warning block" do
+      expect(result.body).to start_with("## What was wrong")
+    end
+  end
 end

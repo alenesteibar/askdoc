@@ -1,0 +1,14 @@
+protected_paths:
+  - .claude/**
+  - factory/**
+  - .github/**
+  - bin/ci
+  - Gemfile
+  - Gemfile.lock
+  - config/credentials*
+  - config/*.key
+  - .env*
+
+never_allowed:
+  - .claude/**
+  - factory/**

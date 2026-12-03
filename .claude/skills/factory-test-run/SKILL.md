@@ -24,7 +24,7 @@ Read `.claude/skills/factory-run/SKILL.md` and follow it exactly, with only thes
   ```bash
   mkdir -p .factory/runs/<issue>-test && git branch --show-current > .factory/runs/<issue>-test/start-branch
   ```
-  Then create the run branch from the current HEAD, named `factory-test/<issue>-<short-name>`, then write `run-dir` and `base-sha` as factory-run says. Its diffs then show only the work done during this run.
+  Then create the run branch from the current HEAD, named `factory-test/<issue>-<short-name>`, then write `run-dir` and `base-sha` as factory-run says. Its diffs then show only the work done during this run, so `check-paths` does not flag factory changes already on the starting branch — only changes made during the run.
 - **Step 7:** run `pr-writer` and `factory/bin/pr-body` to build `<run dir>/07-pr/pr-body.md` as usual, then skip pushing and opening a PR.
 - **Step 8:** run the end-of-run checks and write the log as usual, then report the path of `pr-body.md` and any unexpected files found.
 - Never push anything and never create, edit or merge PRs.
