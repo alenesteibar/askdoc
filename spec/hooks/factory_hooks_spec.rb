@@ -705,4 +705,43 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
   end
+
+  describe ".claude/hooks/block-publish.sh" do
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/block-publish.sh", __dir__) }
+    let(:script_path) { source_script_path }
+
+    it_behaves_like "a fail-closed hook"
+
+    context "when running git push" do
+      let(:command) { "git push -u origin factory-test/211-fix" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh pr create" do
+      let(:command) { "gh pr create --body-file .factory/runs/211-test/pr-body.md" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running gh issue view" do
+      let(:command) { "gh issue view 211 --json title,body" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when running a harmless command" do
+      let(:command) { "ls" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+  end
 end
