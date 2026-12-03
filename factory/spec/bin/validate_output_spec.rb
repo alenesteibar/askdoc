@@ -10,7 +10,7 @@ RSpec.describe "factory/bin/validate-output" do
 
   let(:script_path) { File.expand_path("../../bin/validate-output", __dir__) }
   let(:run_dir) { Dir.mktmpdir }
-  let(:step_dir) { File.join(run_dir, "04-review-1") }
+  let(:step_dir) { File.join(run_dir, "05-review-1") }
   let(:output_path) { File.join(step_dir, "output.md") }
   let(:decision_path) { File.join(step_dir, "output.json") }
   let(:kind) { "review" }

@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # Usage: factory/bin/pr-body <run folder> [base]
-# Builds <run folder>/06-pr/pr-body.md from 06-pr/pr-writer.md and the run's step folders.
+# Builds <run folder>/07-pr/pr-body.md from 07-pr/output.md and the run's step folders.
 # Exits 0 on success, 2 on invalid arguments, a missing step file or invalid pr-writer output.
 
 require_relative "../lib/factory"

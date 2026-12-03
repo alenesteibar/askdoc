@@ -87,14 +87,14 @@ RSpec.describe Factory::PrBodyBuilder do
   end
   let(:run_files) do
     {
-      "06-pr/pr-writer.md" => pr_writer_content,
+      "07-pr/output.md" => pr_writer_content,
       "01-planner/output.md" => plan_content,
       "02-plan-review-1/output.json" => JSON.generate(plan_review_1),
       "02-plan-review-2/output.json" => JSON.generate(plan_review_2),
-      "04-review-1/output.json" => JSON.generate(review_1),
-      "05-qa-1/output.json" => JSON.generate(qa_1),
-      "05-qa-1/screenshots/users.png" => "png",
-      "05-qa-1/playwright/trace.zip" => "zip"
+      "05-review-1/output.json" => JSON.generate(review_1),
+      "06-qa-1/output.json" => JSON.generate(qa_1),
+      "06-qa-1/screenshots/users.png" => "png",
+      "06-qa-1/playwright/trace.zip" => "zip"
     }
   end
 
@@ -124,8 +124,8 @@ RSpec.describe Factory::PrBodyBuilder do
     let(:expected_plan_review_list) { "**Plan review**\n- suggestion | criterion 6 (Simplicity) - Keep guard simple." }
     let(:expected_code_review_list) { "**Code review**\n- suggestion | spec/requests/users_spec.rb:12 - Inline string." }
     let(:expected_qa_bullet) { "- C1 | http: DELETE another user | true | 404 | 404" }
-    let(:expected_screenshot_line) { "- .factory/runs/7/05-qa-1/screenshots/users.png" }
-    let(:expected_playwright_line) { "- .factory/runs/7/05-qa-1/playwright/" }
+    let(:expected_screenshot_line) { "- .factory/runs/7/06-qa-1/screenshots/users.png" }
+    let(:expected_playwright_line) { "- .factory/runs/7/06-qa-1/playwright/" }
 
     it "is valid" do
       expect(result).to be_valid
@@ -210,9 +210,9 @@ RSpec.describe Factory::PrBodyBuilder do
   end
 
   context "when playwright folder is empty" do
-    let(:run_files) { super().reject { |relative_path, _| relative_path.start_with?("05-qa-1/playwright/") } }
+    let(:run_files) { super().reject { |relative_path, _| relative_path.start_with?("06-qa-1/playwright/") } }
 
-    before { FileUtils.mkdir_p(File.join(run_dir, "05-qa-1", "playwright")) }
+    before { FileUtils.mkdir_p(File.join(run_dir, "06-qa-1", "playwright")) }
 
     it "omits the Playwright output section" do
       expect(result.body).not_to include("**Playwright output**")
@@ -220,7 +220,7 @@ RSpec.describe Factory::PrBodyBuilder do
   end
 
   context "when QA did not run" do
-    let(:run_files) { super().reject { |relative_path, _| relative_path.start_with?("05-qa-") } }
+    let(:run_files) { super().reject { |relative_path, _| relative_path.start_with?("06-qa-") } }
 
     it "is valid" do
       expect(result).to be_valid
@@ -291,8 +291,8 @@ RSpec.describe Factory::PrBodyBuilder do
     let(:run_files) { super().except(missing_file) }
 
     context "when the pr-writer output is missing" do
-      let(:missing_file) { "06-pr/pr-writer.md" }
-      let(:expected_error) { "missing 06-pr/pr-writer.md in #{run_dir}" }
+      let(:missing_file) { "07-pr/output.md" }
+      let(:expected_error) { "missing 07-pr/output.md in #{run_dir}" }
 
       it "reports the missing file" do
         expect(result.errors).to include(expected_error)
@@ -313,8 +313,8 @@ RSpec.describe Factory::PrBodyBuilder do
     end
 
     context "when the code review decision is missing" do
-      let(:missing_file) { "04-review-1/output.json" }
-      let(:expected_error) { "missing 04-review-<n>/output.json in #{run_dir}" }
+      let(:missing_file) { "05-review-1/output.json" }
+      let(:expected_error) { "missing 05-review-<n>/output.json in #{run_dir}" }
 
       it "reports the missing step" do
         expect(result.errors).to include(expected_error)
@@ -322,8 +322,8 @@ RSpec.describe Factory::PrBodyBuilder do
     end
 
     context "when the latest QA folder has no decision" do
-      let(:missing_file) { "05-qa-1/output.json" }
-      let(:expected_error) { "missing 05-qa-1/output.json in #{run_dir}" }
+      let(:missing_file) { "06-qa-1/output.json" }
+      let(:expected_error) { "missing 06-qa-1/output.json in #{run_dir}" }
 
       it "reports the missing file" do
         expect(result.errors).to include(expected_error)
