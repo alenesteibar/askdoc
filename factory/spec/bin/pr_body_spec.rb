@@ -10,7 +10,7 @@ RSpec.describe "factory/bin/pr-body" do
 
   let(:script_path) { File.expand_path("../../bin/pr-body", __dir__) }
   let(:run_dir) { Dir.mktmpdir }
-  let(:pr_body_path) { File.join(run_dir, "pr-body.md") }
+  let(:pr_body_path) { File.join(run_dir, "06-pr", "pr-body.md") }
   let(:arguments) { [ run_dir, "HEAD" ] }
   let(:pr_writer_content) do
     <<~MD
@@ -31,7 +31,23 @@ RSpec.describe "factory/bin/pr-body" do
   let(:exit_code) { run[2].exitstatus }
   let(:stderr) { run[1] }
 
-  before { File.write(File.join(run_dir, "pr-writer.md"), pr_writer_content) }
+  let(:review_decision) { JSON.generate(decision: "APPROVED", errors: [], output: { verdict: "APPROVED", issues: [] }) }
+  let(:run_files) do
+    {
+      "06-pr/pr-writer.md" => pr_writer_content,
+      "01-planner/output.md" => "## Summary\nPlan.\n",
+      "02-plan-review-1/output.json" => review_decision,
+      "04-review-1/output.json" => review_decision
+    }
+  end
+
+  before do
+    run_files.each do |relative_path, content|
+      path = File.join(run_dir, relative_path)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, content)
+    end
+  end
 
   after { FileUtils.rm_rf(run_dir) }
 
@@ -40,7 +56,7 @@ RSpec.describe "factory/bin/pr-body" do
       expect(exit_code).to eq(0)
     end
 
-    it "writes pr-body.md inside the run folder" do
+    it "writes pr-body.md inside the 06-pr folder" do
       run
       expect(File.read(pr_body_path)).to include("## What was wrong")
     end
@@ -91,6 +107,19 @@ RSpec.describe "factory/bin/pr-body" do
     end
 
     it "prints the unknown section to stderr" do
+      expect(stderr).to include(expected_error)
+    end
+  end
+
+  context "when a required step file is missing" do
+    let(:run_files) { super().except("01-planner/output.md") }
+    let(:expected_error) { "missing 01-planner/output.md" }
+
+    it "exits with 2" do
+      expect(exit_code).to eq(2)
+    end
+
+    it "prints the missing file to stderr" do
       expect(stderr).to include(expected_error)
     end
   end

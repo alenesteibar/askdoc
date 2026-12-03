@@ -5,9 +5,10 @@ require "fileutils"
 require "tmpdir"
 
 RSpec.describe Factory::PrBodyBuilder do
-  subject(:result) { described_class.new(run_dir, base: "abc123", diff_stat: diff_stat).build }
+  subject(:result) { described_class.new(run_dir, base: "abc123", diff_stat: diff_stat, root: root).build }
 
-  let(:run_dir) { Dir.mktmpdir }
+  let(:root) { Dir.mktmpdir }
+  let(:run_dir) { File.join(root, ".factory", "runs", "7") }
   let(:diff_stat) { " app/models/user.rb | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)" }
   let(:pr_writer_content) do
     <<~MD
@@ -84,28 +85,27 @@ RSpec.describe Factory::PrBodyBuilder do
       }
     }
   end
-  let(:include_qa) { true }
-  let(:include_screenshots) { true }
+  let(:run_files) do
+    {
+      "06-pr/pr-writer.md" => pr_writer_content,
+      "01-planner/output.md" => plan_content,
+      "02-plan-review-1/output.json" => JSON.generate(plan_review_1),
+      "02-plan-review-2/output.json" => JSON.generate(plan_review_2),
+      "04-review-1/output.json" => JSON.generate(review_1),
+      "05-qa-1/output.json" => JSON.generate(qa_1),
+      "05-qa-1/screenshots/users.png" => "png"
+    }
+  end
 
   before do
-    File.write(File.join(run_dir, "pr-writer.md"), pr_writer_content)
-    File.write(File.join(run_dir, "plan.md"), plan_content)
-    File.write(File.join(run_dir, "plan-review-1.json"), JSON.generate(plan_review_1))
-    File.write(File.join(run_dir, "plan-review-2.json"), JSON.generate(plan_review_2))
-    File.write(File.join(run_dir, "review-1.json"), JSON.generate(review_1))
-
-    if include_qa
-      File.write(File.join(run_dir, "qa-1.json"), JSON.generate(qa_1))
-    end
-
-    if include_screenshots
-      screenshots_dir = File.join(run_dir, "screenshots")
-      FileUtils.mkdir_p(screenshots_dir)
-      File.write(File.join(screenshots_dir, "users.png"), "png")
+    run_files.each do |relative_path, content|
+      path = File.join(run_dir, relative_path)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, content)
     end
   end
 
-  after { FileUtils.rm_rf(run_dir) }
+  after { FileUtils.rm_rf(root) }
 
   context "when all artefacts are present" do
     let(:expected_sections_order) do
@@ -123,7 +123,7 @@ RSpec.describe Factory::PrBodyBuilder do
     let(:expected_plan_review_bullet) { "- suggestion | criterion 6 - Keep guard simple." }
     let(:expected_code_review_bullet) { "- suggestion | spec/requests/users_spec.rb:12 - Inline string." }
     let(:expected_qa_bullet) { "- C1 | http: DELETE another user | true | 404 | 404" }
-    let(:expected_screenshot_line) { "- #{File.join(run_dir, 'screenshots', 'users.png')}" }
+    let(:expected_screenshot_line) { "- .factory/runs/7/05-qa-1/screenshots/users.png" }
 
     it "is valid" do
       expect(result).to be_valid
@@ -154,7 +154,7 @@ RSpec.describe Factory::PrBodyBuilder do
       expect(result.body).to include(expected_qa_bullet)
     end
 
-    it "includes screenshot paths in Automated QA" do
+    it "lists screenshot paths relative to the repo root" do
       expect(result.body).to include(expected_screenshot_line)
     end
 
@@ -195,8 +195,7 @@ RSpec.describe Factory::PrBodyBuilder do
   end
 
   context "when QA did not run" do
-    let(:include_qa) { false }
-    let(:include_screenshots) { false }
+    let(:run_files) { super().reject { |relative_path, _| relative_path.start_with?("05-qa-") } }
 
     it "is valid" do
       expect(result).to be_valid
@@ -259,6 +258,59 @@ RSpec.describe Factory::PrBodyBuilder do
     end
 
     it "reports the unknown section" do
+      expect(result.errors).to include(expected_error)
+    end
+  end
+
+  context "when a required run file is missing" do
+    let(:run_files) { super().except(missing_file) }
+
+    context "when the pr-writer output is missing" do
+      let(:missing_file) { "06-pr/pr-writer.md" }
+      let(:expected_error) { "missing 06-pr/pr-writer.md in #{run_dir}" }
+
+      it "reports the missing file" do
+        expect(result.errors).to include(expected_error)
+      end
+    end
+
+    context "when the plan is missing" do
+      let(:missing_file) { "01-planner/output.md" }
+      let(:expected_error) { "missing 01-planner/output.md in #{run_dir}" }
+
+      it "is invalid" do
+        expect(result).not_to be_valid
+      end
+
+      it "reports the missing file" do
+        expect(result.errors).to include(expected_error)
+      end
+    end
+
+    context "when the code review decision is missing" do
+      let(:missing_file) { "04-review-1/output.json" }
+      let(:expected_error) { "missing 04-review-<n>/output.json in #{run_dir}" }
+
+      it "reports the missing step" do
+        expect(result.errors).to include(expected_error)
+      end
+    end
+
+    context "when the latest QA folder has no decision" do
+      let(:missing_file) { "05-qa-1/output.json" }
+      let(:expected_error) { "missing 05-qa-1/output.json in #{run_dir}" }
+
+      it "reports the missing file" do
+        expect(result.errors).to include(expected_error)
+      end
+    end
+  end
+
+  context "when every plan review folder is missing" do
+    let(:run_files) { super().reject { |relative_path, _| relative_path.start_with?("02-plan-review-") } }
+    let(:expected_error) { "missing 02-plan-review-<n>/output.json in #{run_dir}" }
+
+    it "reports the missing step" do
       expect(result.errors).to include(expected_error)
     end
   end

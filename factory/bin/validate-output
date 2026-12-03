@@ -1,9 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Usage: factory/bin/validate-output <planner|plan_review|review|qa> <file.md>
+# Usage: factory/bin/validate-output <planner|plan_review|review|qa> <step folder>/output.md
 # Reads the last ```json block of the agent output, writes {"decision", "errors", "output"} to
-# <file>.json next to it, prints the same JSON and exits 0 = continue, 1 = stop or changes requested,
+# output.json in the same step folder, prints the same JSON and exits 0 = continue, 1 = stop or changes requested,
 # 2 = invalid output.
 
 require "json"
@@ -12,8 +12,9 @@ require_relative "../lib/factory"
 PROCEED_EXIT_CODE = 0
 REJECTED_EXIT_CODE = 1
 INVALID_EXIT_CODE = 2
-DECISION_EXTENSION = ".json"
-USAGE = "usage: factory/bin/validate-output <#{Factory::OUTPUT_VALIDATORS.keys.join('|')}> <file.md>"
+OUTPUT_FILE = "output.md"
+DECISION_FILE = "output.json"
+USAGE = "usage: factory/bin/validate-output <#{Factory::OUTPUT_VALIDATORS.keys.join('|')}> <step folder>/#{OUTPUT_FILE}"
 
 def exit_code_for(result)
   return PROCEED_EXIT_CODE if result.proceed?
@@ -21,14 +22,14 @@ def exit_code_for(result)
   result.valid? ? REJECTED_EXIT_CODE : INVALID_EXIT_CODE
 end
 
-# plan.md -> plan.json; a .json input would be overwritten, so it is rejected below.
+# Only <step folder>/output.md is accepted, so decisions always land in the step folder.
 def decision_path_for(path)
-  path.delete_suffix(File.extname(path)) + DECISION_EXTENSION
+  File.join(File.dirname(path), DECISION_FILE)
 end
 
 kind, path = ARGV
 validator = Factory::OUTPUT_VALIDATORS[kind]
-unless ARGV.size == 2 && validator && File.file?(path) && File.extname(path) != DECISION_EXTENSION
+unless ARGV.size == 2 && validator && File.file?(path) && File.basename(path) == OUTPUT_FILE
   warn USAGE
   exit INVALID_EXIT_CODE
 end

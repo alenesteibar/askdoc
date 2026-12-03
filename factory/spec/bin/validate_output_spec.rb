@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../factory_helper"
+require "fileutils"
 require "open3"
 require "tmpdir"
 
@@ -9,8 +10,9 @@ RSpec.describe "factory/bin/validate-output" do
 
   let(:script_path) { File.expand_path("../../bin/validate-output", __dir__) }
   let(:run_dir) { Dir.mktmpdir }
-  let(:output_path) { File.join(run_dir, "review-1.md") }
-  let(:decision_path) { File.join(run_dir, "review-1.json") }
+  let(:step_dir) { File.join(run_dir, "04-review-1") }
+  let(:output_path) { File.join(step_dir, "output.md") }
+  let(:decision_path) { File.join(step_dir, "output.json") }
   let(:kind) { "review" }
   let(:arguments) { [ kind, output_path ] }
   let(:verdict) { "APPROVED" }
@@ -20,7 +22,12 @@ RSpec.describe "factory/bin/validate-output" do
   let(:written_decision) { run && JSON.parse(File.read(decision_path)) }
   let(:exit_code) { run[2].exitstatus }
 
-  before { File.write(output_path, agent_output({ verdict: verdict, issues: issues })) }
+  before do
+    FileUtils.mkdir_p(step_dir)
+    File.write(output_path, agent_output({ verdict: verdict, issues: issues }))
+  end
+
+  after { FileUtils.rm_rf(run_dir) }
 
   context "when the output lets the factory continue" do
     let(:expected_decision) { { "decision" => "APPROVED", "errors" => [], "output" => { "verdict" => "APPROVED", "issues" => [] } } }
@@ -33,7 +40,7 @@ RSpec.describe "factory/bin/validate-output" do
       expect(stdout).to eq(expected_decision)
     end
 
-    it "writes the decision to a .json file next to the output" do
+    it "writes the decision to output.json in the step folder" do
       expect(written_decision).to eq(expected_decision)
     end
   end
@@ -61,11 +68,16 @@ RSpec.describe "factory/bin/validate-output" do
     end
   end
 
-  context "when the file is already a .json file" do
-    let(:output_path) { File.join(run_dir, "review-1.json") }
+  context "when the file is not named output.md" do
+    let(:output_path) { File.join(step_dir, "review-1.md") }
 
     it "exits with 2" do
       expect(exit_code).to eq(2)
+    end
+
+    it "writes no decision file" do
+      run
+      expect(Dir.children(step_dir)).to eq([ "review-1.md" ])
     end
   end
 

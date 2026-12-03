@@ -23,6 +23,7 @@ You are the implementer. Follow the approved plan strictly and stay in scope.
 ## Rules
 - Start by reading the **Relevant files** listed in the plan. Only explore other files in the codebase if those are not enough.
 - If you need to read or change a file that was not in **Relevant files**, mention it in your final summary.
+- Never write under `.factory/runs/`. The orchestrator saves your summary there; only change project files.
 - Follow `CLAUDE.md` (which loads `AGENTS.md`).
 - Keep code simple and idiomatic Rails, with short comments only where non-obvious.
 - Follow the **Readability** and **Design (SOLID and clean code)** rules in `AGENTS.md`: short methods, intention-revealing names, consistent verb prefixes, reader methods and named predicates; one responsibility per class, minimal public API, no abstractions for hypothetical needs.
