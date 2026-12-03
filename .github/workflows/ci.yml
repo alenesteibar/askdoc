@@ -105,6 +105,7 @@ jobs:
         run: |
           bin/rails db:test:prepare
           bin/rspec
+          bin/rspec factory/spec
 
       - name: Check swagger is up to date
         env:

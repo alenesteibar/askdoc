@@ -11,6 +11,7 @@ CI.run do
 
   step "Tests: Prepare DB", "env RAILS_ENV=test bin/rails db:test:prepare"
   step "Tests: RSpec", "bin/rspec"
+  step "Tests: Factory", "bin/rspec factory/spec"
 
   step "API Docs: Swagger up to date", "ruby script/check_swagger"
 end
