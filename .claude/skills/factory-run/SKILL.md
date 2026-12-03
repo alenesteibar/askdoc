@@ -71,6 +71,8 @@ Every planner, plan-reviewer, reviewer and qa response is markdown analysis foll
 Run these steps in order:
 
 ## 0. Prepare branch and run folder
+Before anything else, run `git status --porcelain`. If it prints anything, stop, list the changes, and do not start the run (the base commit `base-sha` is the last commit, so uncommitted changes would not be part of it and could end up mixed into the implementer's commits and the review diff).
+
 Checkout `main`, pull latest changes, and create a new branch `factory/<issue>-<short-name>`.
 Resolve the run folder once: `.factory/runs/<issue>`, unless the calling skill overrides it (e.g. `factory-test-run`). Right after creating the branch, create the folder and record its path and the base commit of the run:
 ```bash
