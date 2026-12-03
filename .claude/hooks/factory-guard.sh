@@ -35,7 +35,7 @@ if [[ "$cmd" =~ ${GIT_PREFIX}push[[:space:]](.*[[:space:]:])?(refs/heads/)?main(
 fi
 
 # Block recursive force deletes.
-if [[ "$cmd" =~ (^|[^[:alnum:]_.-])rm[[:space:]]+.*(-[a-zA-Z]*[rR][a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*[rR]|--recursive.*--force|--force.*--recursive|-[rR][[:space:]]+-f|-f[[:space:]]+-[rR]) ]]; then
+if [[ "$cmd" =~ $RM_RF_PATTERN ]]; then
   echo "BLOCKED: factory-run must not run rm -rf." >&2
   exit 2
 fi

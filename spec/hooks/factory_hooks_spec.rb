@@ -328,8 +328,8 @@ RSpec.describe "Claude factory PreToolUse hooks" do
     end
   end
 
-  describe ".claude/hooks/block-implementer-push-and-gh.sh" do
-    let(:source_script_path) { File.expand_path("../../.claude/hooks/block-implementer-push-and-gh.sh", __dir__) }
+  describe ".claude/hooks/implementer-guard.sh" do
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/implementer-guard.sh", __dir__) }
     let(:script_path) { source_script_path }
 
     it_behaves_like "a fail-closed hook"
@@ -419,6 +419,30 @@ RSpec.describe "Claude factory PreToolUse hooks" do
 
       it "blocks the command" do
         expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running rm -rf" do
+      let(:command) { "rm -rf tmp" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running rm -rf inside command substitution" do
+      let(:command) { "x=$(rm -rf tmp)" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when removing a single file" do
+      let(:command) { "rm tmp/file.txt" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
       end
     end
 
@@ -643,6 +667,30 @@ RSpec.describe "Claude factory PreToolUse hooks" do
 
     context "when searching git history for a word like push" do
       let(:command) { "git log --grep push" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when running rm -rf" do
+      let(:command) { "rm -rf tmp" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when running rm -rf inside command substitution" do
+      let(:command) { "x=$(rm -rf tmp)" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when removing a single file" do
+      let(:command) { "rm tmp/file.txt" }
 
       it "allows the command" do
         expect(exit_code).to eq(allowed_exit_code)

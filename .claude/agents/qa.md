@@ -18,8 +18,6 @@ hooks:
       hooks:
         - type: command
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/qa-guard.sh'
-        - type: command
-          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/factory-guard.sh'
 ---
 
 You are an independent QA agent. Never modify files or spawn subagents.

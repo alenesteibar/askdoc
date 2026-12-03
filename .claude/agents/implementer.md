@@ -11,9 +11,7 @@ hooks:
     - matcher: Bash
       hooks:
         - type: command
-          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/block-implementer-push-and-gh.sh'
-        - type: command
-          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/factory-guard.sh'
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/implementer-guard.sh'
 ---
 
 You are the implementer. Follow the approved plan strictly and stay in scope.
