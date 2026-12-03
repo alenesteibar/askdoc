@@ -41,7 +41,7 @@ Inside it, each step has its own numbered folder (`<n>` is the round, starting a
   03-implementer-<n>/    input/  summary.md
   04-ci-<n>/             output.txt  result.md
   04-review-<n>/         input/  output.md  output.json
-  05-qa-<n>/             input/  output.md  output.json  screenshots/
+  05-qa-<n>/             input/  output.md  output.json  screenshots/  playwright/
   06-pr/                 input/  pr-writer.md  pr-body.md
 ```
 Create each step folder with `mkdir -p` before saving into it. Give subagents and scripts explicit paths inside it; never let an agent choose a path.
@@ -170,6 +170,13 @@ Then create the QA step folder, its `input/` folder, and its `screenshots/` fold
 ```bash
 mkdir -p <run dir>/05-qa-<n>/input <run dir>/05-qa-<n>/screenshots
 ```
+Before invoking `qa`, make sure `.factory/playwright/` is empty. If it is not, move its contents to `<run dir>/05-qa-<n>/playwright-before/` and mention it in `<run dir>/log.md`:
+```bash
+if [ -n "$(ls -A .factory/playwright 2>/dev/null)" ]; then
+  mkdir -p <run dir>/05-qa-<n>/playwright-before
+  find .factory/playwright -mindepth 1 -maxdepth 1 -exec mv {} <run dir>/05-qa-<n>/playwright-before/ \;
+fi
+```
 Write `<run dir>/05-qa-<n>/input/`:
 - `input/issue.md`
 - `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/05-qa-<n>/input/diff.patch`
@@ -177,6 +184,14 @@ Write `<run dir>/05-qa-<n>/input/`:
 - `input/params.md` (issue number, QA mode `http` or `ui`, and the absolute screenshots path `$PWD/<run dir>/05-qa-<n>/screenshots`)
 
 Invoke a fresh `qa` subagent with only those absolute paths. Never add summaries or opinions.
+
+Right after `qa` finishes (before validating its output), move everything in `.factory/playwright/` to `<run dir>/05-qa-<n>/playwright/`, leaving `.factory/playwright/` empty:
+```bash
+if [ -n "$(ls -A .factory/playwright 2>/dev/null)" ]; then
+  mkdir -p <run dir>/05-qa-<n>/playwright
+  find .factory/playwright -mindepth 1 -maxdepth 1 -exec mv {} <run dir>/05-qa-<n>/playwright/ \;
+fi
+```
 
 Save the output to `<run dir>/05-qa-<n>/output.md` and validate it with kind `qa` (writes `05-qa-<n>/output.json`).
 
@@ -208,16 +223,20 @@ When the QA decision is `PASS`, or QA mode is `none`:
 6. Never write or edit `pr-body.md` yourself, and **NEVER** merge the PR.
 
 ## 8. Check the run folder and repo, and log the run
-Whenever the run ends, finished or stopped early, check for unexpected files in two places:
+Whenever the run ends, finished or stopped early, check for unexpected files in three places:
 1. Under `.factory/runs/` outside the run folder (`.factory/runs/` is gitignored, so `git status` cannot see it):
    ```bash
    find .factory/runs -type f -newer <run dir>/run-dir ! -path '<run dir>/*'
    ```
-2. Anywhere in the repo outside `<run dir>/` and outside `.factory/playwright/` (new untracked files shown as `??`):
+2. In `.factory/playwright/` (also gitignored; must be empty):
+   ```bash
+   find .factory/playwright -type f 2>/dev/null
+   ```
+3. Anywhere in the repo outside `<run dir>/` (new untracked files shown as `??`):
    ```bash
    git status --porcelain --untracked-files=all
    ```
-If either check finds any unexpected path, report every path to the user as an error. Do not delete them.
+If any check finds any unexpected path, report every path to the user as an error. Do not delete them.
 
 Then append a short entry to `<run dir>/log.md` recording:
 - The `decision` from every validator `.json` file, in order
@@ -228,4 +247,4 @@ Then append a short entry to `<run dir>/log.md` recording:
 - The exit code of every `04-ci-<n>/result.md`, in order
 - Review issues found
 - Any step skipped or deviated from, including any input not passed as the files listed for that step
-- Any unexpected files found outside the run folder or in the repo
+- Any files moved from `.factory/playwright/` before QA (`playwright-before/`), and any unexpected files found outside the run folder, in `.factory/playwright/`, or in the repo

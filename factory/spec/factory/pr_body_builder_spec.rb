@@ -93,7 +93,8 @@ RSpec.describe Factory::PrBodyBuilder do
       "02-plan-review-2/output.json" => JSON.generate(plan_review_2),
       "04-review-1/output.json" => JSON.generate(review_1),
       "05-qa-1/output.json" => JSON.generate(qa_1),
-      "05-qa-1/screenshots/users.png" => "png"
+      "05-qa-1/screenshots/users.png" => "png",
+      "05-qa-1/playwright/trace.zip" => "zip"
     }
   end
 
@@ -124,6 +125,7 @@ RSpec.describe Factory::PrBodyBuilder do
     let(:expected_code_review_list) { "**Code review**\n- suggestion | spec/requests/users_spec.rb:12 - Inline string." }
     let(:expected_qa_bullet) { "- C1 | http: DELETE another user | true | 404 | 404" }
     let(:expected_screenshot_line) { "- .factory/runs/7/05-qa-1/screenshots/users.png" }
+    let(:expected_playwright_line) { "- .factory/runs/7/05-qa-1/playwright/" }
 
     it "is valid" do
       expect(result).to be_valid
@@ -156,6 +158,10 @@ RSpec.describe Factory::PrBodyBuilder do
 
     it "lists screenshot paths relative to the repo root" do
       expect(result.body).to include(expected_screenshot_line)
+    end
+
+    it "lists the playwright folder relative to the repo root" do
+      expect(result.body).to include(expected_playwright_line)
     end
 
     it "includes the diff stat in Files changed" do
@@ -200,6 +206,16 @@ RSpec.describe Factory::PrBodyBuilder do
 
     it "says so under Code review" do
       expect(result.body).to include(expected_code_review_list)
+    end
+  end
+
+  context "when playwright folder is empty" do
+    let(:run_files) { super().reject { |relative_path, _| relative_path.start_with?("05-qa-1/playwright/") } }
+
+    before { FileUtils.mkdir_p(File.join(run_dir, "05-qa-1", "playwright")) }
+
+    it "omits the Playwright output section" do
+      expect(result.body).not_to include("**Playwright output**")
     end
   end
 

@@ -17,6 +17,7 @@ module Factory
     QA_DIR_GLOB = "05-qa-*"
     DECISION_FILE = "output.json"
     SCREENSHOTS_DIR = "screenshots"
+    PLAYWRIGHT_DIR = "playwright"
     JSON_FENCE_OPENING = "```json\n"
     HEADING_PATTERN = /\A##\s+(.+?)\s*\z/
     FENCE_PATTERN = /\A```/
@@ -171,6 +172,7 @@ module Factory
       parts = [ checks.map { |check| format_qa_check(check) }.join("\n") ]
       screenshots = screenshot_paths(dir)
       parts << format_screenshots(screenshots) if screenshots.any?
+      parts << format_playwright_dir(dir) if playwright_output?(dir)
       details_block("Automated QA", parts.reject(&:empty?).join("\n\n"))
     end
 
@@ -184,6 +186,15 @@ module Factory
 
     def format_screenshots(paths)
       ([ "**Screenshots**" ] + paths.map { |path| "- #{relative_to_root(path)}" }).join("\n")
+    end
+
+    def playwright_output?(qa_dir)
+      playwright_dir = File.join(qa_dir, PLAYWRIGHT_DIR)
+      File.directory?(playwright_dir) && !Dir.empty?(playwright_dir)
+    end
+
+    def format_playwright_dir(qa_dir)
+      "**Playwright output**\n- #{relative_to_root(File.join(qa_dir, PLAYWRIGHT_DIR))}/"
     end
 
     def relative_to_root(path)
