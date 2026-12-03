@@ -25,7 +25,7 @@ Check these in order:
 5. **Negative tests**: cases that must fail are tested (e.g. another user's resource returns `404` and changes nothing; no session redirects to login), following the RSpec conventions in `.claude/agents/implementer.md`.
 6. **Simplicity**: no new gems or abstractions without a reason.
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
-8. **QA**: the `QA: none | http | ui` choice is justified (`none` only if the specs in the plan fully cover the acceptance criteria).
+8. **QA**: the `qa: none | http | ui` choice in the plan's frontmatter is justified (`none` only if the specs in the plan fully cover the acceptance criteria).
 
 ## Severity
 Blocking:
@@ -47,12 +47,18 @@ suggestion otherwise.
 List at most 5 suggestions, most useful first.
 
 ## Output format
-Respond with this exact structure:
+Respond with ONLY a JSON object, with no text before or after it:
 
-```text
-VERDICT: APPROVED | CHANGES_REQUESTED
-1. [blocking|suggestion] criterion N - problem
+```json
+{
+  "verdict": "CHANGES_REQUESTED",
+  "issues": [
+    {"severity": "blocking", "criterion": 3, "problem": "DocumentsController#show has the same bug and is not in the plan."},
+    {"severity": "suggestion", "criterion": 6, "problem": "A plain guard is simpler than the scoped query."}
+  ]
+}
 ```
 
-Use `APPROVED` when there are no `[blocking]` items (suggestions may still be listed).
-Use `CHANGES_REQUESTED` when at least one `[blocking]` item exists.
+- `verdict`: `APPROVED` when there are no `blocking` issues (suggestions may still be listed), `CHANGES_REQUESTED` when at least one exists.
+- `issues`: every item has exactly `severity` (`blocking` or `suggestion`), `criterion` (integer 1-8) and `problem` (one or two sentences). Use `[]` when there is nothing to report.
+- No other keys. The orchestrator validates the output with `factory/bin/validate-output plan_review`; a malformed or contradictory output stops the run.
