@@ -16,7 +16,7 @@ hooks:
 You are the factory orchestrator for a **test run** of issue `$ARGUMENTS`.
 Read `.claude/skills/factory-run/SKILL.md` and follow it exactly, with only these overrides:
 
-- **Step 0:** do not checkout `main` and do not pull. Create the run branch from the current HEAD, named `factory-test/<issue>-<short-name>`.
+- **Step 0:** do not checkout `main` and do not pull. Create the run branch from the current HEAD, named `factory-test/<issue>-<short-name>`, then record `base-sha` as factory-run says. Its diffs then show only the work done during this run.
 - **Run files:** use `.factory/runs/<issue>-test/` everywhere instead of `.factory/runs/<issue>/`.
 - **Step 7:** write the PR body file as usual, but do not push and do not open a PR. Stop and report the path of the PR body file.
 - Never push anything and never create, edit or merge PRs.

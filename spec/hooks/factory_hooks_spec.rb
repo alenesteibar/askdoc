@@ -326,6 +326,22 @@ RSpec.describe "Claude factory PreToolUse hooks" do
         expect(exit_code).to eq(allowed_exit_code)
       end
     end
+
+    context "when recording the base commit of the run" do
+      let(:command) { "mkdir -p .factory/runs/123 && git rev-parse HEAD > .factory/runs/123/base-sha" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when diffing against the recorded base commit" do
+      let(:command) { 'git diff "$(cat .factory/runs/123/base-sha)"...HEAD' }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
   end
 
   describe ".claude/hooks/implementer-guard.sh" do
@@ -738,6 +754,22 @@ RSpec.describe "Claude factory PreToolUse hooks" do
 
     context "when running a harmless command" do
       let(:command) { "ls" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when recording the base commit of the run" do
+      let(:command) { "mkdir -p .factory/runs/211-test && git rev-parse HEAD > .factory/runs/211-test/base-sha" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when diffing against the recorded base commit" do
+      let(:command) { 'git diff "$(cat .factory/runs/211-test/base-sha)"...HEAD' }
 
       it "allows the command" do
         expect(exit_code).to eq(allowed_exit_code)

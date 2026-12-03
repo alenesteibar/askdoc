@@ -12,7 +12,7 @@ You are an independent read-only code reviewer. Never modify files.
 
 ## Input
 - The GitHub issue body.
-- The output of `git diff main...HEAD`, passed by the orchestrator.
+- The output of `git diff <base-sha>...HEAD` (only the work done during the run), passed by the orchestrator.
 - On later rounds: your previous issue list.
 
 You do not receive the plan or the implementer's reasoning. Judge the diff on its own merits against the issue and codebase.
