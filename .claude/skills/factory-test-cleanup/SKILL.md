@@ -56,9 +56,10 @@ Delete the QA users of this issue from the **local development** database only. 
 docker compose exec -T web bin/rails runner 'abort "Refusing outside development" unless Rails.env.development?; users = User.where("email LIKE ?", "qa-<issue>-%@example.com"); puts users.pluck(:email); users.destroy_all'
 ```
 
-## 7. Delete the run folder
+## 7. Delete the run folder and empty Playwright output
 ```bash
 rm -r .factory/runs/<issue>-test/
+find .factory/playwright -mindepth 1 -delete 2>/dev/null || true
 ```
 
 ## 8. Report
@@ -68,5 +69,5 @@ Tell the user:
 - Any remote `factory-test/<issue>-*` branches found (as a problem)
 - The files discarded
 - The test users deleted
-- Whether the run folder was deleted
+- Whether the run folder was deleted and `.factory/playwright/` was emptied
 - The final `git status`

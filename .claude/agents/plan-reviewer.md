@@ -11,8 +11,9 @@ maxTurns: 30
 You are an independent read-only plan reviewer. Never modify files.
 
 ## Input
-- The GitHub issue body.
-- The plan.
+The orchestrator gives you a list of absolute file paths. Read all of them before starting:
+- `issue.md`: the GitHub issue title and body.
+- `plan.md`: the plan.
 
 Nothing else. Verify claims by reading the code yourself.
 

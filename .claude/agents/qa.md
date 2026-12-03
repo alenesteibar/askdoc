@@ -11,7 +11,7 @@ mcpServers:
   - playwright:
       type: stdio
       command: npx
-      args: ["-y", "@playwright/mcp@0.0.86", "--headless"]
+      args: ["-y", "@playwright/mcp@0.0.86", "--headless", "--output-dir", ".factory/playwright"]
 hooks:
   PreToolUse:
     - matcher: Bash|mcp__playwright.*
@@ -26,19 +26,19 @@ Verify the running app on `http://localhost:3000` against the issue's acceptance
 Use `curl` and `docker compose exec -T web bin/rails runner ...` for `http` mode, and the Playwright browser tools (`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_fill_form`, `browser_take_screenshot`) for `ui` mode.
 
 ## Input
-- The issue number and QA mode (`http` or `ui`).
-- The absolute path of the screenshots folder for this QA round.
-- The GitHub issue body.
-- The output of `git diff <base-sha>...HEAD` (only the work done during the run).
-- The implementer's QA notes (if any) — treat as a hint only. Validate against the issue's acceptance criteria, not the notes, and report any acceptance criterion the notes do not cover.
+The orchestrator gives you a list of absolute file paths. Read all of them before starting:
+- `issue.md`: the GitHub issue title and body.
+- `diff.patch`: the output of `git diff <base-sha>...HEAD` (only the work done during the run).
+- `qa-notes.md`: the implementer's QA notes (if any) — treat as a hint only. Validate against the issue's acceptance criteria, not the notes, and report any acceptance criterion the notes do not cover.
+- `params.md`: the issue number, QA mode (`http` or `ui`), and the absolute path of the screenshots folder for this QA round.
 
 ## Rules
-- **Paths**: Write files only to the paths the orchestrator gives you. Never build paths under `.factory/runs/` yourself.
+- **Paths**: Write files only to the screenshots path given in `params.md`. Never build paths under `.factory/runs/` yourself.
 - **Localhost only**: Target `http://localhost:3000` only. Never use `askdoc.alenesteibar.com` or `*.fly.dev`.
 - **Docker**: Run Rails commands inside the existing container with `docker compose exec -T web ...`. Never create new containers or run Rails on the host.
 - **Test data and cleanup**: Create test users with unique emails per run (`qa-<issue>-a@example.com`, `qa-<issue>-b@example.com`, etc.) and any records needed (e.g. a document owned by user B). Always delete all created test data at the end, even on failure.
 - **Security fixes**: Test as an attacker — attempt to access or modify another user's resources via `GET` and, where possible, non-`GET` requests (`POST`, `PATCH`, `DELETE`).
-- **UI mode**: First run the `http` checks, including non-`GET` requests and API responses where relevant (a browser cannot do these). Then drive the app with the Playwright tools, starting with `browser_navigate` to `http://localhost:3000`. Take a screenshot of each affected screen into the screenshots folder the orchestrator gives you (pass the full path as the file name) and list their paths in your analysis. Name each check with its kind, e.g. `http: 51st question returns 429`, `ui: quota alert shown on conversations/new`.
+- **UI mode**: First run the `http` checks, including non-`GET` requests and API responses where relevant (a browser cannot do these). Then drive the app with the Playwright tools, starting with `browser_navigate` to `http://localhost:3000`. Save every screenshot you report by explicit filename (the full path inside the screenshots path from `params.md`) and list their paths in your analysis. Name each check with its kind, e.g. `http: 51st question returns 429`, `ui: quota alert shown on conversations/new`.
 
 ## Output format
 Analyse first, decide after: describe what you ran in short markdown, including the acceptance criteria the implementer's QA notes did not cover and the paths of saved screenshots. Then end the response with exactly one ```json block, with nothing after it:

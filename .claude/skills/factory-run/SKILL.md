@@ -36,15 +36,24 @@ Inside it, each step has its own numbered folder (`<n>` is the round, starting a
 ```
 <run dir>/
   base-sha  run-dir  log.md          (plus start-branch in test runs)
-  01-planner/            output.md  output.json
-  02-plan-review-<n>/    output.md  output.json
-  03-implementer-<n>/    summary.md
+  01-planner/            input/  output.md  output.json
+  02-plan-review-<n>/    input/  output.md  output.json
+  03-implementer-<n>/    input/  summary.md
   04-ci-<n>/             output.txt  result.md
-  04-review-<n>/         output.md  output.json
-  05-qa-<n>/             output.md  output.json  screenshots/
-  06-pr/                 pr-writer.md  pr-body.md
+  04-review-<n>/         input/  output.md  output.json
+  05-qa-<n>/             input/  output.md  output.json  screenshots/
+  06-pr/                 input/  pr-writer.md  pr-body.md
 ```
 Create each step folder with `mkdir -p` before saving into it. Give subagents and scripts explicit paths inside it; never let an agent choose a path.
+
+## Subagent inputs
+Before invoking any subagent, write its listed inputs as files in `<step folder>/input/` and pass **only** the list of those absolute paths (`$PWD/<run dir>/<step folder>/input/...`) to the subagent.
+- Generate every diff with a command, never by copying text:
+  ```bash
+  git diff "$(cat <run dir>/base-sha)"...HEAD > <step folder>/input/diff.patch
+  ```
+- Never add summaries, opinions, or any other context to a subagent's input.
+- Never write inputs outside `<run dir>/` (no scratchpad or temporary files elsewhere).
 
 ## Validating subagent outputs
 Every planner, plan-reviewer, reviewer and qa response is markdown analysis followed by exactly one ```json block at the end. It goes through the validator. Never decide by reading the response yourself.
@@ -78,28 +87,28 @@ gh issue view <issue> --json title,body
 ## 2. Plan
 The issue is the user's approval. Do not stop to ask for plan approval.
 
-Invoke the `planner` subagent with the issue title and body.
+Write `<run dir>/01-planner/input/issue.md` (title and body) and invoke `planner` with only that absolute path.
 - Save the plan to `<run dir>/01-planner/output.md` and validate it with kind `planner` (writes `01-planner/output.json`).
 - Decision `STOP_NOT_REPRODUCIBLE` or `STOP_NEEDS_CLARIFICATION`: report `output.reason` from `01-planner/output.json` to the user and stop. Open no PR.
 
 ## 2b. Review the plan
-Invoke a fresh `plan-reviewer` subagent with ONLY the issue body and the plan.
+Write `<run dir>/02-plan-review-1/input/issue.md` and `<run dir>/02-plan-review-1/input/plan.md` (copied from `01-planner/output.md`). Invoke a fresh `plan-reviewer` with only those absolute paths.
 Save the output to `<run dir>/02-plan-review-1/output.md` and validate it with kind `plan_review` (writes `02-plan-review-1/output.json`).
 
 If the decision is `CHANGES_REQUESTED`, revise ONCE:
-- Invoke a fresh `planner` with the issue title and body, its previous plan, and ONLY the issues in `02-plan-review-1/output.json` with `"severity": "blocking"`.
+- Write `<run dir>/01-planner/input/previous-plan.md` (copied from `01-planner/output.md`) and `<run dir>/01-planner/input/blocking-issues.json` (only the issues in `02-plan-review-1/output.json` with `"severity": "blocking"`). Invoke a fresh `planner` with only the absolute paths of `input/issue.md`, `input/previous-plan.md`, and `input/blocking-issues.json`.
 - Overwrite `<run dir>/01-planner/output.md` with the revised plan and validate it again (apply the STOP rule above again).
-- Invoke a fresh `plan-reviewer` with the issue body and the revised plan. Save to `<run dir>/02-plan-review-2/output.md` and validate it (writes `02-plan-review-2/output.json`).
+- Write `<run dir>/02-plan-review-2/input/issue.md` and `<run dir>/02-plan-review-2/input/plan.md` (copied from the revised `01-planner/output.md`). Invoke a fresh `plan-reviewer` with only those absolute paths. Save to `<run dir>/02-plan-review-2/output.md` and validate it (writes `02-plan-review-2/output.json`).
 - If the decision is still `CHANGES_REQUESTED`, stop and report the blocking issues to the user. Open no PR.
 
 If the decision is `APPROVED`, continue to step 3.
 
 ## 3. Implement
-Invoke a fresh `implementer` subagent and pass the full plan (`<run dir>/01-planner/output.md`, including **Relevant files**) on every round:
-- Round 1: the issue body and the full plan.
-- Later rounds: the issue body, the full plan, and ONLY the failing `04-ci-<n>/result.md`, the review issues with `"severity": "blocking"`, or the QA checks with `"passed": false` from the previous round.
+Write `<run dir>/03-implementer-<n>/input/` before invoking a fresh `implementer`:
+- Round 1: `input/issue.md` and `input/plan.md` (copied from `01-planner/output.md`, including **Relevant files**).
+- Later rounds: `input/issue.md`, `input/plan.md`, and `input/feedback.md` — copied verbatim from the failing `04-ci-<n>/result.md`, the `"severity": "blocking"` issues in `04-review-<n>/output.json`, or the `"passed": false` checks in `05-qa-<n>/output.json` from the previous round.
 
-Save each implementer's final response verbatim to `<run dir>/03-implementer-<n>/summary.md`, numbering rounds across the whole run.
+Invoke a fresh `implementer` with only those absolute paths. Save each implementer's final response verbatim to `<run dir>/03-implementer-<n>/summary.md`, numbering rounds across the whole run.
 
 **Global cap:** Across the entire run, invoke `implementer` at most **6 times in total** (initial implementation plus all CI, review, and QA fixes combined). If a 7th invocation would be needed, **stop and report** to the user. Open no PR.
 
@@ -111,16 +120,16 @@ docker compose exec -T web bin/ci > <run dir>/04-ci-<n>/output.txt 2>&1; echo "e
 tail -n 40 <run dir>/04-ci-<n>/output.txt >> <run dir>/04-ci-<n>/result.md
 ```
 `result.md` holds the exit code on its first line and the last 40 lines of output. Decide only from that exit code (`exit: 0` passes).
-- If it fails, send only `04-ci-<n>/result.md` to a fresh `implementer` (step 3) and re-run `bin/ci` in a new `04-ci-<n+1>` folder.
+- If it fails, copy `04-ci-<n>/result.md` verbatim into the next implementer's `input/feedback.md` (step 3) and re-run `bin/ci` in a new `04-ci-<n+1>` folder.
 - If `bin/ci` fails twice in a row, stop and report the failure to the user.
 
 ## 5. Review
-Run `git diff "$(cat <run dir>/base-sha)"...HEAD` yourself, then invoke a fresh `reviewer` subagent with ONLY:
-- The issue body
-- The output of `git diff "$(cat <run dir>/base-sha)"...HEAD`
-- On later rounds, the reviewer's own previous `issues` list
+Prepare `<run dir>/04-review-<n>/input/`:
+- `input/issue.md`
+- `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/04-review-<n>/input/diff.patch`
+- On later rounds: `input/previous-issues.json` (the reviewer's own previous `issues` list)
 
-Do **NOT** pass the plan or the implementer's reasoning to the reviewer.
+Invoke a fresh `reviewer` subagent with only those absolute paths. Do **NOT** pass the plan or the implementer's reasoning to the reviewer.
 Save the review output to `<run dir>/04-review-<n>/output.md` and validate it with kind `review` (writes `04-review-<n>/output.json`).
 
 If the decision is `CHANGES_REQUESTED`, go back to step 3 with only the issues in `04-review-<n>/output.json` with `"severity": "blocking"`.
@@ -155,16 +164,17 @@ Otherwise, bring the dev app up to date with the branch before QA (`bin/ci` only
    ```
    (If `Gemfile.lock` changed, run `docker compose exec -T web bundle install` before restarting.)
 
-Then create the QA step folder and its screenshots folder:
+Then create the QA step folder, its `input/` folder, and its `screenshots/` folder:
 ```bash
-mkdir -p <run dir>/05-qa-<n>/screenshots
+mkdir -p <run dir>/05-qa-<n>/input <run dir>/05-qa-<n>/screenshots
 ```
-and invoke a fresh `qa` subagent with:
-- The issue number and QA mode (`http` or `ui`)
-- The screenshots folder as an absolute path (`$PWD/<run dir>/05-qa-<n>/screenshots`), the only place it may write
-- The issue body
-- The output of `git diff "$(cat <run dir>/base-sha)"...HEAD`
-- The implementer's QA notes (if any) as a hint only
+Write `<run dir>/05-qa-<n>/input/`:
+- `input/issue.md`
+- `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/05-qa-<n>/input/diff.patch`
+- `input/qa-notes.md` (the `## QA notes` section copied verbatim from the last `03-implementer-<n>/summary.md`, or empty if none)
+- `input/params.md` (issue number, QA mode `http` or `ui`, and the absolute screenshots path `$PWD/<run dir>/05-qa-<n>/screenshots`)
+
+Invoke a fresh `qa` subagent with only those absolute paths. Never add summaries or opinions.
 
 Save the output to `<run dir>/05-qa-<n>/output.md` and validate it with kind `qa` (writes `05-qa-<n>/output.json`).
 
@@ -176,14 +186,15 @@ If the decision is `FAIL`, go back to step 3 with the checks in `05-qa-<n>/outpu
 
 ## 7. Push and open PR
 When the QA decision is `PASS`, or QA mode is `none`:
-1. Invoke a fresh `pr-writer` subagent with:
-   - The issue title and body
-   - The final plan (`<run dir>/01-planner/output.md`)
-   - The output of `git diff "$(cat <run dir>/base-sha)"...HEAD`
-   - The `suggestion` issues from the final `04-review-<n>/output.json`
-   - The final `05-qa-<n>/output.json` (if QA ran)
-   - The implementer's final summary and QA notes (the last `03-implementer-<n>/summary.md`)
-   - The latest CI result (the last `04-ci-<n>/result.md`)
+1. Prepare `<run dir>/06-pr/input/`:
+   - `input/issue.md` (issue title and body)
+   - `input/plan.md` (copied from `01-planner/output.md`)
+   - `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/06-pr/input/diff.patch`
+   - `input/review-suggestions.json` (the `suggestion` issues from the final `04-review-<n>/output.json`)
+   - `input/qa.json` (copied from the final `05-qa-<n>/output.json`, only if QA ran)
+   - `input/implementer-summary.md` (copied from the last `03-implementer-<n>/summary.md`)
+   - `input/ci-result.md` (copied from the last `04-ci-<n>/result.md`)
+   Invoke a fresh `pr-writer` subagent with only those absolute paths.
 2. Save the `pr-writer` output verbatim to `<run dir>/06-pr/pr-writer.md`.
 3. Build the PR body. It writes `<run dir>/06-pr/pr-body.md` and fails if a required step file is missing:
    ```bash
@@ -194,12 +205,17 @@ When the QA decision is `PASS`, or QA mode is `none`:
 5. Open the pull request with `gh pr create --body-file <run dir>/06-pr/pr-body.md` (the guard blocks the word `gh` anywhere else in the command, so never pass the body inline).
 6. Never write or edit `pr-body.md` yourself, and **NEVER** merge the PR.
 
-## 8. Check the run folder and log the run
-Whenever the run ends, finished or stopped early, check that nothing was written under `.factory/runs/` outside the run folder. `.factory/runs/` is gitignored, so `git status` cannot see it; list the files written since the run started instead:
-```bash
-find .factory/runs -type f -newer <run dir>/run-dir ! -path '<run dir>/*'
-```
-If it prints anything, report every path to the user as an error. Do not delete them.
+## 8. Check the run folder and repo, and log the run
+Whenever the run ends, finished or stopped early, check for unexpected files in two places:
+1. Under `.factory/runs/` outside the run folder (`.factory/runs/` is gitignored, so `git status` cannot see it):
+   ```bash
+   find .factory/runs -type f -newer <run dir>/run-dir ! -path '<run dir>/*'
+   ```
+2. Anywhere in the repo outside `<run dir>/` and outside `.factory/playwright/` (new untracked files shown as `??`):
+   ```bash
+   git status --porcelain --untracked-files=all
+   ```
+If either check finds any unexpected path, report every path to the user as an error. Do not delete them.
 
 Then append a short entry to `<run dir>/log.md` recording:
 - The `decision` from every validator `.json` file, in order
@@ -209,5 +225,5 @@ Then append a short entry to `<run dir>/log.md` recording:
 - QA mode and number of QA rounds
 - The exit code of every `04-ci-<n>/result.md`, in order
 - Review issues found
-- Any step skipped or deviated from
-- Any files found outside the run folder
+- Any step skipped or deviated from, including any input not passed as the files listed for that step
+- Any unexpected files found outside the run folder or in the repo

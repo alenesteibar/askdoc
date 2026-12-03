@@ -46,3 +46,5 @@
 
 # Factory run artifacts.
 /.factory/runs/
+/.factory/playwright/
+/.playwright-mcp/

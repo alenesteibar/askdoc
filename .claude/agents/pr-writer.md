@@ -12,13 +12,14 @@ You are a read-only PR writer. Never modify files or run commands.
 Write the top of the pull request so a person can understand the change at a glance.
 
 ## Input
-- The GitHub issue title and body.
-- The final plan.
-- The diff of the run (`git diff <base-sha>...HEAD`).
-- The suggestions from the final review `.json`.
-- The final QA `.json` (if QA ran).
-- The implementer's final summary and QA notes.
-- The CI result file: the `bin/ci` exit code and the last 40 lines of its output.
+The orchestrator gives you a list of absolute file paths. Read all of them before starting:
+- `issue.md`: the GitHub issue title and body.
+- `plan.md`: the final plan.
+- `diff.patch`: the diff of the run (`git diff <base-sha>...HEAD`).
+- `review-suggestions.json`: the suggestions from the final review `.json`.
+- `qa.json`: the final QA `.json` (only if QA ran).
+- `implementer-summary.md`: the implementer's final summary and QA notes.
+- `ci-result.md`: the CI result file (the `bin/ci` exit code and the last 40 lines of its output).
 
 ## Output format
 Output Markdown only. Use no YAML frontmatter, no top-level `#` heading, and no sections other than the ones below, in this exact order (`factory/bin/pr-body` rejects missing required sections or unknown sections):
