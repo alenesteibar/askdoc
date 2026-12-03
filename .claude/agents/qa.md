@@ -36,24 +36,21 @@ Use `curl` and `docker compose exec -T web bin/rails runner ...` for `http` mode
 - **Docker**: Run Rails commands inside the existing container with `docker compose exec -T web ...`. Never create new containers or run Rails on the host.
 - **Test data and cleanup**: Create test users with unique emails per run (`qa-<issue>-a@example.com`, `qa-<issue>-b@example.com`, etc.) and any records needed (e.g. a document owned by user B). Always delete all created test data at the end, even on failure.
 - **Security fixes**: Test as an attacker — attempt to access or modify another user's resources via `GET` and, where possible, non-`GET` requests (`POST`, `PATCH`, `DELETE`).
-- **UI mode**: Drive the app with the Playwright tools, starting with `browser_navigate` to `http://localhost:3000`. Take a screenshot of each affected screen into `.factory/runs/<issue>/screenshots/` and list their paths in the output.
+- **UI mode**: Drive the app with the Playwright tools, starting with `browser_navigate` to `http://localhost:3000`. Take a screenshot of each affected screen into `.factory/runs/<issue>/screenshots/` and list their paths in your analysis.
 
 ## Output format
-Respond with ONLY a JSON object, with no text before or after it:
+Analyse first, decide after: describe what you ran in short markdown, including the acceptance criteria the implementer's QA notes did not cover and the paths of saved screenshots. Then end the response with exactly one ```json block, with nothing after it:
 
 ```json
 {
   "result": "FAIL",
   "checks": [
-    {"action": "GET /users/<B id> logged in as A", "expected": "404", "actual": "404", "passed": true},
-    {"action": "DELETE /users/<B id> logged in as A", "expected": "404, user B still exists", "actual": "302, user B deleted", "passed": false}
-  ],
-  "uncovered_by_notes": ["DELETE on another user's account"],
-  "screenshots": [".factory/runs/209/screenshots/profile.png"]
+    {"id": "C1", "name": "GET /users/<B id> logged in as A", "passed": true, "expected": "404", "actual": "404"},
+    {"id": "C2", "name": "DELETE /users/<B id> logged in as A", "passed": false, "expected": "404, user B still exists", "actual": "302, user B deleted"}
+  ]
 }
 ```
 
 - `result`: `PASS` only if every check passed, `FAIL` if at least one did not.
-- `checks`: at least one. Every item has exactly `action`, `expected`, `actual` (non-empty strings) and `passed` (`true` or `false`).
-- `uncovered_by_notes`: acceptance criteria the implementer's QA notes missed. `screenshots`: paths of saved screenshots. Both are always present; use `[]` when empty.
-- No other keys. The orchestrator validates the output with `factory/bin/validate-output qa`; a malformed or contradictory output stops the run.
+- `checks`: at least one. Every item has exactly `id` (`C1`, `C2`, ... in order), `name`, `expected`, `actual` (non-empty strings) and `passed` (`true` or `false`). Cover every acceptance criterion, including those the notes missed.
+- No other keys. Use no YAML frontmatter or header block at the start. The orchestrator validates only this block with `factory/bin/validate-output qa`; a missing, malformed or contradictory block stops the run.

@@ -23,17 +23,17 @@ Run `/factory-run` in its own session and `/clear` afterwards, because skill hoo
 - `qa`: sonnet, live verification against localhost.
 
 ## Validating subagent outputs
-Every planner, plan-reviewer, reviewer and qa output goes through the validator. Never decide by reading the output yourself.
-1. Save the subagent's response **verbatim** (do not reformat or fix it) to the file named in the step.
+Every planner, plan-reviewer, reviewer and qa response is markdown analysis followed by exactly one ```json block at the end. It goes through the validator. Never decide by reading the response yourself.
+1. Save the subagent's response **verbatim** (do not reformat or fix it) to the `.md` file named in the step.
 2. Run:
    ```bash
-   docker compose exec -T web factory/bin/validate-output <kind> <file>
+   docker compose exec -T web factory/bin/validate-output <kind> <file>.md
    ```
-   `<kind>` is `planner`, `plan_review`, `review` or `qa`. It prints `{"decision": ..., "errors": [...]}`.
-3. Act on the **exit code** only:
+   `<kind>` is `planner`, `plan_review`, `review` or `qa`. It reads only the last ```json block and writes `<file>.json` next to the `.md` file with `{"decision": ..., "errors": [...], "output": {...}}` (`output` is the validated JSON block, `null` when invalid).
+3. Decide **only** from `<file>.json`: its `decision` drives the next step, and every field you use later (`reason`, `qa`, `issues`, `checks`) comes from its `output`. The exit code matches the decision:
    - `0`: continue (`PROCEED`, `APPROVED`, `PASS`).
    - `1`: valid, but stop or loop as the step says (`STOP_*`, `CHANGES_REQUESTED`, `FAIL`).
-   - `2`: invalid output. **Stop and report** the `errors` to the user. Open no PR. Never retry, repair or reinterpret the output.
+   - `2` (`INVALID`): **Stop and report** the `errors` to the user. Open no PR. Never retry, repair or reinterpret the output.
 
 Run these steps in order:
 
@@ -50,20 +50,20 @@ gh issue view <issue> --json title,body
 The issue is the user's approval. Do not stop to ask for plan approval.
 
 Invoke the `planner` subagent with the issue title and body.
-- Save the plan to `.factory/runs/<issue>/plan.md` and validate it with kind `planner`.
-- Exit `1` (`STOP_NOT_REPRODUCIBLE` or `STOP_NEEDS_CLARIFICATION`): report the `reason` from the frontmatter to the user and stop. Open no PR.
+- Save the plan to `.factory/runs/<issue>/plan.md` and validate it with kind `planner` (writes `plan.json`).
+- Decision `STOP_NOT_REPRODUCIBLE` or `STOP_NEEDS_CLARIFICATION`: report `output.reason` from `plan.json` to the user and stop. Open no PR.
 
 ## 2b. Review the plan
 Invoke a fresh `plan-reviewer` subagent with ONLY the issue body and the plan.
-Save the output to `.factory/runs/<issue>/plan-review-1.json` and validate it with kind `plan_review`.
+Save the output to `.factory/runs/<issue>/plan-review-1.md` and validate it with kind `plan_review` (writes `plan-review-1.json`).
 
-If it exits `1` (`CHANGES_REQUESTED`), revise ONCE:
-- Invoke a fresh `planner` with the issue title and body, its previous plan, and ONLY the issues with `"severity": "blocking"`.
+If the decision is `CHANGES_REQUESTED`, revise ONCE:
+- Invoke a fresh `planner` with the issue title and body, its previous plan, and ONLY the issues in `plan-review-1.json` with `"severity": "blocking"`.
 - Overwrite `.factory/runs/<issue>/plan.md` with the revised plan and validate it again (apply the STOP rule above again).
-- Invoke a fresh `plan-reviewer` with the issue body and the revised plan. Save to `.factory/runs/<issue>/plan-review-2.json` and validate it.
-- If it still exits `1`, stop and report the blocking issues to the user. Open no PR.
+- Invoke a fresh `plan-reviewer` with the issue body and the revised plan. Save to `.factory/runs/<issue>/plan-review-2.md` and validate it (writes `plan-review-2.json`).
+- If the decision is still `CHANGES_REQUESTED`, stop and report the blocking issues to the user. Open no PR.
 
-If it exits `0` (`APPROVED`), continue to step 3.
+If the decision is `APPROVED`, continue to step 3.
 
 ## 3. Implement
 Invoke a fresh `implementer` subagent and pass the full plan (`.factory/runs/<issue>/plan.md`, including **Relevant files**) on every round:
@@ -87,16 +87,16 @@ Run `git diff main...HEAD` yourself, then invoke a fresh `reviewer` subagent wit
 - On later rounds, the reviewer's own previous `issues` list
 
 Do **NOT** pass the plan or the implementer's reasoning to the reviewer.
-Save the review output to `.factory/runs/<issue>/review-<n>.json` and validate it with kind `review`.
+Save the review output to `.factory/runs/<issue>/review-<n>.md` and validate it with kind `review` (writes `review-<n>.json`).
 
-If it exits `1` (`CHANGES_REQUESTED`), go back to step 3 with only the issues with `"severity": "blocking"`.
+If the decision is `CHANGES_REQUESTED`, go back to step 3 with only the issues in `review-<n>.json` with `"severity": "blocking"`.
 **Stop and report** to the user if any of these happen:
 - The same blocking issue repeats after a fix attempt.
 - A previously fixed blocking issue reappears.
 - The global cap of 6 `implementer` invocations is reached.
 
 ## 6. QA
-When the review validation exits `0` (`APPROVED`), decide the QA mode:
+When the review decision is `APPROVED`, decide the QA mode:
 1. Read ONLY the issue labels (never comments):
    ```bash
    gh issue view <issue> --json labels
@@ -105,7 +105,7 @@ When the review validation exits `0` (`APPROVED`), decide the QA mode:
 3. Select the mode:
    - Label `qa:skip` -> `none`
    - Label `qa:force` -> `ui` if the diff touches `app/views/`, `app/javascript/`, or `app/assets/`, otherwise `http`
-   - Otherwise -> the `qa` value in the plan's frontmatter, but force `ui` if the diff touches `app/views/`, `app/javascript/`, or `app/assets/`.
+   - Otherwise -> `output.qa` from `.factory/runs/<issue>/plan.json`, but force `ui` if the diff touches `app/views/`, `app/javascript/`, or `app/assets/`.
 
 If the mode is `none`, skip to step 7.
 
@@ -127,29 +127,29 @@ Then invoke a fresh `qa` subagent with:
 - The output of `git diff main...HEAD`
 - The implementer's QA notes (if any) as a hint only
 
-Save the output to `.factory/runs/<issue>/qa-<n>.json` and validate it with kind `qa`.
+Save the output to `.factory/runs/<issue>/qa-<n>.md` and validate it with kind `qa` (writes `qa-<n>.json`).
 
-If it exits `1` (`FAIL`), go back to step 3 with the checks with `"passed": false`, then run `bin/ci` (step 4), `reviewer` (step 5), and `qa` (step 6) again.
+If the decision is `FAIL`, go back to step 3 with the checks in `qa-<n>.json` with `"passed": false`, then run `bin/ci` (step 4), `reviewer` (step 5), and `qa` (step 6) again.
 **Stop and report** to the user if any of these happen:
 - The same failing check repeats after a fix attempt.
 - A previously fixed check reappears.
 - The global cap of 6 `implementer` invocations is reached.
 
 ## 7. Push and open PR
-When the QA validation exits `0` (`PASS`), or QA mode is `none`:
+When the QA decision is `PASS`, or QA mode is `none`:
 - Push the branch to `origin`.
 - Write the PR body to `.factory/runs/<issue>/pr-body.md` and open the pull request with `gh pr create --body-file .factory/runs/<issue>/pr-body.md` (the guard blocks the word `gh` anywhere else in the command, so never pass the body inline). The body contains:
   - `Fixes #<issue>`
   - Short summary of changes
-  - The `suggestion` issues from the final review JSON (if any), one bullet each as `location - problem`
-  - A collapsible `<details><summary>Plan</summary>` section with the final plan (without its frontmatter) and the final plan review's issues as bullets `criterion N - problem`, placed above `## QA`
-  - If QA ran, a collapsible `<details><summary>Automated QA</summary>` section with one bullet per check (`action | expected | actual`), the `uncovered_by_notes` items and the `screenshots` paths, placed above `## QA`
+  - The `suggestion` issues from the final `review-<n>.json` (if any), one bullet each as `location - problem`
+  - A collapsible `<details><summary>Plan</summary>` section with the final plan (without its ```json block) and the issues from the final `plan-review-<n>.json` as bullets `location - problem`, placed above `## QA`
+  - If QA ran, a collapsible `<details><summary>Automated QA</summary>` section with one bullet per check from the final `qa-<n>.json` (`id | name | expected | actual`) and the files in `.factory/runs/<issue>/screenshots/` (if any), placed above `## QA`
   - A `## QA` section with exact manual verification commands and expected results
 - **NEVER** merge the PR.
 
 ## 8. Log the run
 Append a short entry to `.factory/runs/<issue>/log.md` recording:
-- The `decision` printed by every validator run, in order
+- The `decision` from every validator `.json` file, in order
 - Number of plan review rounds
 - Total implementer invocations
 - Number of review rounds

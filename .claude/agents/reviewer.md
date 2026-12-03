@@ -50,18 +50,18 @@ List at most 5 suggestions, most useful first. On later rounds, do not
 repeat items that were fixed.
 
 ## Output format
-Respond with ONLY a JSON object, with no text before or after it:
+Analyse first, decide after: write your findings in short markdown, then end the response with exactly one ```json block, with nothing after it:
 
 ```json
 {
   "verdict": "CHANGES_REQUESTED",
   "issues": [
-    {"severity": "blocking", "location": "app/controllers/users_controller.rb:48", "problem": "DELETE on another user's id is not tested."},
-    {"severity": "suggestion", "location": "spec/requests/users_spec.rb:72", "problem": "The value \"Hacked\" is repeated inline."}
+    {"id": "I1", "severity": "blocking", "location": "app/controllers/users_controller.rb:48", "problem": "DELETE on another user's id is not tested."},
+    {"id": "I2", "severity": "suggestion", "location": "spec/requests/users_spec.rb:72", "problem": "The value \"Hacked\" is repeated inline."}
   ]
 }
 ```
 
 - `verdict`: `APPROVED` when there are no `blocking` issues (suggestions may still be listed), `CHANGES_REQUESTED` when at least one exists.
-- `issues`: every item has exactly `severity` (`blocking` or `suggestion`), `location` (`file:line`) and `problem` (one or two sentences). Use `[]` when there is nothing to report.
-- No other keys. The orchestrator validates the output with `factory/bin/validate-output review`; a malformed or contradictory output stops the run.
+- `issues`: every item has exactly `id` (`I1`, `I2`, ... in order), `severity` (`blocking` or `suggestion`), `location` (`file:line`) and `problem` (one or two sentences). Use `[]` when there is nothing to report.
+- No other keys. Use no YAML frontmatter or header block at the start. The orchestrator validates only this block with `factory/bin/validate-output review`; a missing, malformed or contradictory block stops the run.
