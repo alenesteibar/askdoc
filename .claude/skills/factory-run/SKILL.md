@@ -39,6 +39,7 @@ Inside it, each step has its own numbered folder (`<n>` is the round, starting a
   01-planner/            output.md  output.json
   02-plan-review-<n>/    output.md  output.json
   03-implementer-<n>/    summary.md
+  04-ci-<n>/             output.txt  result.md
   04-review-<n>/         output.md  output.json
   05-qa-<n>/             output.md  output.json  screenshots/
   06-pr/                 pr-writer.md  pr-body.md
@@ -96,18 +97,21 @@ If the decision is `APPROVED`, continue to step 3.
 ## 3. Implement
 Invoke a fresh `implementer` subagent and pass the full plan (`<run dir>/01-planner/output.md`, including **Relevant files**) on every round:
 - Round 1: the issue body and the full plan.
-- Later rounds: the issue body, the full plan, and ONLY the CI error, the review issues with `"severity": "blocking"`, or the QA checks with `"passed": false` from the previous round.
+- Later rounds: the issue body, the full plan, and ONLY the failing `04-ci-<n>/result.md`, the review issues with `"severity": "blocking"`, or the QA checks with `"passed": false` from the previous round.
 
 Save each implementer's final response verbatim to `<run dir>/03-implementer-<n>/summary.md`, numbering rounds across the whole run.
 
 **Global cap:** Across the entire run, invoke `implementer` at most **6 times in total** (initial implementation plus all CI, review, and QA fixes combined). If a 7th invocation would be needed, **stop and report** to the user. Open no PR.
 
 ## 4. Verify with CI
-Run:
+Every `bin/ci` run gets its own folder `<run dir>/04-ci-<n>/`, numbering CI runs across the whole run (including the re-runs after review and QA fixes). Run it and record the result with commands, never by hand:
 ```bash
-docker compose exec -T web bin/ci
+mkdir -p <run dir>/04-ci-<n>
+docker compose exec -T web bin/ci > <run dir>/04-ci-<n>/output.txt 2>&1; echo "exit: $?" > <run dir>/04-ci-<n>/result.md
+tail -n 40 <run dir>/04-ci-<n>/output.txt >> <run dir>/04-ci-<n>/result.md
 ```
-- If it fails, send only the failing error output to a fresh `implementer` (step 3) and re-run `bin/ci`.
+`result.md` holds the exit code on its first line and the last 40 lines of output. Decide only from that exit code (`exit: 0` passes).
+- If it fails, send only `04-ci-<n>/result.md` to a fresh `implementer` (step 3) and re-run `bin/ci` in a new `04-ci-<n+1>` folder.
 - If `bin/ci` fails twice in a row, stop and report the failure to the user.
 
 ## 5. Review
@@ -179,6 +183,7 @@ When the QA decision is `PASS`, or QA mode is `none`:
    - The `suggestion` issues from the final `04-review-<n>/output.json`
    - The final `05-qa-<n>/output.json` (if QA ran)
    - The implementer's final summary and QA notes (the last `03-implementer-<n>/summary.md`)
+   - The latest CI result (the last `04-ci-<n>/result.md`)
 2. Save the `pr-writer` output verbatim to `<run dir>/06-pr/pr-writer.md`.
 3. Build the PR body. It writes `<run dir>/06-pr/pr-body.md` and fails if a required step file is missing:
    ```bash
@@ -202,7 +207,7 @@ Then append a short entry to `<run dir>/log.md` recording:
 - Total implementer invocations
 - Number of review rounds
 - QA mode and number of QA rounds
-- CI failures encountered
+- The exit code of every `04-ci-<n>/result.md`, in order
 - Review issues found
 - Any step skipped or deviated from
 - Any files found outside the run folder

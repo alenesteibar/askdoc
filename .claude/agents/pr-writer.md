@@ -18,6 +18,7 @@ Write the top of the pull request so a person can understand the change at a gla
 - The suggestions from the final review `.json`.
 - The final QA `.json` (if QA ran).
 - The implementer's final summary and QA notes.
+- The CI result file: the `bin/ci` exit code and the last 40 lines of its output.
 
 ## Output format
 Output Markdown only. Use no YAML frontmatter, no top-level `#` heading, and no sections other than the ones below, in this exact order (`factory/bin/pr-body` rejects missing required sections or unknown sections):
@@ -34,3 +35,4 @@ Output Markdown only. Use no YAML frontmatter, no top-level `#` heading, and no 
 - Never include file lists in any section. Mention a class or method only when essential.
 - Keep `What was wrong`, `What changes`, and `Why this way` together under 150 words.
 - State only what the inputs support. Never invent behaviour, tests, or results.
+- State the CI result only from the CI result file. Ignore any CI status mentioned in the implementer's summary.
