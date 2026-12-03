@@ -38,11 +38,11 @@ Inside it, each step has its own numbered folder (`<n>` is the round, starting a
   base-sha  run-dir  log.md          (plus start-branch in test runs)
   01-planner/            input/  output.md  output.json
   02-plan-review-<n>/    input/  output.md  output.json
-  03-implementer-<n>/    input/  summary.md
+  03-implementer-<n>/    input/  output.md  commits.txt
   04-ci-<n>/             output.txt  result.md
-  04-review-<n>/         input/  output.md  output.json
-  05-qa-<n>/             input/  output.md  output.json  screenshots/
-  06-pr/                 input/  pr-writer.md  pr-body.md
+  05-review-<n>/         input/  output.md  output.json
+  06-qa-<n>/             input/  output.md  output.json  screenshots/  playwright/
+  07-pr/                 input/  output.md  pr-body.md
 ```
 Create each step folder with `mkdir -p` before saving into it. Give subagents and scripts explicit paths inside it; never let an agent choose a path.
 
@@ -108,9 +108,13 @@ If the decision is `APPROVED`, continue to step 3.
 ## 3. Implement
 Write `<run dir>/03-implementer-<n>/input/` before invoking a fresh `implementer`:
 - Round 1: `input/issue.md` and `input/plan.md` (copied from `01-planner/output.md`, including **Relevant files**).
-- Later rounds: `input/issue.md`, `input/plan.md`, and `input/feedback.md` — copied verbatim from the failing `04-ci-<n>/result.md`, the `"severity": "blocking"` issues in `04-review-<n>/output.json`, or the `"passed": false` checks in `05-qa-<n>/output.json` from the previous round.
+- Later rounds: `input/issue.md`, `input/plan.md`, and `input/feedback.md` — copied verbatim from the failing `04-ci-<n>/result.md`, the `"severity": "blocking"` issues in `05-review-<n>/output.json`, or the `"passed": false` checks in `06-qa-<n>/output.json` from the previous round.
 
-Invoke a fresh `implementer` with only those absolute paths. Save each implementer's final response verbatim to `<run dir>/03-implementer-<n>/summary.md`, numbering rounds across the whole run.
+Before invoking `implementer`, record the current HEAD (`git rev-parse HEAD > <run dir>/03-implementer-<n>/base-sha`).
+Invoke a fresh `implementer` with only those absolute paths. Save each implementer's final response verbatim to `<run dir>/03-implementer-<n>/output.md`, numbering rounds across the whole run, and record the commits made in that round:
+```bash
+git log --oneline "$(cat <run dir>/03-implementer-<n>/base-sha)"..HEAD > <run dir>/03-implementer-<n>/commits.txt
+```
 
 **Global cap:** Across the entire run, invoke `implementer` at most **6 times in total** (initial implementation plus all CI, review, and QA fixes combined). If a 7th invocation would be needed, **stop and report** to the user. Open no PR.
 
@@ -126,15 +130,15 @@ tail -n 40 <run dir>/04-ci-<n>/output.txt >> <run dir>/04-ci-<n>/result.md
 - If `bin/ci` fails twice in a row, stop and report the failure to the user.
 
 ## 5. Review
-Prepare `<run dir>/04-review-<n>/input/`:
+Prepare `<run dir>/05-review-<n>/input/`:
 - `input/issue.md`
-- `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/04-review-<n>/input/diff.patch`
+- `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/05-review-<n>/input/diff.patch`
 - On later rounds: `input/previous-issues.json` (the reviewer's own previous `issues` list)
 
 Invoke a fresh `reviewer` subagent with only those absolute paths. Do **NOT** pass the plan or the implementer's reasoning to the reviewer.
-Save the review output to `<run dir>/04-review-<n>/output.md` and validate it with kind `review` (writes `04-review-<n>/output.json`).
+Save the review output to `<run dir>/05-review-<n>/output.md` and validate it with kind `review` (writes `05-review-<n>/output.json`).
 
-If the decision is `CHANGES_REQUESTED`, go back to step 3 with only the issues in `04-review-<n>/output.json` with `"severity": "blocking"`.
+If the decision is `CHANGES_REQUESTED`, go back to step 3 with only the issues in `05-review-<n>/output.json` with `"severity": "blocking"`.
 **Stop and report** to the user if any of these happen:
 - The same blocking issue repeats after a fix attempt.
 - A previously fixed blocking issue reappears.
@@ -168,19 +172,34 @@ Otherwise, bring the dev app up to date with the branch before QA (`bin/ci` only
 
 Then create the QA step folder, its `input/` folder, and its `screenshots/` folder:
 ```bash
-mkdir -p <run dir>/05-qa-<n>/input <run dir>/05-qa-<n>/screenshots
+mkdir -p <run dir>/06-qa-<n>/input <run dir>/06-qa-<n>/screenshots
 ```
-Write `<run dir>/05-qa-<n>/input/`:
+Before invoking `qa`, make sure `.factory/playwright/` is empty. If it is not, move its contents to `<run dir>/06-qa-<n>/playwright-before/` and mention it in `<run dir>/log.md`:
+```bash
+if [ -n "$(ls -A .factory/playwright 2>/dev/null)" ]; then
+  mkdir -p <run dir>/06-qa-<n>/playwright-before
+  find .factory/playwright -mindepth 1 -maxdepth 1 -exec mv {} <run dir>/06-qa-<n>/playwright-before/ \;
+fi
+```
+Write `<run dir>/06-qa-<n>/input/`:
 - `input/issue.md`
-- `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/05-qa-<n>/input/diff.patch`
-- `input/qa-notes.md` (the `## QA notes` section copied verbatim from the last `03-implementer-<n>/summary.md`, or empty if none)
-- `input/params.md` (issue number, QA mode `http` or `ui`, and the absolute screenshots path `$PWD/<run dir>/05-qa-<n>/screenshots`)
+- `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/06-qa-<n>/input/diff.patch`
+- `input/qa-notes.md` (the `## QA notes` section copied verbatim from the last `03-implementer-<n>/output.md`, or empty if none)
+- `input/params.md` (issue number, QA mode `http` or `ui`, and the absolute screenshots path `$PWD/<run dir>/06-qa-<n>/screenshots`)
 
 Invoke a fresh `qa` subagent with only those absolute paths. Never add summaries or opinions.
 
-Save the output to `<run dir>/05-qa-<n>/output.md` and validate it with kind `qa` (writes `05-qa-<n>/output.json`).
+Right after `qa` finishes (before validating its output), move everything in `.factory/playwright/` to `<run dir>/06-qa-<n>/playwright/`, leaving `.factory/playwright/` empty:
+```bash
+if [ -n "$(ls -A .factory/playwright 2>/dev/null)" ]; then
+  mkdir -p <run dir>/06-qa-<n>/playwright
+  find .factory/playwright -mindepth 1 -maxdepth 1 -exec mv {} <run dir>/06-qa-<n>/playwright/ \;
+fi
+```
 
-If the decision is `FAIL`, go back to step 3 with the checks in `05-qa-<n>/output.json` with `"passed": false`, then run `bin/ci` (step 4), `reviewer` (step 5), and `qa` (step 6) again.
+Save the output to `<run dir>/06-qa-<n>/output.md` and validate it with kind `qa` (writes `06-qa-<n>/output.json`).
+
+If the decision is `FAIL`, go back to step 3 with the checks in `06-qa-<n>/output.json` with `"passed": false`, then run `bin/ci` (step 4), `reviewer` (step 5), and `qa` (step 6) again.
 **Stop and report** to the user if any of these happen:
 - The same failing check repeats after a fix attempt.
 - A previously fixed check reappears.
@@ -188,36 +207,40 @@ If the decision is `FAIL`, go back to step 3 with the checks in `05-qa-<n>/outpu
 
 ## 7. Push and open PR
 When the QA decision is `PASS`, or QA mode is `none`:
-1. Prepare `<run dir>/06-pr/input/`:
+1. Prepare `<run dir>/07-pr/input/`:
    - `input/issue.md` (issue title and body)
    - `input/plan.md` (copied from `01-planner/output.md`)
-   - `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/06-pr/input/diff.patch`
-   - `input/review-suggestions.json` (the `suggestion` issues from the final `04-review-<n>/output.json`)
-   - `input/qa.json` (copied from the final `05-qa-<n>/output.json`, only if QA ran)
-   - `input/implementer-summary.md` (copied from the last `03-implementer-<n>/summary.md`)
+   - `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/07-pr/input/diff.patch`
+   - `input/review-suggestions.json` (the `suggestion` issues from the final `05-review-<n>/output.json`)
+   - `input/qa.json` (copied from the final `06-qa-<n>/output.json`, only if QA ran)
+   - `input/implementer-summary.md` (copied from the last `03-implementer-<n>/output.md`)
    - `input/ci-result.md` (copied from the last `04-ci-<n>/result.md`)
    Invoke a fresh `pr-writer` subagent with only those absolute paths.
-2. Save the `pr-writer` output verbatim to `<run dir>/06-pr/pr-writer.md`.
-3. Build the PR body. It writes `<run dir>/06-pr/pr-body.md` and fails if a required step file is missing:
+2. Save the `pr-writer` output verbatim to `<run dir>/07-pr/output.md`.
+3. Build the PR body. It writes `<run dir>/07-pr/pr-body.md` and fails if a required step file is missing:
    ```bash
    docker compose exec -T web factory/bin/pr-body <run dir> "$(cat <run dir>/base-sha)"
    ```
    If it fails, **stop and report** the error to the user. Open no PR.
 4. Push the branch to `origin`.
-5. Open the pull request with `gh pr create --body-file <run dir>/06-pr/pr-body.md` (the guard blocks the word `gh` anywhere else in the command, so never pass the body inline).
+5. Open the pull request with `gh pr create --body-file <run dir>/07-pr/pr-body.md` (the guard blocks the word `gh` anywhere else in the command, so never pass the body inline).
 6. Never write or edit `pr-body.md` yourself, and **NEVER** merge the PR.
 
 ## 8. Check the run folder and repo, and log the run
-Whenever the run ends, finished or stopped early, check for unexpected files in two places:
+Whenever the run ends, finished or stopped early, check for unexpected files in three places:
 1. Under `.factory/runs/` outside the run folder (`.factory/runs/` is gitignored, so `git status` cannot see it):
    ```bash
    find .factory/runs -type f -newer <run dir>/run-dir ! -path '<run dir>/*'
    ```
-2. Anywhere in the repo outside `<run dir>/` and outside `.factory/playwright/` (new untracked files shown as `??`):
+2. In `.factory/playwright/` (also gitignored; must be empty):
+   ```bash
+   find .factory/playwright -type f 2>/dev/null
+   ```
+3. Anywhere in the repo outside `<run dir>/` (new untracked files shown as `??`):
    ```bash
    git status --porcelain --untracked-files=all
    ```
-If either check finds any unexpected path, report every path to the user as an error. Do not delete them.
+If any check finds any unexpected path, report every path to the user as an error. Do not delete them.
 
 Then append a short entry to `<run dir>/log.md` recording:
 - The `decision` from every validator `.json` file, in order
@@ -228,4 +251,4 @@ Then append a short entry to `<run dir>/log.md` recording:
 - The exit code of every `04-ci-<n>/result.md`, in order
 - Review issues found
 - Any step skipped or deviated from, including any input not passed as the files listed for that step
-- Any unexpected files found outside the run folder or in the repo
+- Any files moved from `.factory/playwright/` before QA (`playwright-before/`), and any unexpected files found outside the run folder, in `.factory/playwright/`, or in the repo

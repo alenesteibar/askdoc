@@ -10,7 +10,7 @@ RSpec.describe "factory/bin/pr-body" do
 
   let(:script_path) { File.expand_path("../../bin/pr-body", __dir__) }
   let(:run_dir) { Dir.mktmpdir }
-  let(:pr_body_path) { File.join(run_dir, "06-pr", "pr-body.md") }
+  let(:pr_body_path) { File.join(run_dir, "07-pr", "pr-body.md") }
   let(:arguments) { [ run_dir, "HEAD" ] }
   let(:pr_writer_content) do
     <<~MD
@@ -32,12 +32,20 @@ RSpec.describe "factory/bin/pr-body" do
   let(:stderr) { run[1] }
 
   let(:review_decision) { JSON.generate(decision: "APPROVED", errors: [], output: { verdict: "APPROVED", issues: [] }) }
+  let(:qa_decision) do
+    JSON.generate(
+      decision: "PASS",
+      errors: [],
+      output: { result: "PASS", checks: [ { id: "C1", name: "http: health", passed: true, expected: "200", actual: "200" } ] }
+    )
+  end
   let(:run_files) do
     {
-      "06-pr/pr-writer.md" => pr_writer_content,
+      "07-pr/output.md" => pr_writer_content,
       "01-planner/output.md" => "## Summary\nPlan.\n",
       "02-plan-review-1/output.json" => review_decision,
-      "04-review-1/output.json" => review_decision
+      "05-review-1/output.json" => review_decision,
+      "06-qa-1/output.json" => qa_decision
     }
   end
 
@@ -56,9 +64,16 @@ RSpec.describe "factory/bin/pr-body" do
       expect(exit_code).to eq(0)
     end
 
-    it "writes pr-body.md inside the 06-pr folder" do
+    it "writes pr-body.md inside the 07-pr folder with all collapsed sections" do
       run
-      expect(File.read(pr_body_path)).to include("## What was wrong")
+      body = File.read(pr_body_path)
+      expect(body).to include(
+        "## What was wrong",
+        "<details><summary>Plan</summary>",
+        "<details><summary>Reviews</summary>",
+        "<details><summary>Automated QA</summary>",
+        "<details><summary>Files changed</summary>"
+      )
     end
   end
 
@@ -112,15 +127,39 @@ RSpec.describe "factory/bin/pr-body" do
   end
 
   context "when a required step file is missing" do
-    let(:run_files) { super().except("01-planner/output.md") }
-    let(:expected_error) { "missing 01-planner/output.md" }
+    shared_examples "rejects incomplete run" do |missing_path, expected_message|
+      let(:run_files) { super().except(missing_path) }
 
-    it "exits with 2" do
-      expect(exit_code).to eq(2)
+      it "exits with 2" do
+        expect(exit_code).to eq(2)
+      end
+
+      it "prints a clear error to stderr" do
+        expect(stderr).to include(expected_message)
+      end
+
+      it "does not write pr-body.md" do
+        run
+        expect(File.exist?(pr_body_path)).to be(false)
+      end
     end
 
-    it "prints the missing file to stderr" do
-      expect(stderr).to include(expected_error)
+    context "when the plan is missing" do
+      include_examples "rejects incomplete run", "01-planner/output.md", "missing 01-planner/output.md"
+    end
+
+    context "when the plan review decision is missing" do
+      include_examples "rejects incomplete run", "02-plan-review-1/output.json", "missing 02-plan-review-<n>/output.json"
+    end
+
+    context "when the code review decision is missing" do
+      include_examples "rejects incomplete run", "05-review-1/output.json", "missing 05-review-<n>/output.json"
+    end
+
+    context "when QA ran but its decision is missing" do
+      before { FileUtils.mkdir_p(File.join(run_dir, "06-qa-1")) }
+
+      include_examples "rejects incomplete run", "06-qa-1/output.json", "missing 06-qa-1/output.json"
     end
   end
 

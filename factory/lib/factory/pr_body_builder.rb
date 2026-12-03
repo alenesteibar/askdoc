@@ -5,18 +5,19 @@ require "open3"
 require "pathname"
 
 module Factory
-  # Assembles 06-pr/pr-body.md from 06-pr/pr-writer.md and the step folders of a run.
+  # Assembles 07-pr/pr-body.md from 07-pr/output.md and the step folders of a run.
   class PrBodyBuilder
     DEFAULT_BASE = "main"
-    PR_DIR = "06-pr"
-    PR_WRITER_FILE = File.join(PR_DIR, "pr-writer.md")
+    PR_DIR = "07-pr"
+    PR_WRITER_FILE = File.join(PR_DIR, "output.md")
     PR_BODY_FILE = File.join(PR_DIR, "pr-body.md")
     PLAN_FILE = File.join("01-planner", "output.md")
     PLAN_REVIEW_DIR_GLOB = "02-plan-review-*"
-    REVIEW_DIR_GLOB = "04-review-*"
-    QA_DIR_GLOB = "05-qa-*"
+    REVIEW_DIR_GLOB = "05-review-*"
+    QA_DIR_GLOB = "06-qa-*"
     DECISION_FILE = "output.json"
     SCREENSHOTS_DIR = "screenshots"
+    PLAYWRIGHT_DIR = "playwright"
     JSON_FENCE_OPENING = "```json\n"
     HEADING_PATTERN = /\A##\s+(.+?)\s*\z/
     FENCE_PATTERN = /\A```/
@@ -171,6 +172,7 @@ module Factory
       parts = [ checks.map { |check| format_qa_check(check) }.join("\n") ]
       screenshots = screenshot_paths(dir)
       parts << format_screenshots(screenshots) if screenshots.any?
+      parts << format_playwright_dir(dir) if playwright_output?(dir)
       details_block("Automated QA", parts.reject(&:empty?).join("\n\n"))
     end
 
@@ -184,6 +186,15 @@ module Factory
 
     def format_screenshots(paths)
       ([ "**Screenshots**" ] + paths.map { |path| "- #{relative_to_root(path)}" }).join("\n")
+    end
+
+    def playwright_output?(qa_dir)
+      playwright_dir = File.join(qa_dir, PLAYWRIGHT_DIR)
+      File.directory?(playwright_dir) && !Dir.empty?(playwright_dir)
+    end
+
+    def format_playwright_dir(qa_dir)
+      "**Playwright output**\n- #{relative_to_root(File.join(qa_dir, PLAYWRIGHT_DIR))}/"
     end
 
     def relative_to_root(path)
@@ -206,7 +217,7 @@ module Factory
       add_error("git diff failed: #{stderr.strip}")
     end
 
-    # Step folders are numbered by round (04-review-1, 04-review-2, ...); the highest round wins.
+    # Step folders are numbered by round (05-review-1, 05-review-2, ...); the highest round wins.
     def latest_step_dir(dir_glob)
       Dir.glob(run_path(dir_glob)).select { |path| File.directory?(path) }.max_by { |path| round_number(path) }
     end
