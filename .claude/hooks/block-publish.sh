@@ -12,7 +12,7 @@ cmd=$(read_command 2>/dev/null) || {
 
 # Block every git push.
 if [[ "$cmd" =~ ${GIT_PREFIX}push([^[:alnum:]_.-]|$) ]]; then
-  echo "BLOCKED: factory-test-run must not push." >&2
+  echo "BLOCKED: factory test skills must not push." >&2
   exit 2
 fi
 
@@ -22,7 +22,7 @@ while [[ "$rest" =~ $GH_PATTERN ]]; do
   delim="${BASH_REMATCH[2]}"
   after="${rest#*"${BASH_REMATCH[0]}"}"
   if [[ "$delim" != [[:blank:]] ]] || [[ ! "$after" =~ ^[[:blank:]]*issue[[:blank:]]+view([^[:alnum:]_.-]|$) ]]; then
-    echo "BLOCKED: factory-test-run only allows 'gh issue view'." >&2
+    echo "BLOCKED: factory test skills only allow 'gh issue view'." >&2
     exit 2
   fi
   rest="$after"

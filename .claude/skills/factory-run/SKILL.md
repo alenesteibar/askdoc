@@ -16,6 +16,7 @@ Coordinate subagents only — never edit application or test code yourself.
 Run `/factory-run` in its own session and `/clear` afterwards, because skill hooks stay active until then.
 
 To try factory changes before merging them, check out their branch and run `/factory-test-run <issue>` instead. It follows this flow from the current branch, but never pushes or opens a PR. Run it in its own session and `/clear` afterwards too.
+Run `/factory-test-cleanup <issue>` afterwards to remove everything the test left behind.
 
 ## Models
 - `planner`: sonnet, explores and proposes.
