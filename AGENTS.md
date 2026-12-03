@@ -84,7 +84,7 @@ RSpec + FactoryBot + Faker (+ Capybara/Selenium for system specs). `.rspec` auto
 
 ## Pull requests
 
-- Follow the plain-language PR format in `.claude/agents/pr-writer.md`: `What was wrong`, `What changes`, `Why this way` (under 150 words combined, describing behaviour rather than files), optional `Technical notes` and `Worth improving later`, and numbered `QA` steps.
+- Follow the plain-language PR format in `.claude/agents/pr-writer.md`: `What was wrong`, `What changes`, `Why this way` (under 150 words combined, describing behaviour rather than files; use short bullets when a section covers more than one distinct topic), optional `Technical notes` and `Worth improving later`, and numbered `QA` steps.
 - Put file lists and detailed technical artefacts in collapsed `<details>` blocks below (or assemble the body with `factory/bin/pr-body <run folder> [base]` when applicable).
 - Never merge a PR automatically.
 

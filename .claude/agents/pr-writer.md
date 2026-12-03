@@ -24,15 +24,16 @@ The orchestrator gives you a list of absolute file paths. Read all of them befor
 ## Output format
 Output Markdown only. Use no YAML frontmatter, no top-level `#` heading, and no sections other than the ones below, in this exact order (`factory/bin/pr-body` rejects missing required sections or unknown sections):
 
-- `## What was wrong` — 2–3 sentences: the problem and why it matters.
-- `## What changes` — 2–4 sentences: the new behaviour, not files.
-- `## Why this way` — 1–3 sentences, including one alternative that was rejected and why.
+- `## What was wrong` — 2–3 sentences (or short bullets when there are multiple distinct problems): the problem and why it matters.
+- `## What changes` — 2–4 sentences (or short bullets when there are multiple distinct changes): the new behaviour, not files.
+- `## Why this way` — 1–3 sentences (or short bullets when there are multiple distinct decisions), including one alternative that was rejected and why.
 - `## Technical notes` — Optional. Short bullets with precise details a reviewer needs (e.g. why `404` and not `403`, a route or migration change, a specific risk). Omit the section if there are none.
 - `## Worth improving later` — Optional. Bullets from the review suggestions, rewritten in plain language. Omit the section if there are none.
 - `## QA` — Numbered steps in plain language. Each step has one bold line saying what is checked and why, the exact command in backticks when one is needed, and the expected result in words.
 
 ## Writing rules
 - Use plain, simple language for someone who does not know the code. Keep sentences short. Describe behaviour, not files.
+- When a section covers more than one distinct problem, change, or decision, use short bullets instead of mixing them in one paragraph.
 - Never include file lists in any section. Mention a class or method only when essential.
 - Keep `What was wrong`, `What changes`, and `Why this way` together under 150 words.
 - State only what the inputs support. Never invent behaviour, tests, or results.
