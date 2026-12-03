@@ -27,6 +27,7 @@ Run `/factory-test-cleanup <issue>` afterwards to remove everything the test lef
 - `implementer`: sonnet, most tokens, efficient coder.
 - `reviewer`: opus, last check before QA.
 - `qa`: sonnet, live verification against localhost.
+- `pr-writer`: sonnet, writes the plain-language PR description.
 
 ## Validating subagent outputs
 Every planner, plan-reviewer, reviewer and qa response is markdown analysis followed by exactly one ```json block at the end. It goes through the validator. Never decide by reading the response yourself.
@@ -148,15 +149,22 @@ If the decision is `FAIL`, go back to step 3 with the checks in `qa-<n>.json` wi
 
 ## 7. Push and open PR
 When the QA decision is `PASS`, or QA mode is `none`:
-- Push the branch to `origin`.
-- Write the PR body to `.factory/runs/<issue>/pr-body.md` and open the pull request with `gh pr create --body-file .factory/runs/<issue>/pr-body.md` (the guard blocks the word `gh` anywhere else in the command, so never pass the body inline). The body contains:
-  - `Fixes #<issue>`
-  - Short summary of changes
-  - The `suggestion` issues from the final `review-<n>.json` (if any), one bullet each as `location - problem`
-  - A collapsible `<details><summary>Plan</summary>` section with the final plan (without its ```json block) and the issues from the final `plan-review-<n>.json` as bullets `location - problem`, placed above `## QA`
-  - If QA ran, a collapsible `<details><summary>Automated QA</summary>` section with one bullet per check from the final `qa-<n>.json` (`id | name | expected | actual`) and the files in `.factory/runs/<issue>/screenshots/` (if any), placed above `## QA`
-  - A `## QA` section with exact manual verification commands and expected results
-- **NEVER** merge the PR.
+1. Invoke a fresh `pr-writer` subagent with:
+   - The issue title and body
+   - The final plan (`.factory/runs/<issue>/plan.md`)
+   - The output of `git diff "$(cat .factory/runs/<issue>/base-sha)"...HEAD`
+   - The `suggestion` issues from the final `review-<n>.json`
+   - The final `qa-<n>.json` (if QA ran)
+   - The implementer's final summary and QA notes
+2. Save the `pr-writer` output verbatim to `.factory/runs/<issue>/pr-writer.md`.
+3. Build the PR body:
+   ```bash
+   docker compose exec -T web factory/bin/pr-body .factory/runs/<issue> "$(cat .factory/runs/<issue>/base-sha)"
+   ```
+   If it fails, **stop and report** the error to the user. Open no PR.
+4. Push the branch to `origin`.
+5. Open the pull request with `gh pr create --body-file .factory/runs/<issue>/pr-body.md` (the guard blocks the word `gh` anywhere else in the command, so never pass the body inline).
+6. Never write or edit `pr-body.md` yourself, and **NEVER** merge the PR.
 
 ## 8. Log the run
 Append a short entry to `.factory/runs/<issue>/log.md` recording:

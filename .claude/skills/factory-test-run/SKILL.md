@@ -25,5 +25,5 @@ Read `.claude/skills/factory-run/SKILL.md` and follow it exactly, with only thes
   ```
   Then create the run branch from the current HEAD, named `factory-test/<issue>-<short-name>`, then record `base-sha` as factory-run says. Its diffs then show only the work done during this run.
 - **Run files:** use `.factory/runs/<issue>-test/` everywhere instead of `.factory/runs/<issue>/`.
-- **Step 7:** write the PR body file as usual, but do not push and do not open a PR. Stop and report the path of the PR body file.
+- **Step 7:** run `pr-writer` and `factory/bin/pr-body` to build `.factory/runs/<issue>-test/pr-body.md` as usual, then stop and report its path without pushing or opening a PR.
 - Never push anything and never create, edit or merge PRs.

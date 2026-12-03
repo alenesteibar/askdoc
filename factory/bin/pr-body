@@ -1,0 +1,31 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Usage: factory/bin/pr-body <run folder> [base]
+# Builds <run folder>/pr-body.md from pr-writer.md and the run's artefacts.
+# Exits 0 on success, 2 on invalid arguments or invalid pr-writer output.
+
+require_relative "../lib/factory"
+
+SUCCESS_EXIT_CODE = 0
+INVALID_EXIT_CODE = 2
+OUTPUT_FILE = "pr-body.md"
+USAGE = "usage: factory/bin/pr-body <run folder> [base]"
+
+unless (1..2).cover?(ARGV.size) && File.directory?(ARGV[0])
+  warn USAGE
+  exit INVALID_EXIT_CODE
+end
+
+run_dir, base = ARGV
+result = Factory::PrBodyBuilder.new(run_dir, base: base || Factory::PrBodyBuilder::DEFAULT_BASE).build
+
+unless result.valid?
+  result.errors.each { |error| warn "pr-body: #{error}" }
+  exit INVALID_EXIT_CODE
+end
+
+output_path = File.join(run_dir, OUTPUT_FILE)
+File.write(output_path, result.body)
+puts output_path
+exit SUCCESS_EXIT_CODE
