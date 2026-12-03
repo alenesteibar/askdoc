@@ -37,6 +37,8 @@ module Factory
     ALLOWED_SECTIONS = (REQUIRED_SECTIONS + OPTIONAL_SECTIONS).freeze
 
     NO_ISSUES = "No issues."
+    PLAN_REVIEW_LABEL = "Plan review"
+    CODE_REVIEW_LABEL = "Code review"
 
     Result = Data.define(:body, :errors) do
       def valid? = errors.empty?
@@ -141,11 +143,19 @@ module Factory
       (start ? text[0...start] : text).strip
     end
 
+    # One labelled list per review, each from its final round.
     def reviews_section
-      paths = [ PLAN_REVIEW_DIR_GLOB, REVIEW_DIR_GLOB ].map { |glob| latest_decision_path(glob) }
-      bullets = paths.flat_map { |path| read_review_bullets(path) }
+      lists = [
+        review_list(PLAN_REVIEW_LABEL, PLAN_REVIEW_DIR_GLOB),
+        review_list(CODE_REVIEW_LABEL, REVIEW_DIR_GLOB)
+      ]
+      details_block("Reviews", lists.join("\n\n"))
+    end
+
+    def review_list(label, dir_glob)
+      bullets = read_review_bullets(latest_decision_path(dir_glob))
       content = bullets.empty? ? NO_ISSUES : bullets.join("\n")
-      details_block("Reviews", content)
+      "**#{label}**\n#{content}"
     end
 
     def read_review_bullets(path)

@@ -49,7 +49,7 @@ RSpec.describe Factory::PrBodyBuilder do
       errors: [],
       output: {
         verdict: "CHANGES_REQUESTED",
-        issues: [ { id: "I1", severity: "blocking", location: "criterion 3", problem: "Old blocking issue." } ]
+        issues: [ { id: "I1", severity: "blocking", location: "criterion 3 (All entry points)", problem: "Old blocking issue." } ]
       }
     }
   end
@@ -59,7 +59,7 @@ RSpec.describe Factory::PrBodyBuilder do
       errors: [],
       output: {
         verdict: "APPROVED",
-        issues: [ { id: "I1", severity: "suggestion", location: "criterion 6", problem: "Keep guard simple." } ]
+        issues: [ { id: "I1", severity: "suggestion", location: "criterion 6 (Simplicity)", problem: "Keep guard simple." } ]
       }
     }
   end
@@ -120,8 +120,8 @@ RSpec.describe Factory::PrBodyBuilder do
         "<details><summary>Files changed</summary>"
       ]
     end
-    let(:expected_plan_review_bullet) { "- suggestion | criterion 6 - Keep guard simple." }
-    let(:expected_code_review_bullet) { "- suggestion | spec/requests/users_spec.rb:12 - Inline string." }
+    let(:expected_plan_review_list) { "**Plan review**\n- suggestion | criterion 6 (Simplicity) - Keep guard simple." }
+    let(:expected_code_review_list) { "**Code review**\n- suggestion | spec/requests/users_spec.rb:12 - Inline string." }
     let(:expected_qa_bullet) { "- C1 | http: DELETE another user | true | 404 | 404" }
     let(:expected_screenshot_line) { "- .factory/runs/7/05-qa-1/screenshots/users.png" }
 
@@ -142,12 +142,12 @@ RSpec.describe Factory::PrBodyBuilder do
       expect(result.body).not_to include("Old blocking issue.")
     end
 
-    it "includes the final plan review issue bullet" do
-      expect(result.body).to include(expected_plan_review_bullet)
+    it "lists the final plan review issues under Plan review" do
+      expect(result.body).to include(expected_plan_review_list)
     end
 
-    it "includes the final code review issue bullet" do
-      expect(result.body).to include(expected_code_review_bullet)
+    it "lists the final code review issues under Code review" do
+      expect(result.body).to include(expected_code_review_list)
     end
 
     it "includes the automated QA check bullet" do
@@ -191,6 +191,15 @@ RSpec.describe Factory::PrBodyBuilder do
 
     it "does not include Worth improving later" do
       expect(result.body).not_to include("## Worth improving later")
+    end
+  end
+
+  context "when a review has no issues" do
+    let(:review_1) { { decision: "APPROVED", errors: [], output: { verdict: "APPROVED", issues: [] } } }
+    let(:expected_code_review_list) { "**Code review**\nNo issues." }
+
+    it "says so under Code review" do
+      expect(result.body).to include(expected_code_review_list)
     end
   end
 
