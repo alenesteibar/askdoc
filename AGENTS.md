@@ -44,7 +44,21 @@ bin/importmap audit
 - **Simplicity:** Prefer plain, idiomatic Rails over clever abstractions. Keep comments brief (1–2 lines) and only where non-obvious.
 - **Linting:** Follow `rubocop-rails-omakase` with no project-level overrides. Never pad `=` signs with extra spaces to align neighbouring assignments.
 - **Constants:** Extract magic strings and numbers (headers, error messages, limits, algorithm/claim names) into named constants in the owning class (or base class if shared).
-- **Private methods:** Extract distinct sub-steps into small private methods named after *what* they do, not *how*.
+- **Readability:** Code should read top-down like a list of steps.
+  - **Short methods:** A method does one thing. When it starts mixing steps (parsing, checking, deciding), extract each step into a small private method named after *what* it does, not *how*. An entry-point method should fit in roughly 5–7 lines.
+  - **Intention-revealing names:** Name methods after what they return or check (`extract_decision`, `blocking_issues?`), not after a vague verb (`check`, `process`, `handle`) or a type (`list`, `data`). Predicates end in `?`.
+  - **Consistent verb prefixes:** Inside a class, use one prefix per kind of method so the role is obvious from the name. For example, `require_*` checks a single field and `validate_*` checks a composite or the consistency between fields.
+  - **Readers over raw lookups:** Wrap repeated hash or param lookups in small reader methods (`verdict` instead of `data["verdict"]` repeated across methods).
+  - **Named conditions:** Extract non-trivial boolean expressions into predicate methods (`all_checks_passed?`) instead of repeating them inline.
+  - **Small shared helpers:** When the same tiny pattern appears more than once (building `items[0]` labels, stripping a wrapper), extract it once and give it a name.
+- **Design (SOLID and clean code):** Apply pragmatically. When a principle conflicts with simplicity, simplicity wins: every abstraction must solve a problem that exists today.
+  - **Single responsibility:** One reason to change per class. Controllers handle HTTP, models own data rules, services own one business operation, jobs run one async step. If describing a class needs "and", split it.
+  - **Open/closed:** For several variants of the same behaviour, use a base class with one subclass per variant chosen through a lookup hash (e.g. `Factory::OUTPUT_VALIDATORS`), not a growing `case`/`if` on a type.
+  - **Liskov substitution:** A subclass works anywhere its parent does (same public methods and return types, no new exceptions). Subclasses override private hook methods, not the public API.
+  - **Interface segregation:** Keep each class's public API minimal; everything else is `private`.
+  - **Dependency inversion:** Collaborators that reach the outside world (HTTP/LLM clients, clocks, file system) are passed through the initializer with a sensible default, so specs can swap them instead of stubbing globals.
+  - **Clean code:** Guard clauses over nested conditionals; no boolean flag arguments (write two methods); one level of abstraction per method; remove duplication on the second or third occurrence; more than 3 parameters → keyword arguments or a value object; no dead or commented-out code.
+  - **YAGNI:** No extension points, options or abstractions for hypothetical needs; a single implementation does not need a base class.
 - **Services:** Live in `app/services/` with role-suffix names (`DocumentSearcher`, `CitationBuilder`), file name matching the class.
 - **ActiveJob:**
   - Name jobs `Verb + Noun + Job` (e.g. `ChunkDocumentJob`, `SummarizeDocumentJob`).
