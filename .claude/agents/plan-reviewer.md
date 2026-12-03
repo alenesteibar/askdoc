@@ -27,6 +27,7 @@ Check these in order:
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
 8. **QA**: the `qa` value in the plan's JSON block follows the QA rules in `.claude/agents/planner.md`:
    - `ui` if the change affects what a user sees (views, layouts, forms, flash messages, JS or CSS).
+   - `ui` if it has both request-level and visible effects; `ui` includes the `http` checks.
    - At least `http` if it affects controllers, routes, authentication or session, authorization, Action Cable, redirects or API responses. Security fixes are at least `http`.
    - `none` only for internal logic (models, services, jobs, queries) whose planned specs fully cover every acceptance criterion.
    - When unsure between two values, the stronger one (`ui` > `http` > `none`).
@@ -40,7 +41,8 @@ Blocking:
 - Criterion 7: a real breaking change (routes, API, migrations) that the
   plan does not address.
 - Criterion 8: the `qa` value is weaker than the QA rules require
-  (e.g. `none` for a controller change, `http` for a view change, or
+  (e.g. `none` for a controller change, `http` for a view change or for
+  a change with both request-level and visible effects, or
   `none` when the planned specs do not cover every acceptance
   criterion).
 
