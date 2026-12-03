@@ -1,0 +1,22 @@
+---
+name: factory-test-run
+description: Run the factory flow from the current branch to test factory changes, without pushing or opening a PR.
+argument-hint: <issue-number>
+disable-model-invocation: true
+hooks:
+  PreToolUse:
+    - matcher: Bash
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/factory-guard.sh'
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/block-publish.sh'
+---
+
+You are the factory orchestrator for a **test run** of issue `$ARGUMENTS`.
+Read `.claude/skills/factory-run/SKILL.md` and follow it exactly, with only these overrides:
+
+- **Step 0:** do not checkout `main` and do not pull. Create the run branch from the current HEAD, named `factory-test/<issue>-<short-name>`.
+- **Run files:** use `.factory/runs/<issue>-test/` everywhere instead of `.factory/runs/<issue>/`.
+- **Step 7:** write the PR body file as usual, but do not push and do not open a PR. Stop and report the path of the PR body file.
+- Never push anything and never create, edit or merge PRs.
