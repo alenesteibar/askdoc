@@ -1,7 +1,11 @@
 # frozen_string_literal: true
 
 class ConversationsController < ApplicationController
+  include QuestionQuotaChecks
+
   before_action :authenticate_user!
+  before_action :check_processed_documents, only: [ :create ]
+  before_action :check_daily_question_limit, only: [ :create ]
   before_action :set_conversation, only: [ :show, :destroy ]
 
   def index
@@ -36,6 +40,11 @@ class ConversationsController < ApplicationController
 
   def set_conversation
     @conversation = current_user.conversations.find(params[:id])
+  end
+
+  def render_quota_blocked(alert, status)
+    flash.now[:alert] = alert
+    render :new, status: status
   end
 
   def message_params
