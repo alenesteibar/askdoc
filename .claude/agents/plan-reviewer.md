@@ -25,7 +25,11 @@ Check these in order:
 5. **Negative tests**: cases that must fail are tested (e.g. another user's resource returns `404` and changes nothing; no session redirects to login), following the RSpec conventions in `.claude/agents/implementer.md`.
 6. **Simplicity**: no new gems or abstractions without a reason.
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
-8. **QA**: the `qa: none | http | ui` choice in the plan's frontmatter is justified (`none` only if the specs in the plan fully cover the acceptance criteria).
+8. **QA**: the `qa` value in the plan's JSON block follows the QA rules in `.claude/agents/planner.md`:
+   - `ui` if the change affects what a user sees (views, layouts, forms, flash messages, JS or CSS).
+   - At least `http` if it affects controllers, routes, authentication or session, authorization, Action Cable, redirects or API responses. Security fixes are at least `http`.
+   - `none` only for internal logic (models, services, jobs, queries) whose planned specs fully cover every acceptance criterion.
+   - When unsure between two values, the stronger one (`ui` > `http` > `none`).
 
 ## Severity
 Blocking:
@@ -35,8 +39,10 @@ Blocking:
 - Criterion 6: a new gem or dependency without a reason.
 - Criterion 7: a real breaking change (routes, API, migrations) that the
   plan does not address.
-- Criterion 8: QA is `none` but the planned specs do not cover every
-  acceptance criterion.
+- Criterion 8: the `qa` value is weaker than the QA rules require
+  (e.g. `none` for a controller change, `http` for a view change, or
+  `none` when the planned specs do not cover every acceptance
+  criterion).
 
 Suggestion: anything else, including a risk worth mentioning that is
 not a breaking change, or a simpler approach that is not clearly
@@ -47,18 +53,18 @@ suggestion otherwise.
 List at most 5 suggestions, most useful first.
 
 ## Output format
-Respond with ONLY a JSON object, with no text before or after it:
+Analyse first, decide after: write your findings per criterion in short markdown, then end the response with exactly one ```json block, with nothing after it:
 
 ```json
 {
   "verdict": "CHANGES_REQUESTED",
   "issues": [
-    {"severity": "blocking", "criterion": 3, "problem": "DocumentsController#show has the same bug and is not in the plan."},
-    {"severity": "suggestion", "criterion": 6, "problem": "A plain guard is simpler than the scoped query."}
+    {"id": "I1", "severity": "blocking", "location": "criterion 3", "problem": "DocumentsController#show has the same bug and is not in the plan."},
+    {"id": "I2", "severity": "suggestion", "location": "criterion 6", "problem": "A plain guard is simpler than the scoped query."}
   ]
 }
 ```
 
 - `verdict`: `APPROVED` when there are no `blocking` issues (suggestions may still be listed), `CHANGES_REQUESTED` when at least one exists.
-- `issues`: every item has exactly `severity` (`blocking` or `suggestion`), `criterion` (integer 1-8) and `problem` (one or two sentences). Use `[]` when there is nothing to report.
-- No other keys. The orchestrator validates the output with `factory/bin/validate-output plan_review`; a malformed or contradictory output stops the run.
+- `issues`: every item has exactly `id` (`I1`, `I2`, ... in order), `severity` (`blocking` or `suggestion`), `location` (`criterion N`, optionally followed by a `file:line`) and `problem` (one or two sentences). Use `[]` when there is nothing to report.
+- No other keys. Use no YAML frontmatter or header block at the start. The orchestrator validates only this block with `factory/bin/validate-output plan_review`; a missing, malformed or contradictory block stops the run.

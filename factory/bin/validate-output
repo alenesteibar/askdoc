@@ -1,8 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Usage: factory/bin/validate-output <planner|plan_review|review|qa> <file>
-# Prints {"decision": ..., "errors": [...]} and exits 0 = continue, 1 = stop or changes requested, 2 = invalid output.
+# Usage: factory/bin/validate-output <planner|plan_review|review|qa> <file.md>
+# Reads the last ```json block of the agent output, writes {"decision", "errors", "output"} to
+# <file>.json next to it, prints the same JSON and exits 0 = continue, 1 = stop or changes requested,
+# 2 = invalid output.
 
 require "json"
 require_relative "../lib/factory"
@@ -10,7 +12,8 @@ require_relative "../lib/factory"
 PROCEED_EXIT_CODE = 0
 REJECTED_EXIT_CODE = 1
 INVALID_EXIT_CODE = 2
-USAGE = "usage: factory/bin/validate-output <#{Factory::OUTPUT_VALIDATORS.keys.join('|')}> <file>"
+DECISION_EXTENSION = ".json"
+USAGE = "usage: factory/bin/validate-output <#{Factory::OUTPUT_VALIDATORS.keys.join('|')}> <file.md>"
 
 def exit_code_for(result)
   return PROCEED_EXIT_CODE if result.proceed?
@@ -18,13 +21,20 @@ def exit_code_for(result)
   result.valid? ? REJECTED_EXIT_CODE : INVALID_EXIT_CODE
 end
 
+# plan.md -> plan.json; a .json input would be overwritten, so it is rejected below.
+def decision_path_for(path)
+  path.delete_suffix(File.extname(path)) + DECISION_EXTENSION
+end
+
 kind, path = ARGV
 validator = Factory::OUTPUT_VALIDATORS[kind]
-unless ARGV.size == 2 && validator && File.file?(path)
+unless ARGV.size == 2 && validator && File.file?(path) && File.extname(path) != DECISION_EXTENSION
   warn USAGE
   exit INVALID_EXIT_CODE
 end
 
 result = validator.new(File.read(path)).validate
-puts JSON.generate(decision: result.decision, errors: result.errors)
+decision = JSON.pretty_generate(decision: result.decision, errors: result.errors, output: result.output)
+File.write(decision_path_for(path), "#{decision}\n")
+puts decision
 exit exit_code_for(result)

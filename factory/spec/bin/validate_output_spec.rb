@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "json"
+require_relative "../factory_helper"
 require "open3"
 require "tmpdir"
 
@@ -8,17 +8,22 @@ RSpec.describe "factory/bin/validate-output" do
   subject(:run) { Open3.capture3(script_path, *arguments) }
 
   let(:script_path) { File.expand_path("../../bin/validate-output", __dir__) }
-  let(:output_path) { File.join(Dir.mktmpdir, "review-1.json") }
-  let(:arguments) { [ "review", output_path ] }
+  let(:run_dir) { Dir.mktmpdir }
+  let(:output_path) { File.join(run_dir, "review-1.md") }
+  let(:decision_path) { File.join(run_dir, "review-1.json") }
+  let(:kind) { "review" }
+  let(:arguments) { [ kind, output_path ] }
   let(:verdict) { "APPROVED" }
   let(:issues) { [] }
+  let(:blocking) { { id: "I1", severity: "blocking", location: "app/models/user.rb:3", problem: "Bug" } }
   let(:stdout) { JSON.parse(run[0]) }
+  let(:written_decision) { run && JSON.parse(File.read(decision_path)) }
   let(:exit_code) { run[2].exitstatus }
 
-  before { File.write(output_path, JSON.generate(verdict: verdict, issues: issues)) }
+  before { File.write(output_path, agent_output({ verdict: verdict, issues: issues })) }
 
   context "when the output lets the factory continue" do
-    let(:expected_decision) { { "decision" => "APPROVED", "errors" => [] } }
+    let(:expected_decision) { { "decision" => "APPROVED", "errors" => [], "output" => { "verdict" => "APPROVED", "issues" => [] } } }
 
     it "exits with 0" do
       expect(exit_code).to eq(0)
@@ -27,11 +32,16 @@ RSpec.describe "factory/bin/validate-output" do
     it "prints the decision as JSON" do
       expect(stdout).to eq(expected_decision)
     end
+
+    it "writes the decision to a .json file next to the output" do
+      expect(written_decision).to eq(expected_decision)
+    end
   end
 
-  context "when the output is valid but requests changes" do
+  context "when a plan review is valid but requests changes" do
+    let(:kind) { "plan_review" }
     let(:verdict) { "CHANGES_REQUESTED" }
-    let(:issues) { [ { severity: "blocking", location: "app/models/user.rb:3", problem: "Bug" } ] }
+    let(:issues) { [ blocking.merge(location: "criterion 3") ] }
 
     it "exits with 1" do
       expect(exit_code).to eq(1)
@@ -39,20 +49,28 @@ RSpec.describe "factory/bin/validate-output" do
   end
 
   context "when the output is invalid" do
-    let(:issues) { [ { severity: "blocking", location: "app/models/user.rb:3", problem: "Bug" } ] }
-    let(:expected_decision) { "INVALID" }
+    let(:issues) { [ blocking ] }
+    let(:expected_decision) { { "decision" => "INVALID", "output" => nil } }
 
     it "exits with 2" do
       expect(exit_code).to eq(2)
     end
 
-    it "prints the INVALID decision" do
-      expect(stdout).to include("decision" => expected_decision)
+    it "writes the INVALID decision without the output" do
+      expect(written_decision).to include(expected_decision)
+    end
+  end
+
+  context "when the file is already a .json file" do
+    let(:output_path) { File.join(run_dir, "review-1.json") }
+
+    it "exits with 2" do
+      expect(exit_code).to eq(2)
     end
   end
 
   context "when the file does not exist" do
-    let(:arguments) { [ "review", "missing.json" ] }
+    let(:arguments) { [ kind, "missing.md" ] }
 
     it "exits with 2" do
       expect(exit_code).to eq(2)
@@ -60,7 +78,7 @@ RSpec.describe "factory/bin/validate-output" do
   end
 
   context "when the kind is unknown" do
-    let(:arguments) { [ "implementer", output_path ] }
+    let(:kind) { "implementer" }
 
     it "exits with 2" do
       expect(exit_code).to eq(2)

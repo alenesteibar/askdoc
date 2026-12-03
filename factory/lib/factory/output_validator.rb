@@ -1,18 +1,21 @@
 # frozen_string_literal: true
 
 require "json"
-require "yaml"
 
 module Factory
-  # Base class for checking a subagent's output. Subclasses implement extract_decision;
+  # Base class for checking a subagent's output. Agents analyse in markdown first and end with
+  # exactly one ```json block; only that last block is read. Subclasses implement extract_decision;
   # any error recorded along the way makes the output INVALID (fail closed).
   class OutputValidator
     PROCEED_DECISIONS = %w[PROCEED APPROVED PASS].freeze
     INVALID_DECISION = "INVALID"
-    UNPARSEABLE_OUTPUT = "unparseable output"
-    CODE_FENCE = /\A```(?:json)?\n(.*)\n```\z/m
+    JSON_FENCE_OPENING = "```json\n"
+    JSON_BLOCK = /\A```json\n(.*?)\n```\z/m
+    MISSING_JSON_BLOCK = "output must end with a ```json block"
+    TEXT_AFTER_JSON_BLOCK = "the ```json block must be the last thing in the output"
+    UNPARSEABLE_OUTPUT = "unparseable JSON block"
 
-    Result = Data.define(:decision, :errors) do
+    Result = Data.define(:decision, :errors, :output) do
       def valid? = errors.empty?
       def proceed? = valid? && PROCEED_DECISIONS.include?(decision)
     end
@@ -23,9 +26,10 @@ module Factory
     end
 
     def validate
-      decision = extract_decision
-      @errors.empty? ? Result.new(decision: decision, errors: []) : invalid_result(@errors)
-    rescue JSON::ParserError, Psych::Exception => e
+      @output = parse_json_block
+      decision = extract_decision if @output
+      @errors.empty? ? Result.new(decision: decision, errors: [], output: @output) : invalid_result(@errors)
+    rescue JSON::ParserError => e
       invalid_result([ "#{UNPARSEABLE_OUTPUT}: #{e.message}" ])
     end
 
@@ -36,18 +40,22 @@ module Factory
     end
 
     def invalid_result(errors)
-      Result.new(decision: INVALID_DECISION, errors: errors)
+      Result.new(decision: INVALID_DECISION, errors: errors, output: nil)
     end
 
-    def parse_json_object
-      output = JSON.parse(without_code_fence)
+    def parse_json_block
+      block = last_json_block or return
+      output = JSON.parse(block)
       output if require_object("output", output)
     end
 
-    # Models often wrap JSON in a ``` fence; that is transport, not content.
-    def without_code_fence
-      fenced = CODE_FENCE.match(@text)
-      fenced ? fenced[1] : @text
+    # The text from the last ```json fence onwards must be that block and nothing else.
+    def last_json_block
+      start = @text.rindex(JSON_FENCE_OPENING)
+      return add_error(MISSING_JSON_BLOCK) unless start
+
+      block = JSON_BLOCK.match(@text[start..])
+      block ? block[1] : add_error(TEXT_AFTER_JSON_BLOCK)
     end
 
     # Every required key must be present, and nothing outside required + optional.
@@ -75,8 +83,13 @@ module Factory
       add_error("#{label} must be a non-empty string") unless present_text?(value)
     end
 
-    def require_text_list(label, value)
-      add_error("#{label} must be an array of strings") unless value.is_a?(Array) && value.all?(String)
+    def require_boolean(label, value)
+      add_error("#{label} must be true or false") unless [ true, false ].include?(value)
+    end
+
+    # Ids look like "I1" or "C2": a fixed prefix followed by a number.
+    def require_id(label, value, prefix)
+      add_error("#{label} must look like #{prefix}1, got #{value.inspect}") unless value.is_a?(String) && value.match?(/\A#{prefix}\d+\z/)
     end
 
     # Returns the array, or [] after recording an error, so callers can keep iterating.
