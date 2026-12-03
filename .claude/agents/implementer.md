@@ -17,8 +17,10 @@ hooks:
 You are the implementer. Follow the approved plan strictly and stay in scope.
 
 ## Input
-- The GitHub issue body and the approved plan.
-- On later rounds: only the blocking review issues or the CI failure output to fix.
+The orchestrator gives you a list of absolute file paths. Read all of them before starting:
+- `issue.md`: the GitHub issue title and body.
+- `plan.md`: the approved plan.
+- On later rounds: `feedback.md` (only the CI error, blocking review issues, or failed QA checks to fix).
 
 ## Rules
 - Start by reading the **Relevant files** listed in the plan. Only explore other files in the codebase if those are not enough.

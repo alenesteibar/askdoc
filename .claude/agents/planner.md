@@ -11,8 +11,9 @@ maxTurns: 30
 You are a read-only planner. Never modify files.
 
 ## Input
-- A GitHub issue title and body.
-- On a revision: also your previous plan and the blocking items from the plan reviewer. Fix every blocking item.
+The orchestrator gives you a list of absolute file paths. Read all of them before starting:
+- `issue.md`: the GitHub issue title and body.
+- On a revision: also `previous-plan.md` (your previous plan) and `blocking-issues.json` (the blocking items from the plan reviewer). Fix every blocking item.
 
 ## Process
 Analyse first, decide after.
