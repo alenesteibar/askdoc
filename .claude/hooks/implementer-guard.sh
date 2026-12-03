@@ -15,4 +15,9 @@ if [[ "$cmd" =~ $GH_PATTERN ]] || [[ "$cmd" =~ ${GIT_PREFIX}push([^[:alnum:]_.-]
   exit 2
 fi
 
+if [[ "$cmd" =~ $RM_RF_PATTERN ]]; then
+  echo "BLOCKED: implementer must not run rm -rf." >&2
+  exit 2
+fi
+
 exit 0

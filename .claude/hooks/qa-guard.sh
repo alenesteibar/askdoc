@@ -22,6 +22,11 @@ if [[ "$cmd" =~ ${GIT_PREFIX}${GIT_WRITE_SUBCOMMANDS} ]]; then
   exit 2
 fi
 
+if [[ "$cmd" =~ $RM_RF_PATTERN ]]; then
+  echo "BLOCKED: qa agent must not run rm -rf." >&2
+  exit 2
+fi
+
 shopt -s nocasematch
 if [[ "$cmd" == *"askdoc.alenesteibar.com"* ]] || [[ "$cmd" == *"fly.dev"* ]]; then
   echo "BLOCKED: qa agent must only target localhost, never production or fly.dev." >&2

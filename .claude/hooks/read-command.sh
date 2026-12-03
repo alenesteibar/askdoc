@@ -11,5 +11,7 @@ read_command() {
 
 # `gh` anywhere it can start a command: new line, $(...), backticks, env gh, /usr/bin/gh.
 GH_PATTERN='(^|[^[:alnum:]_.-])gh([^[:alnum:]_.-]|$)'
+# `rm` with recursive and force flags in any order (-rf, -fr, -Rf, -r -f, --recursive --force).
+RM_RF_PATTERN='(^|[^[:alnum:]_.-])rm[[:space:]]+.*(-[a-zA-Z]*[rR][a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*[rR]|--recursive.*--force|--force.*--recursive|-[rR][[:space:]]+-f|-f[[:space:]]+-[rR])'
 # `git` followed by optional global flags (e.g. -C . or -c k=v) before the subcommand.
 GIT_PREFIX='(^|[^[:alnum:]_.-])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+'

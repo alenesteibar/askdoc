@@ -12,8 +12,6 @@ hooks:
       hooks:
         - type: command
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/implementer-guard.sh'
-        - type: command
-          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/factory-guard.sh'
 ---
 
 You are the implementer. Follow the approved plan strictly and stay in scope.
