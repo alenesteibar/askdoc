@@ -328,8 +328,8 @@ RSpec.describe "Claude factory PreToolUse hooks" do
     end
   end
 
-  describe ".claude/hooks/block-implementer-push-and-gh.sh" do
-    let(:source_script_path) { File.expand_path("../../.claude/hooks/block-implementer-push-and-gh.sh", __dir__) }
+  describe ".claude/hooks/implementer-guard.sh" do
+    let(:source_script_path) { File.expand_path("../../.claude/hooks/implementer-guard.sh", __dir__) }
     let(:script_path) { source_script_path }
 
     it_behaves_like "a fail-closed hook"
