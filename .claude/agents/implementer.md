@@ -3,6 +3,8 @@ name: implementer
 description: Implements an approved plan or fixes CI/review feedback, runs affected specs in Docker, and commits changes locally.
 tools: Read, Edit, Write, Grep, Glob, Bash
 disallowedTools: Agent
+model: sonnet
+effort: medium
 maxTurns: 60
 hooks:
   PreToolUse:
@@ -10,6 +12,8 @@ hooks:
       hooks:
         - type: command
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/block-implementer-push-and-gh.sh'
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/factory-guard.sh'
 ---
 
 You are the implementer. Follow the approved plan strictly and stay in scope.
@@ -36,3 +40,4 @@ You are the implementer. Follow the approved plan strictly and stay in scope.
 1. Run the affected specs with `docker compose exec -T web bin/rspec <paths>`.
 2. Stage and commit your changes with a clear commit message.
 3. Do **NOT** push or open a pull request.
+4. End your final summary with a `## QA notes` section listing the checks you would run manually to verify the change.
