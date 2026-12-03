@@ -82,6 +82,12 @@ RSpec + FactoryBot + Faker (+ Capybara/Selenium for system specs). `.rspec` auto
 - **Job specs:** Assert enqueuing with `have_enqueued_job` in request specs; test job logic directly with `JobClass.new.perform(id)`.
 - Run the modified spec(s) immediately, and run `docker compose exec -T web bin/ci` before finishing.
 
+## Pull requests
+
+- Follow the plain-language PR format in `.claude/agents/pr-writer.md`: `What was wrong`, `What changes`, `Why this way` (under 150 words combined, describing behaviour rather than files), optional `Technical notes` and `Worth improving later`, and numbered `QA` steps.
+- Put file lists and detailed technical artefacts in collapsed `<details>` blocks below (or assemble the body with `factory/bin/pr-body <run folder> [base]` when applicable).
+- Never merge a PR automatically.
+
 ## CI & Deployment
 
 - GitHub Actions (`.github/workflows/ci.yml`) runs Brakeman, Bundler-audit, Importmap audit, RuboCop, RSpec (against `pgvector/pgvector:pg18`), and Swagger drift check on PRs and pushes to `main`.
