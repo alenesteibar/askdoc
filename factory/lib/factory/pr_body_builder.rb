@@ -11,6 +11,7 @@ module Factory
     PR_DIR = "07-pr"
     PR_WRITER_FILE = File.join(PR_DIR, "output.md")
     PR_BODY_FILE = File.join(PR_DIR, "pr-body.md")
+    PROTECTED_PATHS_FILE = File.join(PR_DIR, "protected-paths.txt")
     PLAN_FILE = File.join("01-planner", "output.md")
     PLAN_REVIEW_DIR_GLOB = "02-plan-review-*"
     REVIEW_DIR_GLOB = "05-review-*"
@@ -126,12 +127,24 @@ module Factory
 
     def assemble_sections
       [
+        protected_paths_warning,
         pr_writer_text,
         plan_section,
         reviews_section,
         qa_section,
         files_changed_section
       ].compact
+    end
+
+    def protected_paths_warning
+      path = run_path(PROTECTED_PATHS_FILE)
+      return unless File.file?(path)
+
+      files = File.read(path).lines.map(&:strip).reject(&:empty?)
+      return if files.empty?
+
+      bullets = files.map { |file| "- `#{file}`" }.join("\n")
+      "> [!WARNING]\n> **Protected paths changed** (`factory:allow-protected`):\n#{bullets.gsub(/^/, '> ')}"
     end
 
     def plan_section

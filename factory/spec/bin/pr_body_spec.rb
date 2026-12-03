@@ -178,4 +178,14 @@ RSpec.describe "factory/bin/pr-body" do
       expect(exit_code).to eq(2)
     end
   end
+
+  context "when 07-pr/protected-paths.txt lists protected files" do
+    let(:run_files) { super().merge("07-pr/protected-paths.txt" => "Gemfile\n") }
+
+    it "prepends a warning block to pr-body.md" do
+      expect(exit_code).to eq(0)
+      expect(File.read(pr_body_path)).to start_with("> [!WARNING]\n")
+      expect(File.read(pr_body_path)).to include("- `Gemfile`")
+    end
+  end
 end

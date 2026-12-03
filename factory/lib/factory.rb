@@ -5,6 +5,7 @@ require_relative "factory/planner_output_validator"
 require_relative "factory/review_output_validator"
 require_relative "factory/qa_output_validator"
 require_relative "factory/pr_body_builder"
+require_relative "factory/protected_paths_checker"
 
 module Factory
   # Maps the kind the orchestrator passes on the command line to its validator.
