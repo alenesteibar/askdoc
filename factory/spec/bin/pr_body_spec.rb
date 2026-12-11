@@ -9,7 +9,8 @@ RSpec.describe "factory/bin/pr-body" do
   subject(:run) { Open3.capture3(script_path, *arguments) }
 
   let(:script_path) { File.expand_path("../../bin/pr-body", __dir__) }
-  let(:run_dir) { Dir.mktmpdir }
+  let(:root) { Dir.mktmpdir }
+  let(:run_dir) { File.join(root, "7") }
   let(:pr_body_path) { File.join(run_dir, "07-pr", "pr-body.md") }
   let(:arguments) { [ run_dir, "HEAD" ] }
   let(:pr_writer_content) do
@@ -57,7 +58,7 @@ RSpec.describe "factory/bin/pr-body" do
     end
   end
 
-  after { FileUtils.rm_rf(run_dir) }
+  after { FileUtils.rm_rf(root) }
 
   context "when the pr-writer output is valid" do
     it "exits with 0" do

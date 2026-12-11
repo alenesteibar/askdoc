@@ -23,6 +23,8 @@ module Factory
     HEADING_PATTERN = /\A##\s+(.+?)\s*\z/
     FENCE_PATTERN = /\A```/
     ROUND_NUMBER_PATTERN = /-(\d+)\z/
+    # Run folders are named after the issue: .factory/runs/210 or .factory/runs/210-test.
+    ISSUE_NUMBER_PATTERN = /\A(\d+)(-test)?\z/
 
     REQUIRED_SECTIONS = [
       "What was wrong",
@@ -68,11 +70,22 @@ module Factory
 
     # Every file the body needs must exist before anything is assembled.
     def require_run_files
+      require_issue_number
       require_file(PR_WRITER_FILE)
       require_file(PLAN_FILE)
       require_decision(PLAN_REVIEW_DIR_GLOB)
       require_decision(REVIEW_DIR_GLOB)
       require_qa_decision
+    end
+
+    def require_issue_number
+      return if issue_number
+
+      add_error("run folder name must be the issue number: #{@run_dir}")
+    end
+
+    def issue_number
+      File.basename(@run_dir)[ISSUE_NUMBER_PATTERN, 1]
     end
 
     def require_file(relative_path)
@@ -132,8 +145,14 @@ module Factory
         plan_section,
         reviews_section,
         qa_section,
-        files_changed_section
+        files_changed_section,
+        closing_line
       ].compact
+    end
+
+    # GitHub links the PR to the issue and closes it on merge.
+    def closing_line
+      "Closes ##{issue_number}"
     end
 
     def protected_paths_warning
