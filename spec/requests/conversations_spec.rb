@@ -7,6 +7,7 @@ RSpec.describe "Conversations", type: :request do
   let(:user) { create(:user, password: password) }
   let(:other_user) { create(:user, password: password) }
   let(:conversation) { create(:conversation, user: user) }
+  let!(:document) { create(:document, user: user, status: :processed) }
   let(:valid_params) { { message: { content: "What is the remote work policy?" } } }
   let(:invalid_params) { { message: { content: "" } } }
 
@@ -113,6 +114,65 @@ RSpec.describe "Conversations", type: :request do
       it "returns unprocessable entity" do
         post conversations_path, params: invalid_params
         expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+
+    context "when user has no processed documents" do
+      let(:document) { create(:document, user: user, status: :pending) }
+
+      it "returns conflict" do
+        post conversations_path, params: valid_params
+        expect(response).to have_http_status(:conflict)
+      end
+
+      it "does not create a conversation" do
+        expect { post conversations_path, params: valid_params }.not_to change { Conversation.count }
+      end
+
+      it "does not create a message" do
+        expect { post conversations_path, params: valid_params }.not_to change { Message.count }
+      end
+
+      it "does not enqueue AnswerConversationJob" do
+        expect { post conversations_path, params: valid_params }.not_to have_enqueued_job(AnswerConversationJob)
+      end
+
+      it "does not enqueue GenerateConversationTitleJob" do
+        expect { post conversations_path, params: valid_params }.not_to have_enqueued_job(GenerateConversationTitleJob)
+      end
+    end
+
+    context "when some documents are pending but one is processed" do
+      before { create(:document, user: user, status: :pending) }
+
+      it "redirects to the new conversation" do
+        post conversations_path, params: valid_params
+        expect(response).to redirect_to(conversation_path(user.conversations.last))
+      end
+    end
+
+    context "when the daily question limit is exceeded" do
+      before { create_list(:message, Message::DAILY_QUESTION_LIMIT, conversation: conversation, role: "user") }
+
+      it "returns too many requests" do
+        post conversations_path, params: valid_params
+        expect(response).to have_http_status(:too_many_requests)
+      end
+
+      it "does not create a conversation" do
+        expect { post conversations_path, params: valid_params }.not_to change { Conversation.count }
+      end
+
+      it "does not create a message" do
+        expect { post conversations_path, params: valid_params }.not_to change { Message.count }
+      end
+
+      it "does not enqueue AnswerConversationJob" do
+        expect { post conversations_path, params: valid_params }.not_to have_enqueued_job(AnswerConversationJob)
+      end
+
+      it "does not enqueue GenerateConversationTitleJob" do
+        expect { post conversations_path, params: valid_params }.not_to have_enqueued_job(GenerateConversationTitleJob)
       end
     end
 
