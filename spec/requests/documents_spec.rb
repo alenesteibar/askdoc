@@ -250,10 +250,10 @@ RSpec.describe "Documents", type: :request do
         }.to have_enqueued_job(ChunkDocumentJob).with(document.id)
       end
 
-      it "enqueues SummarizeDocumentJob" do
+      it "does not enqueue SummarizeDocumentJob" do
         expect {
           patch user_document_path(user, document), params: file_params
-        }.to have_enqueued_job(SummarizeDocumentJob).with(document.id)
+        }.not_to have_enqueued_job(SummarizeDocumentJob)
       end
     end
   end
