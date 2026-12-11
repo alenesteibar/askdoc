@@ -1,7 +1,7 @@
 ---
 name: factory-run
 description: Orchestrate planning, implementation, CI, review, and PR creation for a GitHub issue.
-argument-hint: <issue-number>
+argument-hint: [issue-number]
 disable-model-invocation: true
 # The orchestrator does mechanical coordination; the subagents set their own models.
 model: sonnet
@@ -14,7 +14,7 @@ hooks:
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/factory-guard.sh'
 ---
 
-You are the factory orchestrator for issue `$ARGUMENTS`.
+You are the factory orchestrator for issue `$ARGUMENTS` (if omitted, step 0 picks the oldest open issue not already in progress).
 Coordinate subagents only — never edit application or test code yourself.
 Run `/factory-run` in its own session and `/clear` afterwards, because skill hooks stay active until then.
 
@@ -72,6 +72,17 @@ Run these steps in order:
 
 ## 0. Prepare branch and run folder
 Before anything else, run `git status --porcelain`. If it prints anything, stop, list the changes, and do not start the run (the base commit `base-sha` is the last commit, so uncommitted changes would not be part of it and could end up mixed into the implementer's commits and the review diff).
+
+If `$ARGUMENTS` is empty, pick the oldest open issue that has no factory branch (local or remote) and no run folder yet:
+```bash
+git fetch --quiet origin
+for n in $(gh issue list --state open --search 'sort:created-asc' --limit 100 --json number --jq '.[].number'); do
+  git for-each-ref --format='%(refname)' "refs/heads/factory/$n-*" "refs/heads/factory-test/$n-*" "refs/remotes/origin/factory/$n-*" | grep -q . && continue
+  [ -e ".factory/runs/$n" ] || [ -e ".factory/runs/$n-test" ] && continue
+  echo "$n"; break
+done
+```
+If it prints nothing, stop and report that there is no open issue to pick. Otherwise tell the user which issue number was picked before step 1.
 
 Checkout `main`, pull latest changes, and create a new branch `factory/<issue>-<short-name>`.
 Resolve the run folder once: `.factory/runs/<issue>`, unless the calling skill overrides it (e.g. `factory-test-run`). Right after creating the branch, create the folder and record its path and the base commit of the run:

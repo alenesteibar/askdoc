@@ -10,13 +10,18 @@ cmd=$(read_command 2>/dev/null) || {
   exit 2
 }
 
-# Allow only `gh issue view` and `gh pr create`; block every other `gh` command.
+# True when the text after `gh` starts an allowed call.
+allowed_gh_call() {
+  [[ "$1" =~ ^[[:blank:]]*(issue[[:blank:]]+view|pr[[:blank:]]+create)([^[:alnum:]_.-]|$) ]] || issue_number_list "$1"
+}
+
+# Allow only `gh issue view`, `gh issue list --json number`, and `gh pr create`; block every other `gh` command.
 rest="$cmd"
 while [[ "$rest" =~ $GH_PATTERN ]]; do
   delim="${BASH_REMATCH[2]}"
   after="${rest#*"${BASH_REMATCH[0]}"}"
-  if [[ "$delim" != [[:blank:]] ]] || [[ ! "$after" =~ ^[[:blank:]]*(issue[[:blank:]]+view|pr[[:blank:]]+create)([^[:alnum:]_.-]|$) ]]; then
-    echo "BLOCKED: factory-run only allows 'gh issue view' and 'gh pr create'." >&2
+  if [[ "$delim" != [[:blank:]] ]] || ! allowed_gh_call "$after"; then
+    echo "BLOCKED: factory-run only allows 'gh issue view', 'gh issue list --json number', and 'gh pr create'." >&2
     exit 2
   fi
   rest="$after"
