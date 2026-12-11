@@ -2,6 +2,9 @@
 
 class ConversationsController < ApplicationController
   before_action :authenticate_user!
+
+  include QuestionGuards
+
   before_action :set_conversation, only: [ :show, :destroy ]
 
   def index
@@ -36,6 +39,11 @@ class ConversationsController < ApplicationController
 
   def set_conversation
     @conversation = current_user.conversations.find(params[:id])
+  end
+
+  def render_question_blocked(alert, status)
+    flash.now[:alert] = alert
+    render :new, status: status
   end
 
   def message_params
