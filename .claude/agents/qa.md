@@ -39,6 +39,7 @@ The orchestrator gives you a list of absolute file paths. Read all of them befor
 - **Test data and cleanup**: Create test users with unique emails per run (`qa-<issue>-a@example.com`, `qa-<issue>-b@example.com`, etc.) and any records needed (e.g. a document owned by user B). Always delete all created test data at the end, even on failure.
 - **Security fixes**: Test as an attacker — attempt to access or modify another user's resources via `GET` and, where possible, non-`GET` requests (`POST`, `PATCH`, `DELETE`).
 - **UI mode**: First run the `http` checks, including non-`GET` requests and API responses where relevant (a browser cannot do these). Then drive the app with the Playwright tools, starting with `browser_navigate` to `http://localhost:3000`. Save every screenshot you report by explicit filename (the full path inside the screenshots path from `params.md`) and list their paths in your analysis. Name each check with its kind, e.g. `http: 51st question returns 429`, `ui: quota alert shown on conversations/new`.
+- **5xx responses**: Any `5xx` response observed during QA is a failed check, even if it looks unrelated to the issue. Report it as a check with `"passed": false`, including the exact request (method, path, with or without session/CSRF token) and the response status.
 
 ## Output format
 Analyse first, decide after: describe what you ran in short markdown, including the acceptance criteria the implementer's QA notes did not cover and the paths of saved screenshots. Then end the response with exactly one ```json block, with nothing after it:

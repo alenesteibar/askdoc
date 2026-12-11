@@ -15,3 +15,13 @@ GH_PATTERN='(^|[^[:alnum:]_.-])gh([^[:alnum:]_.-]|$)'
 RM_RF_PATTERN='(^|[^[:alnum:]_.-])rm[[:space:]]+.*(-[a-zA-Z]*[rR][a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*[rR]|--recursive.*--force|--force.*--recursive|-[rR][[:space:]]+-f|-f[[:space:]]+-[rR])'
 # `git` followed by optional global flags (e.g. -C . or -c k=v) before the subcommand.
 GIT_PREFIX='(^|[^[:alnum:]_.-])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+'
+
+# True when $1 (the text after `gh`) is a `gh issue list` call that requests only issue numbers,
+# so no titles, bodies or comments reach the orchestrator.
+issue_number_list() {
+  local stops=$';&|\n`)'
+  local call="${1%%[$stops]*}"
+  [[ "$call" =~ ^[[:blank:]]*issue[[:blank:]]+list[[:blank:]] ]] &&
+    [[ "$call" =~ [[:blank:]]--json[[:blank:]=]+number([[:blank:]]|$) ]] &&
+    [[ ! "$call" =~ --json.*--json ]]
+}

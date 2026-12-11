@@ -39,8 +39,8 @@ Blocking:
   without a step and a test, a missing entry point, out of scope,
   missing negative tests).
 - Criterion 6: a new gem or dependency without a reason.
-- Criterion 7: a real breaking change (routes, API, migrations) that the
-  plan does not address.
+- Criterion 7: the plan changes a route, a status code, an API response
+  or a migration without calling it out explicitly in Risks.
 - Criterion 8: the `qa` value is weaker than the QA rules require
   (e.g. `none` for a controller change, `http` for a view change or for
   a change with both request-level and visible effects, or

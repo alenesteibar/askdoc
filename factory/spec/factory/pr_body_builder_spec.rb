@@ -126,9 +126,14 @@ RSpec.describe Factory::PrBodyBuilder do
     let(:expected_qa_bullet) { "- C1 | http: DELETE another user | true | 404 | 404" }
     let(:expected_screenshot_line) { "- .factory/runs/7/06-qa-1/screenshots/users.png" }
     let(:expected_playwright_line) { "- .factory/runs/7/06-qa-1/playwright/" }
+    let(:expected_closing_line) { "\n\nCloses #7\n" }
 
     it "is valid" do
       expect(result).to be_valid
+    end
+
+    it "ends by closing the run's issue" do
+      expect(result.body).to end_with(expected_closing_line)
     end
 
     it "places all sections in order" do
@@ -166,6 +171,24 @@ RSpec.describe Factory::PrBodyBuilder do
 
     it "includes the diff stat in Files changed" do
       expect(result.body).to include(diff_stat.strip)
+    end
+  end
+
+  context "when the run folder is a test run" do
+    let(:run_dir) { File.join(root, ".factory", "runs", "7-test") }
+    let(:expected_closing_line) { "\n\nCloses #7\n" }
+
+    it "closes the issue the run is for" do
+      expect(result.body).to end_with(expected_closing_line)
+    end
+  end
+
+  context "when the run folder name is not an issue number" do
+    let(:run_dir) { File.join(root, ".factory", "runs", "scratch") }
+    let(:expected_error) { "run folder name must be the issue number: #{run_dir}" }
+
+    it "reports the error" do
+      expect(result.errors).to include(expected_error)
     end
   end
 

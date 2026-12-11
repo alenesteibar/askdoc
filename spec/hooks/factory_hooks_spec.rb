@@ -41,6 +41,70 @@ RSpec.describe "Claude factory PreToolUse hooks" do
     end
   end
 
+  shared_examples "a hook that only lists issue numbers" do
+    context "when picking the next issue as factory-run step 0 does" do
+      let(:command) do
+        <<~SH
+          for n in $(gh issue list --state open --search 'sort:created-asc' --limit 100 --json number --jq '.[].number'); do
+            echo "$n"; break
+          done
+        SH
+      end
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when listing issues with titles" do
+      let(:command) { "gh issue list --json number,title" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when listing issue bodies and comments" do
+      let(:command) { "gh issue list --json body,comments" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when listing issues without --json" do
+      let(:command) { "gh issue list" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when repeating --json to request more fields" do
+      let(:command) { "gh issue list --json number --json body" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when a subcommand merely starts with list" do
+      let(:command) { "gh issue listx --json number" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when chaining issue list with a disallowed gh command" do
+      let(:command) { "gh issue list --json number; gh pr merge 1" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+  end
+
   describe ".claude/hooks/factory-guard.sh" do
     let(:source_script_path) { File.expand_path("../../.claude/hooks/factory-guard.sh", __dir__) }
     let(:script_path) { source_script_path }
@@ -302,6 +366,8 @@ RSpec.describe "Claude factory PreToolUse hooks" do
         expect(exit_code).to eq(allowed_exit_code)
       end
     end
+
+    it_behaves_like "a hook that only lists issue numbers"
 
     context "when creating a PR" do
       let(:command) { "gh pr create --title 'Fix bug'" }
@@ -751,6 +817,8 @@ RSpec.describe "Claude factory PreToolUse hooks" do
         expect(exit_code).to eq(allowed_exit_code)
       end
     end
+
+    it_behaves_like "a hook that only lists issue numbers"
 
     context "when running a harmless command" do
       let(:command) { "ls" }
