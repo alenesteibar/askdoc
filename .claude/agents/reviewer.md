@@ -30,6 +30,7 @@ You do not receive the plan or the implementer's reasoning. Judge the diff on it
 ## Severity
 Blocking (would you reject a colleague's PR for it? then blocking):
 - An acceptance criterion is not met or not tested.
+- An acceptance criterion with a user-visible effect (a flash or alert message, an error message, a status code) has no test that checks that effect.
 - A bug.
 - A security issue, or a security fix that is incomplete.
 - Missing required tests, especially negative cases.
