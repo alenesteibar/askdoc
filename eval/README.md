@@ -67,6 +67,7 @@ Supported by the app: `application/pdf`.
 
 | Grade       | Condition                                                         |
 |-------------|-------------------------------------------------------------------|
+| `timeout`   | Answer not complete after 180 s (the run continues)               |
 | `not_found` | Answer starts with "I could not find an answer in your documents."|
 | `correct`   | All `expected` strings present AND no `forbidden` string present  |
 | `wrong`     | Anything else                                                     |
@@ -89,7 +90,7 @@ Each run entry in the JSON output includes:
 
 | Field | Description |
 |-------|-------------|
-| `grade` | `correct`, `not_found`, or `wrong` |
+| `grade` | `correct`, `not_found`, `wrong`, or `timeout` |
 | `recall_at_k` | `true` if all expected strings appear in the top-k retrieved chunks |
 | `retrieved_chunk_ids` | IDs of the chunks returned by `ChunkRetriever` |
 | `chunk_stats` | `count`, `min_length`, `median_length`, `max_length` from the DB for this repetition |
