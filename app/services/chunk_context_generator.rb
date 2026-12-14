@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 class ChunkContextGenerator
-  CONTEXT_MODEL = "claude-haiku-4-5"
   CONTEXT_TEMPERATURE = 0.1
   NEIGHBOR_LIMIT = 300   # chars per neighbor snippet
 
@@ -37,7 +36,7 @@ class ChunkContextGenerator
   private
 
   def build_chat
-    RubyLLM.chat(model: CONTEXT_MODEL)
+    RubyLLM.chat(model: LlmModels::CONTEXT)
       .with_instructions(build_system_prompt)
       .with_temperature(CONTEXT_TEMPERATURE)
   end

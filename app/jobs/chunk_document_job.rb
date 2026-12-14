@@ -32,7 +32,7 @@ class ChunkDocumentJob < ApplicationJob
   private
 
   def embed(chunks)
-    RubyLLM.embed(chunks).vectors
+    RubyLLM.embed(chunks, model: LlmModels::EMBEDDING).vectors
   end
 
   def replace_chunks(document, chunks, embeddings)

@@ -2,10 +2,6 @@
 
 class DocumentSummarizer
   CONTENT_TRUNCATION_LIMIT = 8000
-  SUMMARY_MODEL = "gpt-4.1-mini"
-  # ruby_llm's default Responses protocol sends reasoning.encrypted_content,
-  # which non-reasoning models like gpt-4.1-mini reject with a 400.
-  SUMMARY_PROTOCOL = :chat_completions
   SUMMARY_TEMPERATURE = 0.2
   SUMMARY_UNAVAILABLE = "Could not generate summary"
 
@@ -24,7 +20,7 @@ class DocumentSummarizer
   end
 
   def call
-    RubyLLM.chat(model: SUMMARY_MODEL, protocol: SUMMARY_PROTOCOL)
+    RubyLLM.chat(model: LlmModels::SUMMARY, protocol: LlmModels::OPENAI_CHAT_PROTOCOL)
       .with_instructions(SYSTEM_PROMPT)
       .with_temperature(SUMMARY_TEMPERATURE)
       .ask(@content[0, CONTENT_TRUNCATION_LIMIT])

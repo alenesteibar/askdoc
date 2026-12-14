@@ -13,6 +13,7 @@ RSpec.describe ChunkContextGenerator do
   let(:context_text) { "This excerpt is in Section 8 and covers the notice period." }
   let(:chat)         { instance_double(RubyLLM::Chat) }
   let(:response)     { instance_double(RubyLLM::Message, content: context_text) }
+  let(:model)        { "claude-haiku-4-5" }
 
   before do
     allow(RubyLLM).to receive(:chat).and_return(chat)
@@ -26,8 +27,8 @@ RSpec.describe ChunkContextGenerator do
 
     before { result }
 
-    it "calls RubyLLM.chat with CONTEXT_MODEL" do
-      expect(RubyLLM).to have_received(:chat).with(model: described_class::CONTEXT_MODEL)
+    it "calls RubyLLM.chat with the context model" do
+      expect(RubyLLM).to have_received(:chat).with(model: model)
     end
 
     it "sets the temperature" do

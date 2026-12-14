@@ -45,7 +45,7 @@ class DocumentContextualizer
   end
 
   def embed(chunks)
-    RubyLLM.embed(chunks.map { |chunk| contextualized_text(chunk) }).vectors
+    RubyLLM.embed(chunks.map { |chunk| contextualized_text(chunk) }, model: LlmModels::EMBEDDING).vectors
   end
 
   def contextualized_text(chunk)

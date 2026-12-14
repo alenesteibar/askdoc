@@ -11,11 +11,12 @@ RSpec.describe DocumentContextualizer do
   let(:context_2)  { "Section 4 of the contract; scope." }
   let(:new_vector) { Array.new(1536, 0.5) }
   let(:generator)  { instance_double(ChunkContextGenerator) }
+  let(:embedding_model) { "text-embedding-3-small" }
 
   before do
     allow(ChunkContextGenerator).to receive(:new).and_return(generator)
     allow(generator).to receive(:call).and_return(context_1, context_2)
-    allow(RubyLLM).to receive(:embed) do |texts|
+    allow(RubyLLM).to receive(:embed) do |texts, **|
       instance_double(RubyLLM::Embedding, vectors: texts.map { new_vector })
     end
   end
@@ -41,7 +42,7 @@ RSpec.describe DocumentContextualizer do
 
       it "embeds all contextualized texts in one batched call" do
         expect(RubyLLM).to have_received(:embed)
-          .with([ "#{context_1}\n\n#{chunk1.content}", "#{context_2}\n\n#{chunk2.content}" ]).once
+          .with([ "#{context_1}\n\n#{chunk1.content}", "#{context_2}\n\n#{chunk2.content}" ], model: embedding_model).once
       end
 
       it "updates the embedding for chunk1" do
@@ -101,7 +102,7 @@ RSpec.describe DocumentContextualizer do
       end
 
       it "only embeds the newly contextualized chunk" do
-        expect(RubyLLM).to have_received(:embed).with([ "#{context_1}\n\n#{chunk2.content}" ]).once
+        expect(RubyLLM).to have_received(:embed).with([ "#{context_1}\n\n#{chunk2.content}" ], model: embedding_model).once
       end
     end
 
@@ -130,7 +131,7 @@ RSpec.describe DocumentContextualizer do
       it "leaves the failed chunk out of the embed batch" do
         contextualizer.call
         expect(RubyLLM).to have_received(:embed)
-          .with([ "note 1\n\n#{chunk1.content}", "note 3\n\n#{chunk3.content}" ]).once
+          .with([ "note 1\n\n#{chunk1.content}", "note 3\n\n#{chunk3.content}" ], model: embedding_model).once
       end
 
       it "keeps the failed chunk's embedding" do

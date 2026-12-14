@@ -7,7 +7,7 @@ RSpec.describe ConversationTitleGenerator do
 
   let(:content) { "What is the remote work policy for full-time employees?" }
   let(:title) { "Remote Work Policy for Full-Time Employees" }
-  let(:model) { "claude-haiku-4-5" }
+  let(:model) { "gpt-5.4-nano" }
   let(:temperature) { 0.3 }
   let(:max_input_length) { 500 }
   let(:max_title_length) { 60 }
@@ -36,7 +36,7 @@ RSpec.describe ConversationTitleGenerator do
   end
 
   describe "#call" do
-    it "calls RubyLLM.chat with claude-haiku-4-5" do
+    it "calls RubyLLM.chat with gpt-5.4-nano" do
       generator.call
       expect(RubyLLM).to have_received(:chat).with(model: model)
     end

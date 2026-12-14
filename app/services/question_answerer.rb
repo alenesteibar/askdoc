@@ -83,7 +83,7 @@ class QuestionAnswerer
   end
 
   def build_chat
-    RubyLLM.chat
+    RubyLLM.chat(model: LlmModels::ANSWER)
       .with_instructions(SYSTEM_PROMPT)
       .with_temperature(ANSWER_TEMPERATURE)
   end
