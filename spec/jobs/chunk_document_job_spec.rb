@@ -148,19 +148,7 @@ RSpec.describe ChunkDocumentJob, type: :job do
     end
 
     context "when RubyLLM raises a StandardError" do
-      let(:expected_failure_reason) { "processing_error" }
-
       before { allow(RubyLLM).to receive(:embed).and_raise(StandardError, "embedding failed") }
-
-      it "sets status to failed" do
-        suppress(StandardError) { perform }
-        expect(document.reload.status).to eq("failed")
-      end
-
-      it "sets failure_reason to processing_error" do
-        suppress(StandardError) { perform }
-        expect(document.reload.failure_reason).to eq(expected_failure_reason)
-      end
 
       it "re-raises the error" do
         expect { perform }.to raise_error(StandardError, "embedding failed")
@@ -183,6 +171,7 @@ RSpec.describe ChunkDocumentJob, type: :job do
     let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
     let(:expected_error_message) { "embedding failed" }
     let(:embed_error) { StandardError.new(expected_error_message) }
+    let(:expected_failure_reason) { "processing_error" }
 
     before do
       allow(DocumentTextExtractor).to receive(:new).and_return(instance_double(DocumentTextExtractor, call: "First paragraph."))
@@ -195,9 +184,9 @@ RSpec.describe ChunkDocumentJob, type: :job do
         expect { perform_now }.to have_enqueued_job(described_class)
       end
 
-      it "marks the document as failed" do
+      it "keeps the document processing while a retry is pending" do
         perform_now
-        expect(document.reload.status).to eq("failed")
+        expect(document.reload.status).to eq("processing")
       end
 
       context "when it is the last attempt" do
@@ -206,16 +195,39 @@ RSpec.describe ChunkDocumentJob, type: :job do
         it "re-raises the error" do
           expect { perform_now }.to raise_error(StandardError, expected_error_message)
         end
+
+        it "marks the document failed with processing_error" do
+          suppress(StandardError) { perform_now }
+          expect(document.reload).to have_attributes(status: "failed", failure_reason: expected_failure_reason)
+        end
       end
     end
 
-    context "when a rate limit error is raised after earlier StandardError retries" do
+    context "when a rate limit error is raised" do
       let(:embed_error) { RubyLLM::RateLimitError.new }
 
-      before { job.exception_executions = { standard_error_key => 2, rate_limit_key => 2 } }
+      before { job.exception_executions = { standard_error_key => 2, rate_limit_key => rate_limit_executions } }
 
-      it "uses the rate limit handler and enqueues a retry" do
-        expect { perform_now }.to have_enqueued_job(described_class)
+      context "when retries remain" do
+        let(:rate_limit_executions) { 2 }
+
+        it "enqueues a retry of the job" do
+          expect { perform_now }.to have_enqueued_job(described_class)
+        end
+
+        it "does not mark the document failed" do
+          perform_now
+          expect(document.reload.status).to eq("processing")
+        end
+      end
+
+      context "when it is the last attempt" do
+        let(:rate_limit_executions) { 4 }
+
+        it "marks the document failed with processing_error" do
+          suppress(RubyLLM::RateLimitError) { perform_now }
+          expect(document.reload).to have_attributes(status: "failed", failure_reason: expected_failure_reason)
+        end
       end
     end
 
@@ -228,6 +240,11 @@ RSpec.describe ChunkDocumentJob, type: :job do
 
       it "does not enqueue a retry" do
         expect { perform_now }.not_to have_enqueued_job(described_class)
+      end
+
+      it "marks the document failed with processing_error" do
+        perform_now
+        expect(document.reload).to have_attributes(status: "failed", failure_reason: expected_failure_reason)
       end
     end
   end

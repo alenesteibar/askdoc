@@ -8,6 +8,11 @@ class ChunkDocumentJob < ApplicationJob
   retry_on RubyLLM::RateLimitError, attempts: 5, wait: :polynomially_longer
   discard_on ActiveRecord::RecordNotFound
 
+  # Runs when retries are exhausted, a non-retryable error is raised, or the job is discarded.
+  after_discard do |_job, _error|
+    fail_document
+  end
+
   def perform(document_id)
     document = Document.find_by(id: document_id)
     return if document.nil?
@@ -24,15 +29,16 @@ class ChunkDocumentJob < ApplicationJob
     replace_chunks(document, chunks, embeddings)
     document.processed!
     SummarizeDocumentJob.perform_later(document_id)
-  rescue StandardError
-    document&.mark_failed!(:processing_error)
-    raise
   end
 
   private
 
   def embed(chunks)
     RubyLLM.embed(chunks, model: LlmModels::EMBEDDING).vectors
+  end
+
+  def fail_document
+    Document.find_by(id: arguments.first)&.mark_failed!(:processing_error)
   end
 
   def replace_chunks(document, chunks, embeddings)
