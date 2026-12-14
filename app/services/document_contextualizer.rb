@@ -2,6 +2,8 @@
 
 class DocumentContextualizer
   CONTEXT_SEPARATOR = "\n\n"
+  WINDOW_SIZE = 15
+  WINDOW_FAILED_MESSAGE = "[DocumentContextualizer] window starting at chunk %s (%s chunks) did not return one context per chunk"
 
   def initialize(document)
     @document = document
@@ -18,30 +20,38 @@ class DocumentContextualizer
 
   # Assigns contexts in memory only; nothing is saved until the batch embed succeeds.
   def generate_contexts
-    chunks = @document.document_chunks.order(:position).to_a
-    note = nil # latest non-blank chunk_context seen in the sequence
+    previous_context = nil
 
-    chunks.each_with_index.filter_map do |chunk, i|
-      generated = chunk.chunk_context.blank? && assign_context(chunk, note, i.positive? ? chunks[i - 1] : nil, chunks[i + 1])
-      note = chunk.chunk_context.presence || note
-      chunk if generated
+    pending_chunks.each_slice(WINDOW_SIZE).flat_map do |window|
+      contexts = contextualize_window(window, previous_context)
+      next [] unless contexts
+
+      previous_context = contexts.last
+      window.zip(contexts) { |chunk, context| chunk.chunk_context = context }
+      window
     end
   end
 
-  def assign_context(chunk, note, previous, following)
-    chunk.chunk_context = ChunkContextGenerator.new(
-      summary,
-      note,
-      previous&.content,
-      following&.content,
-      chunk.content
-    ).call
-    true
+  def pending_chunks
+    @document.document_chunks.order(:position).select { |chunk| chunk.chunk_context.blank? }
+  end
+
+  # Returns the window's contexts, or nil when there is not one context per chunk.
+  def contextualize_window(window, previous_context)
+    contexts = request_contexts(window, previous_context)
+    return contexts if contexts&.size == window.size
+
+    Rails.logger.warn(format(WINDOW_FAILED_MESSAGE, window.first.id, window.size))
+    nil
+  end
+
+  def request_contexts(window, previous_context)
+    ChunkContextGenerator.new(summary, previous_context, window.map(&:content)).call
   rescue RubyLLM::RateLimitError
     raise
   rescue StandardError => e
-    Rails.logger.error("[DocumentContextualizer] chunk #{chunk.id} failed: #{e.message}")
-    false
+    Rails.logger.error("[DocumentContextualizer] window starting at chunk #{window.first.id} failed: #{e.message}")
+    nil
   end
 
   def embed(chunks)
