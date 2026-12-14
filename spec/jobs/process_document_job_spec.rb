@@ -10,9 +10,13 @@ RSpec.describe ProcessDocumentJob, type: :job do
   let(:document_id) { document.id }
   let(:content) { "First paragraph.\n\nSecond paragraph." }
   let(:chunks) { [ "First paragraph.", "Second paragraph." ] }
+  let(:chunk_text) { "First paragraph.\n\nSecond paragraph." }
   let(:vectors) { [ Array.new(1536, 0.1), Array.new(1536, 0.2) ] }
   let(:embedding_model) { "text-embedding-3-small" }
+  let(:summary) { "A concise summary." }
+  let(:fallback_summary) { "Could not generate summary" }
   let(:extractor) { instance_double(DocumentTextExtractor, call: content) }
+  let(:summarizer) { instance_double(DocumentSummarizer, call: summary) }
   let(:standard_error_key) { "[StandardError]" }
   let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
   let(:expected_failure_reason) { "processing_error" }
@@ -22,6 +26,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
     allow(DocumentTextExtractor).to receive(:new).and_return(extractor)
     allow(TextChunker).to receive(:new).and_return(instance_double(TextChunker, call: chunks))
     allow(RubyLLM).to receive(:embed).and_return(instance_double(RubyLLM::Embedding, vectors: vectors))
+    allow(DocumentSummarizer).to receive(:new).and_return(summarizer)
   end
 
   describe "#perform" do
@@ -48,6 +53,21 @@ RSpec.describe ProcessDocumentJob, type: :job do
 
       it "marks the document processed" do
         expect { perform }.to change { document.reload.status }.from("pending").to("processed")
+      end
+
+      it "saves the summary" do
+        perform
+        expect(document.reload.summary).to eq(summary)
+      end
+
+      it "summarizes the persisted chunk text" do
+        perform
+        expect(DocumentSummarizer).to have_received(:new).with(chunk_text)
+      end
+
+      it "parses the file only once" do
+        perform
+        expect(DocumentTextExtractor).to have_received(:new).once
       end
     end
 
@@ -84,6 +104,11 @@ RSpec.describe ProcessDocumentJob, type: :job do
         perform
         expect(RubyLLM).not_to have_received(:embed)
       end
+
+      it "does not summarize" do
+        perform
+        expect(DocumentSummarizer).not_to have_received(:new)
+      end
     end
 
     context "when the extracted text is blank" do
@@ -96,6 +121,20 @@ RSpec.describe ProcessDocumentJob, type: :job do
       let(:chunks) { [] }
 
       it_behaves_like "a document without text"
+    end
+
+    context "when summarizing fails" do
+      before { allow(summarizer).to receive(:call).and_raise(StandardError, "llm down") }
+
+      it "stores the fallback summary" do
+        perform
+        expect(document.reload.summary).to eq(fallback_summary)
+      end
+
+      it "keeps the document processed" do
+        perform
+        expect(document.reload.status).to eq("processed")
+      end
     end
   end
 

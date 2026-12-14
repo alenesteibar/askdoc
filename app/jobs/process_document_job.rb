@@ -4,6 +4,9 @@
 class ProcessDocumentJob < ApplicationJob
   include ActiveJob::Continuable
 
+  CHUNK_SEPARATOR = "\n\n"
+  SUMMARY_FAILURE_LOG = "[ProcessDocumentJob] %<error>s: summary failed for document %<id>s"
+
   queue_as :default
 
   # Rails checks handlers last to first, so the most specific goes last.
@@ -20,6 +23,7 @@ class ProcessDocumentJob < ApplicationJob
     @document_id = document_id
 
     step :chunk
+    step :summarize
   end
 
   private
@@ -38,6 +42,13 @@ class ProcessDocumentJob < ApplicationJob
     document.processed!
   end
 
+  def summarize
+    document = current_document
+    return if document.nil? || document.failed?
+
+    document.update!(summary: build_summary(document))
+  end
+
   def extract_chunks(document)
     content = DocumentTextExtractor.new(document).call
     content.blank? ? [] : TextChunker.new(content).call
@@ -54,6 +65,17 @@ class ProcessDocumentJob < ApplicationJob
         document.document_chunks.create!(content: text, embedding: embeddings[position], position: position)
       end
     end
+  end
+
+  # Reuses the persisted chunk text so the PDF is parsed only once.
+  def build_summary(document)
+    content = document.document_chunks.order(:position).pluck(:content).join(CHUNK_SEPARATOR)
+    return DocumentSummarizer::SUMMARY_UNAVAILABLE if content.blank?
+
+    DocumentSummarizer.new(content).call
+  rescue StandardError => error
+    Rails.logger.warn(format(SUMMARY_FAILURE_LOG, error: error.class, id: document.id))
+    DocumentSummarizer::SUMMARY_UNAVAILABLE
   end
 
   def current_document
