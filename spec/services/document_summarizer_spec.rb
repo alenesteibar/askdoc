@@ -10,6 +10,7 @@ RSpec.describe DocumentSummarizer do
   let(:chat) { instance_double(RubyLLM::Chat) }
   let(:response) { instance_double(RubyLLM::Message, content: summary) }
   let(:expected_model) { "gpt-4.1-mini" }
+  let(:expected_protocol) { :chat_completions }
   let(:expected_temperature) { 0.2 }
 
   before do
@@ -25,7 +26,11 @@ RSpec.describe DocumentSummarizer do
     before { result }
 
     it "calls RubyLLM.chat with the configured model" do
-      expect(RubyLLM).to have_received(:chat).with(model: expected_model)
+      expect(RubyLLM).to have_received(:chat).with(hash_including(model: expected_model))
+    end
+
+    it "uses the Chat Completions protocol so gpt-4.1-mini accepts the request" do
+      expect(RubyLLM).to have_received(:chat).with(hash_including(protocol: expected_protocol))
     end
 
     it "sets the system prompt" do

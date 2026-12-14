@@ -31,7 +31,7 @@ A web application and REST API for asking questions about your own documents. Up
 **Data & AI**
 - OpenAI `text-embedding-3-small` (1536-dim embeddings)
 - Claude Haiku 4.5 — question answering and conversation titles
-- Claude Sonnet 4.6 — document summarization
+- OpenAI `gpt-4.1-mini` — document summarization
 - [RubyLLM](https://github.com/crmne/ruby_llm) for LLM client abstraction
 
 **Frontend**
@@ -60,7 +60,7 @@ flowchart LR
     K --> L[Claude Haiku 4.5\n1–2 sentence context note]
     L --> M[re-embed context + chunk\nupdate document_chunks]
     B --> H[SummarizeDocumentJob]
-    H --> I[Claude Sonnet 4.6\n≤ 80-word summary]
+    H --> I[OpenAI gpt-4.1-mini\n≤ 80-word summary]
     I --> J[documents\nsummary saved]
     J -.->|summary used by| K
 ```
@@ -118,7 +118,7 @@ Retrieval always returns the top 5 chunks; there is no similarity threshold, bec
 
 **<ins>Model split: OpenAI for embeddings, Claude for generation</ins>**
 
-Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/ruby_llm.rb` (Anthropic has no first-party embedding model); Q&A and per-chunk context generation use Claude Haiku 4.5 for latency and cost; one-off document summaries use Claude Sonnet 4.6 for quality. All go through `ruby_llm`.
+Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/ruby_llm.rb` (Anthropic has no first-party embedding model); Q&A and per-chunk context generation use Claude Haiku 4.5 for latency and cost; one-off document summaries use OpenAI `gpt-4.1-mini` for cost, called over the Chat Completions protocol because `ruby_llm`'s default Responses protocol sends a reasoning field that non-reasoning models reject. All go through `ruby_llm`.
 
 *Trade-off:* two vendors and three model profiles to manage, and changing the embedding model means re-embedding every chunk.
 
