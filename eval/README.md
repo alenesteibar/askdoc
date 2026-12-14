@@ -71,6 +71,12 @@ Supported by the app: `application/pdf`.
 | `correct`   | All `expected` strings present AND no `forbidden` string present  |
 | `wrong`     | Anything else                                                     |
 
+Before matching, the answer and the `expected`/`forbidden` strings are normalized:
+case-folded, `€`/`euro`/`euros` removed and whitespace collapsed. So "Eleven" matches
+`eleven` and "€3,750" matches `3,750 euros`. Matching is still substring-based, so keep
+`forbidden` to values that only appear in a wrong answer, not values a correct answer
+may cite as supporting detail (e.g. the monthly rent when the question asks for the deposit).
+
 ## Recall@k
 
 Computed by calling `ChunkRetriever` directly inside the Rails process (same stored embeddings,
