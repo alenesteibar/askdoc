@@ -17,6 +17,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
   let(:fallback_summary) { "Could not generate summary" }
   let(:extractor) { instance_double(DocumentTextExtractor, call: content) }
   let(:summarizer) { instance_double(DocumentSummarizer, call: summary) }
+  let(:contextualizer) { instance_double(DocumentContextualizer, call: nil) }
   let(:standard_error_key) { "[StandardError]" }
   let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
   let(:expected_failure_reason) { "processing_error" }
@@ -27,6 +28,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
     allow(TextChunker).to receive(:new).and_return(instance_double(TextChunker, call: chunks))
     allow(RubyLLM).to receive(:embed).and_return(instance_double(RubyLLM::Embedding, vectors: vectors))
     allow(DocumentSummarizer).to receive(:new).and_return(summarizer)
+    allow(DocumentContextualizer).to receive(:new).and_return(contextualizer)
   end
 
   describe "#perform" do
@@ -69,6 +71,11 @@ RSpec.describe ProcessDocumentJob, type: :job do
         perform
         expect(DocumentTextExtractor).to have_received(:new).once
       end
+
+      it "contextualizes the document" do
+        perform
+        expect(contextualizer).to have_received(:call)
+      end
     end
 
     context "when the job runs twice" do
@@ -109,6 +116,11 @@ RSpec.describe ProcessDocumentJob, type: :job do
         perform
         expect(DocumentSummarizer).not_to have_received(:new)
       end
+
+      it "does not contextualize" do
+        perform
+        expect(DocumentContextualizer).not_to have_received(:new)
+      end
     end
 
     context "when the extracted text is blank" do
@@ -129,6 +141,11 @@ RSpec.describe ProcessDocumentJob, type: :job do
       it "stores the fallback summary" do
         perform
         expect(document.reload.summary).to eq(fallback_summary)
+      end
+
+      it "still contextualizes the document" do
+        perform
+        expect(contextualizer).to have_received(:call)
       end
 
       it "keeps the document processed" do
@@ -172,6 +189,21 @@ RSpec.describe ProcessDocumentJob, type: :job do
         suppress(RubyLLM::RateLimitError) { perform }
         expect(document.reload).to have_attributes(status: "failed", failure_reason: expected_failure_reason)
       end
+    end
+  end
+
+  describe "contextualization failure" do
+    before { allow(contextualizer).to receive(:call).and_raise(StandardError, "context failed") }
+
+    # The first execution resumes after advancing; retries then run in resumed executions until discarded.
+    it "does not downgrade a processed document" do
+      suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
+      expect(document.reload.status).to eq("processed")
+    end
+
+    it "retries contextualization until attempts are exhausted" do
+      suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
+      expect(contextualizer).to have_received(:call).at_least(:twice)
     end
   end
 end

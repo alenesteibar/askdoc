@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Runs the ingestion pipeline as resumable steps.
+# Runs the whole ingestion pipeline: chunk, summarize, contextualize.
+# Each step is resumable.
 class ProcessDocumentJob < ApplicationJob
   include ActiveJob::Continuable
 
@@ -24,6 +25,7 @@ class ProcessDocumentJob < ApplicationJob
 
     step :chunk
     step :summarize
+    step :contextualize
   end
 
   private
@@ -47,6 +49,13 @@ class ProcessDocumentJob < ApplicationJob
     return if document.nil? || document.failed?
 
     document.update!(summary: build_summary(document))
+  end
+
+  def contextualize
+    document = current_document
+    return if document.nil? || document.failed?
+
+    DocumentContextualizer.new(document).call
   end
 
   def extract_chunks(document)
@@ -83,6 +92,9 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def fail_document
-    Document.find_by(id: arguments.first)&.mark_failed!(:processing_error)
+    document = Document.find_by(id: arguments.first)
+    return if document.nil? || document.processed?
+
+    document.mark_failed!(:processing_error)
   end
 end
