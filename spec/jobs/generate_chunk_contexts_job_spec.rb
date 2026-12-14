@@ -64,7 +64,6 @@ RSpec.describe GenerateChunkContextsJob, type: :job do
   end
 
   describe "retry exhaustion" do
-    # The test adapter cannot drive :exponential_backoff, so call GIVE_UP directly.
     subject(:give_up) { described_class::GIVE_UP.call(job_double, RubyLLM::RateLimitError.new) }
 
     let(:document) { create(:document, status: :pending) }
@@ -79,6 +78,53 @@ RSpec.describe GenerateChunkContextsJob, type: :job do
 
     it "does not change the document status" do
       expect { give_up }.not_to change { document.reload.status }
+    end
+  end
+
+  describe "retries" do
+    subject(:perform_now) { job.perform_now }
+
+    let(:job) { described_class.new(document.id) }
+    let(:document) { create(:document) }
+    let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
+    let(:last_rate_limit_attempt) { 4 }
+    let(:expected_log) { "retries exhausted" }
+    let(:error) { RubyLLM::RateLimitError.new }
+
+    before do
+      allow(Rails.logger).to receive(:warn)
+      allow(DocumentContextualizer).to receive(:new).and_raise(error)
+    end
+
+    context "when a rate limit error is raised" do
+      it "enqueues a retry of the job" do
+        expect { perform_now }.to have_enqueued_job(described_class)
+      end
+
+      context "when it is the last attempt" do
+        before { job.exception_executions = { rate_limit_key => last_rate_limit_attempt } }
+
+        it "logs that retries are exhausted" do
+          perform_now
+          expect(Rails.logger).to have_received(:warn).with(a_string_including(expected_log))
+        end
+
+        it "does not raise" do
+          expect { perform_now }.not_to raise_error
+        end
+      end
+    end
+
+    context "when the document is missing from a collaborator" do
+      let(:error) { ActiveRecord::RecordNotFound.new }
+
+      it "does not raise" do
+        expect { perform_now }.not_to raise_error
+      end
+
+      it "does not enqueue a retry" do
+        expect { perform_now }.not_to have_enqueued_job(described_class)
+      end
     end
   end
 end

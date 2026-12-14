@@ -7,7 +7,7 @@ class CleanupStaleMessagesJob < ApplicationJob
 
   queue_as :default
 
-  retry_on StandardError, attempts: 3, wait: :exponential_backoff
+  retry_on StandardError, attempts: 3, wait: :polynomially_longer
 
   def perform
     stale_messages.find_each do |message|

@@ -134,4 +134,27 @@ RSpec.describe CleanupStaleMessagesJob, type: :job do
       end
     end
   end
+
+  describe "retries" do
+    subject(:perform_now) { job.perform_now }
+
+    let(:job) { described_class.new }
+    let(:standard_error_key) { "[StandardError]" }
+    let(:last_standard_error_attempt) { 2 }
+    let(:expected_error_message) { "database down" }
+
+    before { allow(Message).to receive(:where).and_raise(StandardError, expected_error_message) }
+
+    it "enqueues a retry of the job" do
+      expect { perform_now }.to have_enqueued_job(described_class)
+    end
+
+    context "when it is the last attempt" do
+      before { job.exception_executions = { standard_error_key => last_standard_error_attempt } }
+
+      it "re-raises the error" do
+        expect { perform_now }.to raise_error(StandardError, expected_error_message)
+      end
+    end
+  end
 end
