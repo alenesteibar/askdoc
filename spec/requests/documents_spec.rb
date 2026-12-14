@@ -162,6 +162,32 @@ RSpec.describe "Documents", type: :request do
       end
     end
 
+    context "when the PDF has too many pages" do
+      let(:big_params) { { document: { title: "Big", file: fixture_file_upload("spec/fixtures/files/pages_101.pdf", "application/pdf") } } }
+
+      it "does not create a document" do
+        expect { post user_documents_path(user), params: big_params }.not_to change(Document, :count)
+      end
+
+      it "renders new with unprocessable entity status" do
+        post user_documents_path(user), params: big_params
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "does not enqueue ChunkDocumentJob" do
+        expect { post user_documents_path(user), params: big_params }.not_to have_enqueued_job(ChunkDocumentJob)
+      end
+    end
+
+    context "when the PDF has exactly the maximum pages" do
+      let(:max_params) { { document: { title: "Max", file: fixture_file_upload("spec/fixtures/files/pages_100.pdf", "application/pdf") } } }
+
+      it "redirects to the new document" do
+        post user_documents_path(user), params: max_params
+        expect(response).to redirect_to(user_document_path(user, Document.last))
+      end
+    end
+
     context "when params are invalid" do
       it "does not create a document" do
         expect { post user_documents_path(user), params: invalid_params }.not_to change(Document, :count)
@@ -230,6 +256,21 @@ RSpec.describe "Documents", type: :request do
       it "renders edit with unprocessable entity status" do
         patch user_document_path(user, document), params: invalid_params
         expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+
+    context "when the replacement PDF has too many pages" do
+      let(:big_params) { { document: { file: fixture_file_upload("spec/fixtures/files/pages_101.pdf", "application/pdf") } } }
+
+      it "renders edit with unprocessable entity status" do
+        patch user_document_path(user, document), params: big_params
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "does not enqueue ChunkDocumentJob" do
+        document
+        expect { patch user_document_path(user, document), params: big_params }
+          .not_to have_enqueued_job(ChunkDocumentJob)
       end
     end
 
