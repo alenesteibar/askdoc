@@ -6,7 +6,7 @@ module LlmModels
   ANSWER = "claude-haiku-4-5"
   CONTEXT = "claude-haiku-4-5"
   SUMMARY = "gpt-4.1-mini"
-  TITLE = "claude-haiku-4-5"
+  TITLE = "gpt-5.4-nano"
   EMBEDDING = "text-embedding-3-small"
 
   # ruby_llm's default Responses protocol sends reasoning.encrypted_content,
