@@ -251,6 +251,99 @@ RSpec.describe Document, type: :model do
       end
     end
 
+    describe "page count" do
+      subject(:document) { build(:document, file: upload) }
+
+      let(:upload) { fixture_file_upload("spec/fixtures/files/#{fixture}", "application/pdf") }
+      let(:fixture) { "pages_100.pdf" }
+      let(:expected_error) { "has too many pages (maximum is 100)" }
+
+      context "when the PDF has more than the maximum pages" do
+        let(:fixture) { "pages_101.pdf" }
+
+        it { is_expected.not_to be_valid }
+
+        it "includes a page count error" do
+          document.valid?
+          expect(document.errors[:file]).to include(expected_error)
+        end
+
+        it "does not create a document" do
+          expect { document.save }.not_to change(Document, :count)
+        end
+
+        it "does not enqueue ChunkDocumentJob" do
+          expect { document.save }.not_to have_enqueued_job(ChunkDocumentJob)
+        end
+      end
+
+      context "when the PDF has exactly the maximum pages" do
+        it { is_expected.to be_valid }
+      end
+
+      context "when the PDF has one page" do
+        let(:fixture) { "sample.pdf" }
+
+        it { is_expected.to be_valid }
+      end
+
+      context "when attached through an io hash" do
+        let(:upload) { { io: StringIO.new(file_fixture("pages_101.pdf").binread), filename: "big.pdf", content_type: "application/pdf" } }
+
+        it "includes a page count error" do
+          document.valid?
+          expect(document.errors[:file]).to include(expected_error)
+        end
+      end
+
+      context "when the PDF cannot be read" do
+        let(:upload) { { io: StringIO.new("hello"), filename: "bad.pdf", content_type: "application/pdf" } }
+
+        it { is_expected.to be_valid }
+      end
+
+      context "when no file is attached" do
+        subject(:document) { build(:document) }
+
+        it { is_expected.to be_valid }
+      end
+
+      context "when a stored file is replaced with too many pages" do
+        subject(:document) { create(:document, file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf")) }
+
+        before { document.file = fixture_file_upload("spec/fixtures/files/pages_101.pdf", "application/pdf") }
+
+        it "does not save the update" do
+          expect(document.save).to be(false)
+        end
+
+        it "does not enqueue ChunkDocumentJob" do
+          expect { document.save }.not_to have_enqueued_job(ChunkDocumentJob)
+        end
+      end
+
+      context "when the file is removed on update" do
+        subject(:document) { create(:document, file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf")) }
+
+        it "updates without a page count error" do
+          document.update(file: nil)
+          expect(document.errors[:file]).to be_empty
+        end
+      end
+
+      context "when only the title is updated" do
+        subject(:document) { create(:document, file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf")) }
+
+        before { document }
+
+        it "does not read the file" do
+          allow(PDF::Reader).to receive(:new)
+          document.update(title: "New title")
+          expect(PDF::Reader).not_to have_received(:new)
+        end
+      end
+    end
+
     describe "content type" do
       subject(:document) { build(:document) }
 

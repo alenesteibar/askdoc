@@ -115,6 +115,40 @@ RSpec.describe "Api::V1::Documents", type: :request do
         end
       end
 
+      context "when the PDF has too many pages" do
+        let(:big_params) { { document: { title: "Big", file: fixture_file_upload("spec/fixtures/files/pages_101.pdf", "application/pdf") } } }
+        let(:expected_error) { "File has too many pages (maximum is 100)" }
+
+        it "does not create a document" do
+          expect { post api_v1_documents_path, params: big_params, headers: headers }
+            .not_to change(Document, :count)
+        end
+
+        it "returns unprocessable entity" do
+          post api_v1_documents_path, params: big_params, headers: headers
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+
+        it "returns the page limit error" do
+          post api_v1_documents_path, params: big_params, headers: headers
+          expect(response.parsed_body["error"]["details"]).to include(expected_error)
+        end
+
+        it "does not enqueue ChunkDocumentJob" do
+          expect { post api_v1_documents_path, params: big_params, headers: headers }
+            .not_to have_enqueued_job(ChunkDocumentJob)
+        end
+      end
+
+      context "when the PDF has exactly the maximum pages" do
+        let(:max_params) { { document: { title: "Max", file: fixture_file_upload("spec/fixtures/files/pages_100.pdf", "application/pdf") } } }
+
+        it "returns created" do
+          post api_v1_documents_path, params: max_params, headers: headers
+          expect(response).to have_http_status(:created)
+        end
+      end
+
       context "when params are invalid" do
         it "does not create a document" do
           expect { post api_v1_documents_path, params: invalid_params, headers: headers }
@@ -195,6 +229,36 @@ RSpec.describe "Api::V1::Documents", type: :request do
         it "returns unprocessable entity" do
           patch api_v1_document_path(document), params: invalid_params, headers: headers
           expect(response).to have_http_status(:unprocessable_content)
+        end
+      end
+
+      context "when the replacement PDF has too many pages" do
+        let(:big_params) { { document: { file: fixture_file_upload("spec/fixtures/files/pages_101.pdf", "application/pdf") } } }
+
+        before { document.update_column(:status, "processed") }
+
+        it "returns unprocessable entity" do
+          patch api_v1_document_path(document), params: big_params, headers: headers
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+
+        it "keeps the status unchanged" do
+          expect { patch api_v1_document_path(document), params: big_params, headers: headers }
+            .not_to change { document.reload.status }
+        end
+
+        it "does not enqueue ChunkDocumentJob" do
+          expect { patch api_v1_document_path(document), params: big_params, headers: headers }
+            .not_to have_enqueued_job(ChunkDocumentJob)
+        end
+      end
+
+      context "when the file is removed" do
+        before { document.file.attach(fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf")) }
+
+        it "returns ok" do
+          patch api_v1_document_path(document), params: { document: { file: "" } }, headers: headers
+          expect(response).to have_http_status(:ok)
         end
       end
 
