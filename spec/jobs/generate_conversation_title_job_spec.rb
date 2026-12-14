@@ -54,12 +54,12 @@ RSpec.describe GenerateConversationTitleJob, type: :job do
     context "when conversation does not exist" do
       let(:conversation_id) { -1 }
 
-      it "raises RecordNotFound (discarded by the job framework)" do
+      it "raises RecordNotFound when performed directly" do
         expect { perform }.to raise_error(ActiveRecord::RecordNotFound)
       end
 
       it "does not call ConversationTitleGenerator" do
-        perform rescue ActiveRecord::RecordNotFound
+        suppress(ActiveRecord::RecordNotFound) { perform }
         expect(ConversationTitleGenerator).not_to have_received(:new)
       end
     end
@@ -148,6 +148,76 @@ RSpec.describe GenerateConversationTitleJob, type: :job do
 
       it "does not update the conversation" do
         expect { set_fallback_title }.not_to change { conversation.reload.title }
+      end
+    end
+  end
+
+  describe "retries" do
+    subject(:perform_now) { job.perform_now }
+
+    let(:job) { described_class.new(conversation.id) }
+    let(:conversation) { create(:conversation, title: nil) }
+    let(:message_content) { "What is the remote work policy?" }
+    let(:standard_error_key) { "[StandardError]" }
+    let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
+    let(:error) { StandardError.new("llm failed") }
+
+    before do
+      create(:message, conversation: conversation, role: "user", content: message_content)
+      allow(Turbo::StreamsChannel).to receive(:broadcast_update_to)
+      allow(ConversationTitleGenerator).to receive(:new).and_raise(error)
+    end
+
+    context "when a StandardError is raised" do
+      it "enqueues a retry of the job" do
+        expect { perform_now }.to have_enqueued_job(described_class)
+      end
+
+      context "when it is the last attempt" do
+        before { job.exception_executions = { standard_error_key => 2 } }
+
+        it "sets the fallback title" do
+          perform_now
+          expect(conversation.reload.title).to eq(message_content)
+        end
+      end
+    end
+
+    context "when a rate limit error is raised after earlier StandardError retries" do
+      let(:error) { RubyLLM::RateLimitError.new }
+
+      before { job.exception_executions = { standard_error_key => 2, rate_limit_key => 2 } }
+
+      it "uses the rate limit handler and enqueues a retry" do
+        expect { perform_now }.to have_enqueued_job(described_class)
+      end
+
+      it "does not set the fallback title" do
+        perform_now
+        expect(conversation.reload.title).to be_nil
+      end
+    end
+
+    context "when a rate limit error is raised on the last attempt" do
+      let(:error) { RubyLLM::RateLimitError.new }
+
+      before { job.exception_executions = { rate_limit_key => 4 } }
+
+      it "sets the fallback title" do
+        perform_now
+        expect(conversation.reload.title).to eq(message_content)
+      end
+    end
+
+    context "when the conversation does not exist" do
+      let(:job) { described_class.new(-1) }
+
+      it "discards the job without raising" do
+        expect { perform_now }.not_to raise_error
+      end
+
+      it "does not enqueue a retry" do
+        expect { perform_now }.not_to have_enqueued_job(described_class)
       end
     end
   end

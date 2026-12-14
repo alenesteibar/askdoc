@@ -157,4 +157,47 @@ RSpec.describe AnswerConversationJob, type: :job do
       end
     end
   end
+
+  describe "retries" do
+    subject(:perform_now) { job.perform_now }
+
+    let(:job) { described_class.new(message.id) }
+    let(:message) { create(:message, :pending) }
+    let(:answerer) { instance_double(QuestionAnswerer) }
+    let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
+    let(:last_rate_limit_attempt) { 4 }
+    let(:expected_error_message) { "LLM error" }
+
+    before do
+      allow(ConversationContextBuilder).to receive(:new).and_raise(error)
+    end
+
+    context "when a rate limit error is raised" do
+      let(:error) { RubyLLM::RateLimitError.new }
+
+      it "enqueues a retry of the job" do
+        expect { perform_now }.to have_enqueued_job(described_class)
+      end
+
+      context "when it is the last attempt" do
+        before { job.exception_executions = { rate_limit_key => last_rate_limit_attempt } }
+
+        it "re-raises the error" do
+          expect { perform_now }.to raise_error(RubyLLM::RateLimitError)
+        end
+      end
+    end
+
+    context "when a plain StandardError is raised" do
+      let(:error) { StandardError.new(expected_error_message) }
+
+      it "re-raises the error" do
+        expect { perform_now }.to raise_error(StandardError, expected_error_message)
+      end
+
+      it "does not enqueue a retry" do
+        expect { suppress(StandardError) { perform_now } }.not_to have_enqueued_job(described_class)
+      end
+    end
+  end
 end

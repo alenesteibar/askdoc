@@ -3,7 +3,7 @@
 class AnswerConversationJob < ApplicationJob
   queue_as :default
 
-  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff
+  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :polynomially_longer
 
   def perform(message_id)
     message = Message.find_by(id: message_id)

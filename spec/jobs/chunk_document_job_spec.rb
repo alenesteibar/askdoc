@@ -171,4 +171,63 @@ RSpec.describe ChunkDocumentJob, type: :job do
       end
     end
   end
+
+  describe "retries" do
+    subject(:perform_now) { job.perform_now }
+
+    let(:job) { described_class.new(document.id) }
+    let(:document) { create(:document) }
+    let(:chunks) { [ "First paragraph." ] }
+    let(:standard_error_key) { "[StandardError]" }
+    let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
+    let(:expected_error_message) { "embedding failed" }
+    let(:embed_error) { StandardError.new(expected_error_message) }
+
+    before do
+      allow(DocumentTextExtractor).to receive(:new).and_return(instance_double(DocumentTextExtractor, call: "First paragraph."))
+      allow(TextChunker).to receive(:new).and_return(instance_double(TextChunker, call: chunks))
+      allow(RubyLLM).to receive(:embed).and_raise(embed_error)
+    end
+
+    context "when a StandardError is raised" do
+      it "enqueues a retry of the job" do
+        expect { perform_now }.to have_enqueued_job(described_class)
+      end
+
+      it "marks the document as failed" do
+        perform_now
+        expect(document.reload.status).to eq("failed")
+      end
+
+      context "when it is the last attempt" do
+        before { job.exception_executions = { standard_error_key => 2 } }
+
+        it "re-raises the error" do
+          expect { perform_now }.to raise_error(StandardError, expected_error_message)
+        end
+      end
+    end
+
+    context "when a rate limit error is raised after earlier StandardError retries" do
+      let(:embed_error) { RubyLLM::RateLimitError.new }
+
+      before { job.exception_executions = { standard_error_key => 2, rate_limit_key => 2 } }
+
+      it "uses the rate limit handler and enqueues a retry" do
+        expect { perform_now }.to have_enqueued_job(described_class)
+      end
+    end
+
+    context "when the document is missing from a collaborator" do
+      let(:embed_error) { ActiveRecord::RecordNotFound.new }
+
+      it "discards the job without raising" do
+        expect { perform_now }.not_to raise_error
+      end
+
+      it "does not enqueue a retry" do
+        expect { perform_now }.not_to have_enqueued_job(described_class)
+      end
+    end
+  end
 end

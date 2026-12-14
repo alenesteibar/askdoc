@@ -3,15 +3,16 @@
 class GenerateConversationTitleJob < ApplicationJob
   queue_as :default
 
+  # Rails checks handlers last to first, so the most specific goes last.
+  retry_on StandardError, attempts: 3, wait: :polynomially_longer do |job, _error|
+    job.set_fallback_title
+  end
+
+  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :polynomially_longer do |job, _error|
+    job.set_fallback_title
+  end
+
   discard_on ActiveRecord::RecordNotFound
-
-  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff do |job, _error|
-    job.set_fallback_title
-  end
-
-  retry_on StandardError, attempts: 3, wait: :exponential_backoff do |job, _error|
-    job.set_fallback_title
-  end
 
   def perform(conversation_id)
     conversation = Conversation.find(conversation_id)

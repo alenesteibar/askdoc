@@ -13,9 +13,10 @@ class SummarizeDocumentJob < ApplicationJob
 
   queue_as :default
 
+  # Rails checks handlers last to first, so the most specific goes last.
+  retry_on StandardError, attempts: 3, wait: :polynomially_longer, &GIVE_UP
+  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :polynomially_longer, &GIVE_UP
   discard_on ActiveRecord::RecordNotFound
-  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :exponential_backoff, &GIVE_UP
-  retry_on StandardError, attempts: 3, wait: :exponential_backoff, &GIVE_UP
 
   def perform(document_id)
     document = Document.find_by(id: document_id)
