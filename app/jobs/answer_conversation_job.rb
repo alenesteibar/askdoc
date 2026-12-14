@@ -5,6 +5,11 @@ class AnswerConversationJob < ApplicationJob
 
   retry_on RubyLLM::RateLimitError, attempts: 5, wait: :polynomially_longer
 
+  # Runs when retries are exhausted or a non-retryable error is raised.
+  after_discard do |_job, _error|
+    fail_message
+  end
+
   def perform(message_id)
     message = Message.find_by(id: message_id)
     return if message.nil?
@@ -13,9 +18,9 @@ class AnswerConversationJob < ApplicationJob
     message.streaming!
     conversation = message.conversation
     finalize(message, conversation, stream_answer(conversation))
-  rescue StandardError
-    message&.mark_failed!(:llm_error)
-    broadcast_failed(message&.conversation)
+  rescue RubyLLM::RateLimitError
+    # Back to pending so the scheduled retry passes the pending? guard.
+    message.pending!
     raise
   end
 
@@ -43,10 +48,6 @@ class AnswerConversationJob < ApplicationJob
     ActionCable.server.broadcast(stream_name(conversation), { type: "complete", content: content })
   end
 
-  def broadcast_failed(conversation)
-    ActionCable.server.broadcast(stream_name(conversation), { type: "failed" })
-  end
-
   def broadcast_replace_message(message)
     Turbo::StreamsChannel.broadcast_replace_to(
       [ message.conversation, :messages ],
@@ -54,6 +55,14 @@ class AnswerConversationJob < ApplicationJob
       partial: "messages/message",
       locals: { message: message.reload }
     )
+  end
+
+  def fail_message
+    message = Message.find_by(id: arguments.first)
+    return if message.nil?
+
+    message.mark_failed!(:llm_error)
+    ActionCable.server.broadcast(stream_name(message.conversation), { type: "failed" })
   end
 
   def stream_name(conversation)

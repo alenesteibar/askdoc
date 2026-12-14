@@ -132,28 +132,23 @@ RSpec.describe AnswerConversationJob, type: :job do
     end
 
     context "when QuestionAnswerer raises a StandardError" do
-      let(:expected_failure_reason) { "llm_error" }
-
       before { allow(answerer).to receive(:stream).and_raise(StandardError, "LLM error") }
-
-      it "sets message status to failed" do
-        suppress(StandardError) { perform }
-        expect(message.reload.status).to eq("failed")
-      end
-
-      it "sets failure_reason to llm_error" do
-        suppress(StandardError) { perform }
-        expect(message.reload.failure_reason).to eq(expected_failure_reason)
-      end
-
-      it "broadcasts a failed message" do
-        expect {
-          suppress(StandardError) { perform }
-        }.to have_broadcasted_to("conversation_#{conversation.id}").with(type: "failed")
-      end
 
       it "re-raises the error" do
         expect { perform }.to raise_error(StandardError, "LLM error")
+      end
+    end
+
+    context "when QuestionAnswerer raises a RateLimitError" do
+      before { allow(answerer).to receive(:stream).and_raise(RubyLLM::RateLimitError.new) }
+
+      it "re-raises the error" do
+        expect { perform }.to raise_error(RubyLLM::RateLimitError)
+      end
+
+      it "returns the message to pending for the retry" do
+        suppress(RubyLLM::RateLimitError) { perform }
+        expect(message.reload.status).to eq("pending")
       end
     end
   end
@@ -162,11 +157,14 @@ RSpec.describe AnswerConversationJob, type: :job do
     subject(:perform_now) { job.perform_now }
 
     let(:job) { described_class.new(message.id) }
-    let(:message) { create(:message, :pending) }
-    let(:answerer) { instance_double(QuestionAnswerer) }
+    let(:conversation) { create(:conversation) }
+    let(:message) { create(:message, :pending, conversation: conversation) }
+    let(:stream) { "conversation_#{conversation.id}" }
     let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
     let(:last_rate_limit_attempt) { 4 }
     let(:expected_error_message) { "LLM error" }
+    let(:expected_failure_reason) { "llm_error" }
+    let(:expected_answer) { { content: "Answer", chunks: [] } }
 
     before do
       allow(ConversationContextBuilder).to receive(:new).and_raise(error)
@@ -179,11 +177,53 @@ RSpec.describe AnswerConversationJob, type: :job do
         expect { perform_now }.to have_enqueued_job(described_class)
       end
 
+      it "leaves the message pending" do
+        perform_now
+        expect(message.reload.status).to eq("pending")
+      end
+
+      it "does not broadcast a failure" do
+        expect { perform_now }.not_to have_broadcasted_to(stream).with(type: "failed")
+      end
+
+      context "when the retry then succeeds" do
+        let(:retried_job) { described_class.new(message.id) }
+        let(:question) { "What is the policy?" }
+        let(:context_result) { ConversationContextBuilder::Result.new(question, [], question) }
+        let(:builder) { instance_double(ConversationContextBuilder, call: context_result) }
+        let(:answerer) { instance_double(QuestionAnswerer, stream: expected_answer) }
+        let(:built) { CitationBuilder::Result.new([], "Answer") }
+
+        before do
+          perform_now
+          allow(ConversationContextBuilder).to receive(:new).and_return(builder)
+          allow(ChunkRetriever).to receive(:new).and_return(instance_double(ChunkRetriever, call: []))
+          allow(QuestionAnswerer).to receive(:new).and_return(answerer)
+          allow(CitationBuilder).to receive(:new).and_return(instance_double(CitationBuilder, call: built))
+          allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+        end
+
+        it "completes the message" do
+          retried_job.perform_now
+          expect(message.reload.status).to eq("complete")
+        end
+      end
+
       context "when it is the last attempt" do
         before { job.exception_executions = { rate_limit_key => last_rate_limit_attempt } }
 
         it "re-raises the error" do
           expect { perform_now }.to raise_error(RubyLLM::RateLimitError)
+        end
+
+        it "marks the message failed with llm_error" do
+          suppress(RubyLLM::RateLimitError) { perform_now }
+          expect(message.reload).to have_attributes(status: "failed", failure_reason: expected_failure_reason)
+        end
+
+        it "broadcasts the failure exactly once" do
+          expect { suppress(RubyLLM::RateLimitError) { perform_now } }
+            .to have_broadcasted_to(stream).with(type: "failed").exactly(:once)
         end
       end
     end
@@ -197,6 +237,16 @@ RSpec.describe AnswerConversationJob, type: :job do
 
       it "does not enqueue a retry" do
         expect { suppress(StandardError) { perform_now } }.not_to have_enqueued_job(described_class)
+      end
+
+      it "marks the message failed with llm_error" do
+        suppress(StandardError) { perform_now }
+        expect(message.reload).to have_attributes(status: "failed", failure_reason: expected_failure_reason)
+      end
+
+      it "broadcasts the failure exactly once" do
+        expect { suppress(StandardError) { perform_now } }
+          .to have_broadcasted_to(stream).with(type: "failed").exactly(:once)
       end
     end
   end
