@@ -17,14 +17,19 @@ summary, answer) with a cheaper alternative.
 Recall@5 tracks whether the correct chunk was retrieved; "correct" tracks whether the graded
 answer matches the expected string.
 
-**Normalization** (applied before grading): unicode NFC, case-fold, collapse whitespace,
-strip currency symbols and thousands separators, expand common number words (e.g. "two" → 2).
+**Grade rules** (as committed at the time; see the correction below):
+- `correct` — answer contains every expected string and no forbidden string (case-sensitive substring match)
+- `not_found` — answer starts with "I could not find an answer in your documents."
+- `wrong` — anything else
 
-**Grade rules:**
-- `correct` — answer contains the expected string (after normalization) and no forbidden string
-- `not_found` — answer contains a NOT_FOUND phrase (e.g. "I don't have", "not mentioned")
-- `wrong` — answer contains a forbidden string, or contains neither expected nor not_found
-- `timeout` — answer job did not complete within 180 s
+> **Correction (2026-12-14):** an earlier version of this section described answer
+> normalization, a 180 s answer timeout and a `timeout` grade. None of these existed in the
+> committed harness during Rounds 1–3: grading was a case-sensitive substring match and
+> answers timed out after 60 s. This penalized correct answers in every variant: `hch-3`
+> and `rent-3` cited a forbidden value as supporting detail ("after Jordi Pons left",
+> "3 × 1,250 euros"), and capitalized or `€`-formatted answers ("Eleven", "€3,750") missed
+> the expected string. Verbose models were hit hardest. The harness now normalizes before
+> matching, grades slow answers as `timeout`, and those two forbidden values were removed.
 
 **Five checks** (fixed before any runs; all true/false, no interpretation):
 
@@ -97,8 +102,7 @@ gemini-3.1-flash-lite excluded: highest and most variable latency; free-tier onl
 Run before Phase 1; these models were not selected by it. Each variant used the same model for
 both LLM_CONTEXT_MODEL and LLM_ANSWER_MODEL; summary stayed on claude-sonnet-4-6.
 
-**Grader:** strict (no normalization, 60 s timeout). Normalization and the 180 s timeout were
-added afterwards. Known artifact: hch-1 expected `"eleven"` (lower-case); gpt-6-luna answered
+**Grader:** strict (no normalization, 60 s timeout), as in every round. Known artifact: hch-1 expected `"eleven"` (lower-case); gpt-6-luna answered
 "Eleven olive growers…" and was marked wrong under the strict grader.
 
 Source: `models-baseline_2026-10-27T17-33-29Z.json`, `models-haiku55_2026-10-27T17-57-46Z.json`,

@@ -337,7 +337,6 @@
   expected:
     - "Elena Ruiz"
   forbidden:
-    - "Jordi Pons"
     - "Marta Soler"
 
 - id: hch-4
@@ -411,7 +410,6 @@
   expected:
     - "3,750 euros"
   forbidden:
-    - "1,250 euros"
     - "2,500 euros"
 
 - id: rent-4

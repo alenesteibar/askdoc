@@ -11,7 +11,7 @@ class Runner
   INGESTION_INTERVAL = 5      # seconds between document status polls
   INGESTION_MAX_RETRIES = 60  # 5 minutes total (covers chunking + embedding + context generation)
   ANSWER_INTERVAL = 3         # seconds between message status polls
-  ANSWER_MAX_RETRIES = 20     # 60 seconds total
+  ANSWER_MAX_RETRIES = 60     # 180 seconds total; slower answers are graded :timeout
   PRODUCTION_GUARD_ERROR = "Refusing to run in production"
   ABORTED_ERROR = "Aborted"
 
@@ -144,31 +144,39 @@ class Runner
     conv = api.create_conversation
     api.send_message(conversation_id: conv["id"], content: question["question"])
 
-    message = @answer_poller.poll(description: "answer for #{question["id"]}") do
-      messages = api.get_messages(conv["id"])
-      last = messages.last
+    message = wait_for_answer(api, conv, question)
+    recall, chunk_ids = @grader.recall_at_k(user, question["question"], expected: question["expected"])
+
+    {
+      run: rep_num,
+      answer: message&.dig("content").to_s,
+      citations: message&.dig("citations") || [],
+      retrieved_chunk_ids: chunk_ids,
+      recall_at_k: recall,
+      grade: grade_answer(message, question),
+      chunk_stats: chunk_stats
+    }
+  end
+
+  # Returns nil when the answer is not complete in time, so one slow answer
+  # does not abort the whole run.
+  def wait_for_answer(api, conv, question)
+    @answer_poller.poll(description: "answer for #{question["id"]}") do
+      last = api.get_messages(conv["id"]).last
       next if last.nil?
       case last["status"]
       when "complete" then last
       when "failed"   then raise "Answer failed for #{question["id"]}: #{last["failure_reason"]}"
       end
     end
+  rescue Poller::TimeoutError
+    nil
+  end
 
-    answer    = message["content"]
-    citations = message["citations"] || []
-    forbidden = question["forbidden"] || []
-    grade     = @grader.grade(answer, expected: question["expected"], forbidden: forbidden)
-    recall, chunk_ids = @grader.recall_at_k(user, question["question"], expected: question["expected"])
+  def grade_answer(message, question)
+    return :timeout if message.nil?
 
-    {
-      run: rep_num,
-      answer: answer,
-      citations: citations,
-      retrieved_chunk_ids: chunk_ids,
-      recall_at_k: recall,
-      grade: grade,
-      chunk_stats: chunk_stats
-    }
+    @grader.grade(message["content"], expected: question["expected"], forbidden: question["forbidden"] || [])
   end
 
   def init_results

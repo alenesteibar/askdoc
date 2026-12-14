@@ -6,7 +6,7 @@ require "fileutils"
 # Formats and persists eval results. Also compares two result files.
 class Reporter
   OUTPUT_DIR = Rails.root.join("tmp/eval")
-  GRADES     = %i[correct not_found wrong].freeze
+  GRADES     = %i[correct not_found wrong timeout].freeze
 
   def initialize(results, label:, settings:)
     @results   = results
@@ -18,27 +18,28 @@ class Reporter
   def print_table
     puts
     puts "Results"
-    puts "-" * 72
-    puts format("%-20s %-14s %8s %9s %6s %8s", "Question", "Document", "Correct", "NotFound", "Wrong", "Recall")
-    puts "-" * 72
+    puts "-" * 80
+    puts format("%-20s %-14s %8s %9s %6s %8s %8s", "Question", "Document", "Correct", "NotFound", "Wrong", "Timeout", "Recall")
+    puts "-" * 80
 
     @results.each do |r|
       counts     = grade_counts(r[:runs])
       total      = r[:runs].size
       recall_str = recall_fraction(r[:runs])
-      puts format("%-20s %-14s %8s %9s %6s %8s",
+      puts format("%-20s %-14s %8s %9s %6s %8s %8s",
         clip(r[:id].to_s, 20),
         clip(r[:document].to_s, 14),
         "#{counts[:correct]}/#{total}",
         "#{counts[:not_found]}/#{total}",
         "#{counts[:wrong]}/#{total}",
+        "#{counts[:timeout]}/#{total}",
         recall_str)
     end
 
-    puts "-" * 72
+    puts "-" * 80
     s = aggregate_summary
-    puts format("%-20s %-14s %8s %9s %6s %8s",
-      "TOTAL", "", s[:correct], s[:not_found], s[:wrong],
+    puts format("%-20s %-14s %8s %9s %6s %8s %8s",
+      "TOTAL", "", s[:correct], s[:not_found], s[:wrong], s[:timeout],
       format("%.0f%%", s[:recall_at_k] * 100))
     puts
   end
@@ -101,9 +102,9 @@ class Reporter
     s1 = run1["summary"]
     s2 = run2["summary"]
     puts "\nSummary delta:"
-    %w[correct not_found wrong].each do |g|
+    GRADES.map(&:to_s).each do |g|
       delta = s2[g].to_i - s1[g].to_i
-      puts format("  %-12s %3d → %3d  (%+d)", g, s1[g], s2[g], delta)
+      puts format("  %-12s %3d → %3d  (%+d)", g, s1[g].to_i, s2[g].to_i, delta)
     end
     r_delta = s2["recall_at_k"].to_f - s1["recall_at_k"].to_f
     puts format("  %-12s %.3f → %.3f  (%+.3f)", "recall@k", s1["recall_at_k"].to_f, s2["recall_at_k"].to_f, r_delta)
@@ -147,6 +148,7 @@ class Reporter
       correct: counts[:correct],
       not_found: counts[:not_found],
       wrong: counts[:wrong],
+      timeout: counts[:timeout],
       recall_at_k: recall_fraction(r[:runs]),
       runs: r[:runs].map { |run| serialize_run(run) }
     }
