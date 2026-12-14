@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 class ConversationTitleGenerator
-  TITLE_MODEL = "claude-haiku-4-5"
   TITLE_TEMPERATURE = 0.3
   MAX_INPUT_LENGTH = 500
   MAX_TITLE_LENGTH = 60
@@ -27,7 +26,7 @@ class ConversationTitleGenerator
   private
 
     def generate_title
-      RubyLLM.chat(model: TITLE_MODEL)
+      RubyLLM.chat(model: LlmModels::TITLE)
         .with_instructions(SYSTEM_PROMPT)
         .with_temperature(TITLE_TEMPERATURE)
         .ask(@content[0, MAX_INPUT_LENGTH])

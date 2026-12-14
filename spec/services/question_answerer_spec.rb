@@ -16,6 +16,7 @@ RSpec.describe QuestionAnswerer do
   end
   let(:chat) { instance_double(RubyLLM::Chat) }
   let(:response) { instance_double(RubyLLM::Message, content: answer) }
+  let(:model) { "claude-haiku-4-5" }
 
   before do
     allow(RubyLLM).to receive(:chat).and_return(chat)
@@ -55,9 +56,9 @@ RSpec.describe QuestionAnswerer do
     context "when initialized with chunks" do
       subject(:result) { answerer.stream { |fragment| fragment } }
 
-      it "calls RubyLLM.chat" do
+      it "calls RubyLLM.chat with the answer model" do
         result
-        expect(RubyLLM).to have_received(:chat)
+        expect(RubyLLM).to have_received(:chat).with(model: model)
       end
 
       it "sets the system prompt" do

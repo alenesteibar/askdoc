@@ -13,13 +13,14 @@ RSpec.describe ChunkDocumentJob, type: :job do
     let(:chunks) { [ "First paragraph.", "Second paragraph." ] }
     let(:vectors) { [ Array.new(1536, 0.1), Array.new(1536, 0.2) ] }
     let(:embedding) { instance_double(RubyLLM::Embedding, vectors: vectors) }
+    let(:embedding_model) { "text-embedding-3-small" }
     let(:extractor) { instance_double(DocumentTextExtractor, call: content) }
 
     before do
       document.file.attach(io: StringIO.new(""), filename: "doc.pdf", content_type: "application/pdf")
       allow(DocumentTextExtractor).to receive(:new).with(document).and_return(extractor)
       allow(TextChunker).to receive(:new).with(content).and_return(instance_double(TextChunker, call: chunks))
-      allow(RubyLLM).to receive(:embed).with(chunks).and_return(embedding)
+      allow(RubyLLM).to receive(:embed).with(chunks, model: embedding_model).and_return(embedding)
     end
 
     context "when document exists and has a file" do
@@ -33,7 +34,7 @@ RSpec.describe ChunkDocumentJob, type: :job do
 
       it "embeds all chunks in a single batch call" do
         perform
-        expect(RubyLLM).to have_received(:embed).with(chunks).once
+        expect(RubyLLM).to have_received(:embed).with(chunks, model: embedding_model).once
       end
 
       it "creates a document chunk for each piece of content" do

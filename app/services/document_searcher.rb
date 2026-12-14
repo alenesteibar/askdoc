@@ -26,7 +26,7 @@ class DocumentSearcher
   private
 
   def embed
-    RubyLLM.embed(@query).vectors
+    RubyLLM.embed(@query, model: LlmModels::EMBEDDING).vectors
   end
 
   def nearest_best_chunks(query_vector)
