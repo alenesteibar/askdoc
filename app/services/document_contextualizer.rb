@@ -3,6 +3,7 @@
 class DocumentContextualizer
   CONTEXT_SEPARATOR = "\n\n"
   WINDOW_SIZE = 15
+  MAX_ATTEMPTS = 2 # one retry
   WINDOW_FAILED_MESSAGE = "[DocumentContextualizer] window starting at chunk %s (%s chunks) did not return one context per chunk"
 
   def initialize(document)
@@ -36,12 +37,14 @@ class DocumentContextualizer
     @document.document_chunks.order(:position).select { |chunk| chunk.chunk_context.blank? }
   end
 
-  # Returns the window's contexts, or nil when there is not one context per chunk.
+  # Returns the window's contexts, or nil after MAX_ATTEMPTS failed attempts.
   def contextualize_window(window, previous_context)
-    contexts = request_contexts(window, previous_context)
-    return contexts if contexts&.size == window.size
+    MAX_ATTEMPTS.times do
+      contexts = request_contexts(window, previous_context)
+      return contexts if contexts&.size == window.size
 
-    Rails.logger.warn(format(WINDOW_FAILED_MESSAGE, window.first.id, window.size))
+      Rails.logger.warn(format(WINDOW_FAILED_MESSAGE, window.first.id, window.size))
+    end
     nil
   end
 

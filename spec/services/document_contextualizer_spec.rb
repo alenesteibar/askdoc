@@ -107,18 +107,18 @@ RSpec.describe DocumentContextualizer do
       end
     end
 
-    context "when a window returns the wrong number of contexts" do
+    context "when a window returns the wrong number of contexts twice" do
       let!(:chunks) { (0...16).map { |i| create(:document_chunk, document: document, position: i) } }
       let!(:original_embedding) { chunks.first.reload.embedding }
 
       before do
         allow(Rails.logger).to receive(:warn)
-        allow(generator).to receive(:call).and_return([ "only one" ], [ "ctx" ])
+        allow(generator).to receive(:call).and_return([ "only one" ], [ "only one" ], [ "ctx" ])
         contextualizer.call
       end
 
-      it "skips the window and continues with the next one" do
-        expect(generator).to have_received(:call).twice
+      it "retries the window once and then continues with the next window" do
+        expect(generator).to have_received(:call).exactly(3).times
       end
 
       it "leaves the skipped chunks without context" do
@@ -134,7 +134,20 @@ RSpec.describe DocumentContextualizer do
       end
 
       it "logs a warning" do
-        expect(Rails.logger).to have_received(:warn).once
+        expect(Rails.logger).to have_received(:warn).twice
+      end
+    end
+
+    context "when the first attempt has the wrong count and the retry is correct" do
+      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
+
+      before do
+        allow(generator).to receive(:call).and_return([], [ "fixed" ])
+        contextualizer.call
+      end
+
+      it "saves the retried context" do
+        expect(chunk1.reload.chunk_context).to eq("fixed")
       end
     end
 
@@ -153,7 +166,7 @@ RSpec.describe DocumentContextualizer do
 
       it "logs the error" do
         contextualizer.call
-        expect(Rails.logger).to have_received(:error).with(a_string_including(expected_error_message)).once
+        expect(Rails.logger).to have_received(:error).with(a_string_including(expected_error_message)).twice
       end
 
       it "does not call RubyLLM.embed" do
