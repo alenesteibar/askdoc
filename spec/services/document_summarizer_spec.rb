@@ -49,14 +49,11 @@ RSpec.describe DocumentSummarizer do
       expect(result).to eq(summary)
     end
 
-    context "when content exceeds the truncation limit" do
-      let(:truncation_limit) { 8000 }
+    context "when content is longer than 8000 characters" do
       let(:content) { "a" * 9000 }
-      let(:expected_content) { "a" * truncation_limit }
 
-      it "truncates the content before sending" do
-        result
-        expect(chat).to have_received(:ask).with(expected_content)
+      it "sends the full content to the model without cutting it" do
+        expect(chat).to have_received(:ask).with(content)
       end
     end
   end

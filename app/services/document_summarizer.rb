@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 class DocumentSummarizer
-  CONTENT_TRUNCATION_LIMIT = 8000
   SUMMARY_TEMPERATURE = 0.2
   SUMMARY_UNAVAILABLE = "Could not generate summary"
 
@@ -23,7 +22,7 @@ class DocumentSummarizer
     RubyLLM.chat(model: LlmModels::SUMMARY, protocol: LlmModels::OPENAI_CHAT_PROTOCOL)
       .with_instructions(SYSTEM_PROMPT)
       .with_temperature(SUMMARY_TEMPERATURE)
-      .ask(@content[0, CONTENT_TRUNCATION_LIMIT])
+      .ask(@content)
       .content
   end
 end
