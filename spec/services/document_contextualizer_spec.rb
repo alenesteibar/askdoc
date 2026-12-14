@@ -5,57 +5,67 @@ require "rails_helper"
 RSpec.describe DocumentContextualizer do
   subject(:contextualizer) { described_class.new(document) }
 
-  let(:document)         { create(:document, summary: document_summary) }
+  let(:document) { create(:document, summary: document_summary) }
   let(:document_summary) { "A contract about software licensing." }
-  let(:context_1)  { "Section 3 of the contract; definitions." }
-  let(:context_2)  { "Section 4 of the contract; scope." }
   let(:new_vector) { Array.new(1536, 0.5) }
-  let(:generator)  { instance_double(ChunkContextGenerator) }
+  let(:generator) { instance_double(ChunkContextGenerator) }
   let(:embedding_model) { "text-embedding-3-small" }
+  let(:window_size) { 15 }
+  let(:window_sizes) { [] }
 
   before do
-    allow(ChunkContextGenerator).to receive(:new).and_return(generator)
-    allow(generator).to receive(:call).and_return(context_1, context_2)
+    allow(ChunkContextGenerator).to receive(:new) do |_summary, _previous, texts|
+      window_sizes << texts.size
+      generator
+    end
+    allow(generator).to receive(:call) { Array.new(window_sizes.last, "ctx") }
     allow(RubyLLM).to receive(:embed) do |texts, **|
       instance_double(RubyLLM::Embedding, vectors: texts.map { new_vector })
     end
   end
 
   describe "#call" do
-    context "when document has two pending chunks" do
-      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
-      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
+    context "when document has 30 chunks" do
+      let!(:chunks) { (0...30).map { |i| create(:document_chunk, document: document, position: i) } }
 
       before { contextualizer.call }
 
-      it "calls ChunkContextGenerator for each chunk" do
-        expect(ChunkContextGenerator).to have_received(:new).twice
+      it "makes one generator call per window" do
+        expect(generator).to have_received(:call).twice
       end
 
-      it "updates chunk1 with the generated context" do
-        expect(chunk1.reload.chunk_context).to eq(context_1)
+      it "sends each window with 15 texts" do
+        expect(ChunkContextGenerator).to have_received(:new).with(anything, anything, have_attributes(size: window_size)).twice
       end
 
-      it "updates chunk2 with the generated context" do
-        expect(chunk2.reload.chunk_context).to eq(context_2)
+      it "gives every chunk a context" do
+        expect(chunks.map { |chunk| chunk.reload.chunk_context }).to all(eq("ctx"))
       end
 
-      it "embeds all contextualized texts in one batched call" do
-        expect(RubyLLM).to have_received(:embed)
-          .with([ "#{context_1}\n\n#{chunk1.content}", "#{context_2}\n\n#{chunk2.content}" ], model: embedding_model).once
+      it "embeds all chunks in one batched call" do
+        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: 30), model: embedding_model).once
       end
 
-      it "updates the embedding for chunk1" do
-        expect(chunk1.reload.embedding).to eq(new_vector)
+      it "updates the embeddings" do
+        expect(chunks.map { |chunk| chunk.reload.embedding }).to all(eq(new_vector))
+      end
+    end
+
+    context "when the first window returns a last context" do
+      let(:first_window_last) { "last of window 1" }
+      let!(:chunks) { (0...16).map { |i| create(:document_chunk, document: document, position: i) } }
+
+      before do
+        allow(generator).to receive(:call).and_return(
+          Array.new(14, "ctx") + [ first_window_last ],
+          [ "ctx" ]
+        )
+        contextualizer.call
       end
 
-      it "updates the embedding for chunk2" do
-        expect(chunk2.reload.embedding).to eq(new_vector)
-      end
-
-      it "passes the generated context of chunk1 as prev_context for chunk2" do
+      it "passes it as previous_context to the next window" do
         expect(ChunkContextGenerator).to have_received(:new)
-          .with(anything, context_1, chunk1.content, nil, chunk2.content)
+          .with(anything, first_window_last, [ chunks[15].content ])
       end
     end
 
@@ -65,11 +75,24 @@ RSpec.describe DocumentContextualizer do
 
       before { contextualizer.call }
 
-      it "processes chunk1 before chunk2 regardless of insertion order" do
+      it "sends the texts in position order" do
         expect(ChunkContextGenerator).to have_received(:new)
-          .with(anything, anything, nil, chunk2.content, chunk1.content).ordered
-        expect(ChunkContextGenerator).to have_received(:new)
-          .with(anything, context_1, chunk1.content, nil, chunk2.content).ordered
+          .with(anything, anything, [ chunk1.content, chunk2.content ])
+      end
+    end
+
+    context "when a chunk already has chunk_context" do
+      let!(:chunk1) { create(:document_chunk, document: document, position: 0, chunk_context: "stored note") }
+      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
+
+      before { contextualizer.call }
+
+      it "does not send it again" do
+        expect(ChunkContextGenerator).to have_received(:new).with(anything, anything, [ chunk2.content ])
+      end
+
+      it "embeds only the newly contextualized chunk" do
+        expect(RubyLLM).to have_received(:embed).with([ "ctx\n\n#{chunk2.content}" ], model: embedding_model).once
       end
     end
 
@@ -79,85 +102,76 @@ RSpec.describe DocumentContextualizer do
 
       before { contextualizer.call }
 
-      it "passes an empty summary to ChunkContextGenerator" do
-        expect(ChunkContextGenerator).to have_received(:new)
-          .with("", anything, anything, anything, anything)
+      it "passes an empty summary" do
+        expect(ChunkContextGenerator).to have_received(:new).with("", anything, anything)
       end
     end
 
-    context "when a preceding chunk already has chunk_context" do
-      let(:stored_note) { "stored note from a previous run" }
-      let!(:chunk1) { create(:document_chunk, document: document, position: 0, chunk_context: stored_note) }
-      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
-
-      before { contextualizer.call }
-
-      it "skips calling ChunkContextGenerator for the already-processed chunk" do
-        expect(ChunkContextGenerator).to have_received(:new).once
-      end
-
-      it "passes the stored chunk_context as prev_context for the pending chunk" do
-        expect(ChunkContextGenerator).to have_received(:new)
-          .with(anything, stored_note, chunk1.content, nil, chunk2.content)
-      end
-
-      it "only embeds the newly contextualized chunk" do
-        expect(RubyLLM).to have_received(:embed).with([ "#{context_1}\n\n#{chunk2.content}" ], model: embedding_model).once
-      end
-    end
-
-    context "when a chunk fails but the preceding chunk succeeded" do
-      let(:expected_error_message) { "LLM error" }
-      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
-      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
-      let!(:chunk3) { create(:document_chunk, document: document, position: 2) }
-      let!(:original_embedding) { chunk2.reload.embedding }
+    context "when a window returns the wrong number of contexts twice" do
+      let!(:chunks) { (0...16).map { |i| create(:document_chunk, document: document, position: i) } }
+      let!(:original_embedding) { chunks.first.reload.embedding }
 
       before do
-        call_count = 0
-        allow(generator).to receive(:call) do
-          call_count += 1
-          raise StandardError, expected_error_message if call_count == 2
-
-          "note #{call_count}"
-        end
-      end
-
-      it "continues to process chunk3 after chunk2 fails" do
+        allow(Rails.logger).to receive(:warn)
+        allow(generator).to receive(:call).and_return([ "only one" ], [ "only one" ], [ "ctx" ])
         contextualizer.call
-        expect(chunk3.reload.chunk_context).to eq("note 3")
       end
 
-      it "leaves the failed chunk out of the embed batch" do
+      it "retries the window once and then continues with the next window" do
+        expect(generator).to have_received(:call).exactly(3).times
+      end
+
+      it "leaves the skipped chunks without context" do
+        expect(chunks.first(15).map { |chunk| chunk.reload.chunk_context }).to all(be_blank)
+      end
+
+      it "keeps the original embedding of skipped chunks" do
+        expect(chunks.first.reload.embedding).to eq(original_embedding)
+      end
+
+      it "contextualizes the next window" do
+        expect(chunks.last.reload.chunk_context).to eq("ctx")
+      end
+
+      it "logs a warning" do
+        expect(Rails.logger).to have_received(:warn).twice
+      end
+    end
+
+    context "when the first attempt has the wrong count and the retry is correct" do
+      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
+
+      before do
+        allow(generator).to receive(:call).and_return([], [ "fixed" ])
         contextualizer.call
-        expect(RubyLLM).to have_received(:embed)
-          .with([ "note 1\n\n#{chunk1.content}", "note 3\n\n#{chunk3.content}" ], model: embedding_model).once
       end
 
-      it "keeps the failed chunk's embedding" do
-        contextualizer.call
-        expect(chunk2.reload.embedding).to eq(original_embedding)
+      it "saves the retried context" do
+        expect(chunk1.reload.chunk_context).to eq("fixed")
       end
+    end
 
-      it "leaves the failed chunk without a context" do
-        contextualizer.call
-        expect(chunk2.reload.chunk_context).to be_blank
-      end
+    context "when the generator raises a StandardError" do
+      let(:expected_error_message) { "LLM error" }
+      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
 
-      it "passes chunk1's context (not nil) as prev_context for chunk3" do
-        received_prev_contexts = []
-        allow(ChunkContextGenerator).to receive(:new) do |_summary, prev_context, *|
-          received_prev_contexts << prev_context
-          generator
-        end
-        contextualizer.call
-        expect(received_prev_contexts[2]).to eq("note 1")
-      end
-
-      it "logs the error for the failed chunk" do
+      before do
         allow(Rails.logger).to receive(:error)
+        allow(generator).to receive(:call).and_raise(StandardError, expected_error_message)
+      end
+
+      it "does not raise" do
+        expect { contextualizer.call }.not_to raise_error
+      end
+
+      it "logs the error" do
         contextualizer.call
-        expect(Rails.logger).to have_received(:error).with(a_string_including(expected_error_message))
+        expect(Rails.logger).to have_received(:error).with(a_string_including(expected_error_message)).twice
+      end
+
+      it "does not call RubyLLM.embed" do
+        contextualizer.call
+        expect(RubyLLM).not_to have_received(:embed)
       end
 
       it "does not mark the document as failed" do
@@ -165,21 +179,9 @@ RSpec.describe DocumentContextualizer do
       end
     end
 
-    context "when every context generation fails" do
-      let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
-
-      before { allow(generator).to receive(:call).and_raise(StandardError, "LLM error") }
-
-      it "does not call RubyLLM.embed" do
-        contextualizer.call
-        expect(RubyLLM).not_to have_received(:embed)
-      end
-    end
-
     context "when the batched embed call raises" do
       let(:expected_error_message) { "embed failed" }
       let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
-      let!(:chunk2) { create(:document_chunk, document: document, position: 1) }
 
       before { allow(RubyLLM).to receive(:embed).and_raise(StandardError, expected_error_message) }
 
@@ -189,22 +191,22 @@ RSpec.describe DocumentContextualizer do
 
       it "saves no chunk_context" do
         expect { suppress(StandardError) { contextualizer.call } }
-          .not_to change { DocumentChunk.where(document: document).pluck(:chunk_context) }
-      end
-
-      it "keeps every embedding" do
-        expect { suppress(StandardError) { contextualizer.call } }
-          .not_to change { DocumentChunk.where(document: document).order(:position).pluck(:embedding) }
+          .not_to change { chunk1.reload.chunk_context }
       end
     end
 
-    context "when ChunkContextGenerator raises RubyLLM::RateLimitError" do
+    context "when the generator raises RubyLLM::RateLimitError" do
       let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
 
       before { allow(generator).to receive(:call).and_raise(RubyLLM::RateLimitError) }
 
       it "re-raises the error" do
         expect { contextualizer.call }.to raise_error(RubyLLM::RateLimitError)
+      end
+
+      it "does not retry inside the service" do
+        suppress(RubyLLM::RateLimitError) { contextualizer.call }
+        expect(generator).to have_received(:call).once
       end
 
       it "saves no chunk_context" do
