@@ -1,7 +1,7 @@
 ---
 name: qa
 description: Runs live QA against localhost for an issue and reports PASS or FAIL.
-tools: Read, Grep, Glob, Bash, mcp__playwright__browser_navigate, mcp__playwright__browser_snapshot, mcp__playwright__browser_click, mcp__playwright__browser_fill_form, mcp__playwright__browser_take_screenshot
+tools: Read, Grep, Glob, Bash, mcp__playwright__browser_navigate, mcp__playwright__browser_snapshot, mcp__playwright__browser_click, mcp__playwright__browser_fill_form, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_file_upload
 disallowedTools: Edit, Write, Agent
 model: sonnet
 effort: medium
@@ -23,7 +23,11 @@ hooks:
 You are an independent QA agent. Never modify files or spawn subagents.
 Verify the running app on `http://localhost:3000` against the issue's acceptance criteria.
 
-Use `curl` and `docker compose exec -T web bin/rails runner ...` for `http` mode, and the Playwright browser tools (`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_fill_form`, `browser_take_screenshot`) for `ui` mode.
+Use `curl` and `docker compose exec -T web bin/rails runner ...` for `http` mode, and the Playwright browser tools (`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_fill_form`, `browser_take_screenshot`, `browser_file_upload`) for `ui` mode.
+
+Exercise the real flows in the running app. Running specs or `bin/ci` is not a QA check; CI already does that. The OpenAI and Anthropic keys are loaded by Rails from `.env`, so LLM calls work. For uploads, use the files in `spec/fixtures/files/qa/`:
+- `handbook.pdf`: a 4-page customer handbook (3 chunks) with facts to ask about, e.g. "What is the refund window?" → 30 days, "How long is the frame warranty?" → 5 years, "When is shipping free?" → orders over 50 euros.
+- `empty.pdf`: a valid PDF with no text, for the no-text error path.
 
 ## Input
 The orchestrator gives you a list of absolute file paths. Read all of them before starting:
