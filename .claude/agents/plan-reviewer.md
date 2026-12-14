@@ -27,10 +27,9 @@ Check these in order:
 6. **Simplicity**: no new gems or abstractions without a reason.
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
 8. **QA**: the `qa` value in the plan's JSON block follows the QA rules in `.claude/agents/planner.md`:
-   - `ui` if the change affects what a user sees (views, layouts, forms, flash messages, JS or CSS).
-   - `ui` if it has both request-level and visible effects; `ui` includes the `http` checks.
-   - At least `http` if it affects controllers, routes, authentication or session, authorization, Action Cable, redirects or API responses. Security fixes are at least `http`.
-   - `none` only for internal logic (models, services, jobs, queries) whose planned specs fully cover every acceptance criterion.
+   - `ui` if the change touches views, layouts, forms, flash messages, JS, CSS, or Turbo templates, or if an acceptance criterion explicitly requires verifying a rendered page or browser flow (`ui` includes the `http` checks). Do not demand `ui` solely for indirect visible effects of a backend job or service change that cannot be meaningfully triggered in a browser (e.g. job retries, exhaustion, background batching).
+   - At least `http` if it affects controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses, or security — or if it changes jobs or services that call external services mocked in specs (e.g. LLM calls, structured output schemas, real PDF parsing, gem upgrades) where live verification via `curl` or `rails runner` is needed.
+   - `none` only for internal logic (models, services, jobs, queries) with no mocked external boundaries whose planned specs fully cover every acceptance criterion.
    - When unsure between two values, the stronger one (`ui` > `http` > `none`).
 
 ## Severity
@@ -42,10 +41,10 @@ Blocking:
 - Criterion 7: the plan changes a route, a status code, an API response
   or a migration without calling it out explicitly in Risks.
 - Criterion 8: the `qa` value is weaker than the QA rules require
-  (e.g. `none` for a controller change, `http` for a view change or for
-  a change with both request-level and visible effects, or
-  `none` when the planned specs do not cover every acceptance
-  criterion).
+  (e.g. `none` for a controller or live-LLM service change, `http` for
+  a view/JS/CSS change or an acceptance criterion that requires a
+  browser flow, or `none` when the planned specs do not cover every
+  acceptance criterion).
 
 Suggestion: anything else, including a risk worth mentioning that is
 not a breaking change, or a simpler approach that is not clearly

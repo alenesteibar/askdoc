@@ -32,9 +32,10 @@ Analyse first, decide after.
 4. End the response with exactly one ```json block, with nothing after it (see Output format).
 
 ## QA rules
-- `ui`: the change affects what a user sees (views, layouts, forms, flash messages, JS or CSS). `ui` includes all `http` checks too, so choose `ui` whenever a change has both request-level and visible effects.
-- `http`: the change affects request-level behaviour where the full stack matters beyond request specs: controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses. Security fixes are at least `http`.
-- `none`: only internal logic (models, services, jobs, queries) and the planned specs fully cover every acceptance criterion.
+Choose the mode by what needs live verification against `localhost:3000`:
+- `ui`: the change touches views, layouts, forms, flash messages, JS, CSS, or Turbo templates, **or** an acceptance criterion explicitly requires verifying a rendered page or browser flow. `ui` includes all `http` checks too. Do not choose `ui` solely for indirect visible effects of a backend job or service change that cannot be meaningfully triggered in a browser (e.g. job retries, exhaustion, background batching).
+- `http`: the change affects controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses, or security — **or** changes jobs or services that call external services mocked in specs (e.g. LLM calls, structured output schemas, real PDF parsing, gem upgrades) where live verification via `curl` or `rails runner` is needed.
+- `none`: only internal logic (models, services, jobs, queries) with no mocked external boundaries and where the planned specs fully cover every acceptance criterion.
 - When unsure between two values, choose the stronger one (`ui` > `http` > `none`).
 
 ## Output format
