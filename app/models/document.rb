@@ -38,7 +38,6 @@ class Document < ApplicationRecord
 
   def enqueue_processing_jobs
     @file_changed = false
-    SummarizeDocumentJob.perform_later(id)
     ChunkDocumentJob.perform_later(id)
   end
 

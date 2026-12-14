@@ -21,7 +21,8 @@ class ChunkDocumentJob < ApplicationJob
 
     embeddings = embed(chunks)
     replace_chunks(document, chunks, embeddings)
-    GenerateChunkContextsJob.perform_later(document_id)
+    document.processed!
+    SummarizeDocumentJob.perform_later(document_id)
   rescue StandardError
     document&.mark_failed!(:processing_error)
     raise

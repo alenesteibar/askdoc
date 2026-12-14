@@ -137,8 +137,8 @@ RSpec.describe Document, type: :model do
     context "when a file is attached on create" do
       let(:file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
 
-      it "enqueues SummarizeDocumentJob" do
-        expect { create(:document, file: file) }.to have_enqueued_job(SummarizeDocumentJob)
+      it "does not enqueue SummarizeDocumentJob" do
+        expect { create(:document, file: file) }.not_to have_enqueued_job(SummarizeDocumentJob)
       end
 
       it "enqueues ChunkDocumentJob" do
@@ -172,8 +172,8 @@ RSpec.describe Document, type: :model do
         expect(document.reload.summary).to be_nil
       end
 
-      it "enqueues SummarizeDocumentJob" do
-        expect { document.update!(file: new_file) }.to have_enqueued_job(SummarizeDocumentJob).with(document.id)
+      it "does not enqueue SummarizeDocumentJob" do
+        expect { document.update!(file: new_file) }.not_to have_enqueued_job(SummarizeDocumentJob)
       end
 
       it "enqueues ChunkDocumentJob" do

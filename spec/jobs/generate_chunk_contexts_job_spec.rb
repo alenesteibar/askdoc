@@ -6,9 +6,10 @@ RSpec.describe GenerateChunkContextsJob, type: :job do
   describe "#perform" do
     subject(:perform) { job.perform(document_id) }
 
-    let(:job)         { described_class.new }
-    let(:document)    { create(:document, summary: document_summary) }
+    let(:job) { described_class.new }
+    let(:document) { create(:document, status: document_status, summary: document_summary) }
     let(:document_id) { document.id }
+    let(:document_status) { :processed }
     let(:document_summary) { "A real summary." }
     let(:contextualizer) { instance_double(DocumentContextualizer, call: nil) }
 
@@ -29,37 +30,18 @@ RSpec.describe GenerateChunkContextsJob, type: :job do
       end
     end
 
-    context "when document summary is nil" do
-      let(:document_summary) { nil }
+    [ nil, "", DocumentSummarizer::SUMMARY_UNAVAILABLE ].each do |summary|
+      context "when document summary is #{summary.inspect}" do
+        let(:document_summary) { summary }
 
-      it "raises SummaryNotReadyError" do
-        expect { perform }.to raise_error(described_class::SummaryNotReadyError)
-      end
-    end
+        it "does not raise" do
+          expect { perform }.not_to raise_error
+        end
 
-    context "when document summary is an empty string" do
-      let(:document_summary) { "" }
-
-      it "raises SummaryNotReadyError" do
-        expect { perform }.to raise_error(described_class::SummaryNotReadyError)
-      end
-    end
-
-    context "when document summary equals SUMMARY_UNAVAILABLE" do
-      let(:document_summary) { DocumentSummarizer::SUMMARY_UNAVAILABLE }
-
-      it "does not raise SummaryNotReadyError" do
-        expect { perform }.not_to raise_error
-      end
-
-      it "calls DocumentContextualizer" do
-        perform
-        expect(DocumentContextualizer).to have_received(:new).with(document)
-      end
-
-      it "marks the document processed" do
-        perform
-        expect(document.reload.status).to eq("processed")
+        it "calls DocumentContextualizer" do
+          perform
+          expect(DocumentContextualizer).to have_received(:new).with(document)
+        end
       end
     end
 
@@ -68,40 +50,35 @@ RSpec.describe GenerateChunkContextsJob, type: :job do
         perform
         expect(DocumentContextualizer).to have_received(:new).with(document)
       end
+    end
 
-      it "marks the document processed" do
-        perform
-        expect(document.reload.status).to eq("processed")
+    %i[processing pending processed].each do |status|
+      context "when document is #{status}" do
+        let(:document_status) { status }
+
+        it "does not change the document status" do
+          expect { perform }.not_to change { document.reload.status }
+        end
       end
     end
   end
 
   describe "retry exhaustion" do
-    let(:expected_status) { "processed" }
+    # The test adapter cannot drive :exponential_backoff, so call GIVE_UP directly.
+    subject(:give_up) { described_class::GIVE_UP.call(job_double, RubyLLM::RateLimitError.new) }
 
-    context "when SummaryNotReadyError retries are exhausted" do
-      let(:document) { create(:document, status: :processing, summary: nil) }
+    let(:document) { create(:document, status: :pending) }
+    let(:job_double) { instance_double(described_class, arguments: [ document.id ]) }
 
-      it "marks the document processed" do
-        perform_enqueued_jobs do
-          described_class.perform_later(document.id)
-        end
-        expect(document.reload.status).to eq(expected_status)
-      end
+    before { allow(Rails.logger).to receive(:warn) }
+
+    it "logs a warning" do
+      give_up
+      expect(Rails.logger).to have_received(:warn).with(a_string_including("retries exhausted"))
     end
 
-    context "when RubyLLM::RateLimitError retries are exhausted" do
-      # perform_enqueued_jobs cannot drive this path: the test adapter raises
-      # "Couldn't determine a delay based on :exponential_backoff" when it tries
-      # to re-enqueue the job with an exponential delay. Call GIVE_UP directly
-      # instead — it is the lambda passed to the retry_on block.
-      let(:document) { create(:document, status: :processing, summary: "A real summary.") }
-      let(:job_double) { instance_double(described_class, arguments: [ document.id ]) }
-
-      it "marks the document processed" do
-        described_class::GIVE_UP.call(job_double, RubyLLM::RateLimitError.new)
-        expect(document.reload.status).to eq(expected_status)
-      end
+    it "does not change the document status" do
+      expect { give_up }.not_to change { document.reload.status }
     end
   end
 end
