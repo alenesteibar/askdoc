@@ -160,6 +160,21 @@ RSpec.describe "Documents", type: :request do
         post user_documents_path(user), params: valid_params
         expect(response).to redirect_to(user_document_path(user, Document.last))
       end
+
+      it "does not enqueue ProcessDocumentJob without a file" do
+        expect { post user_documents_path(user), params: valid_params }.not_to have_enqueued_job(ProcessDocumentJob)
+      end
+    end
+
+    context "when a file is attached" do
+      let(:file_params) do
+        { document: { title: "Doc", file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } }
+      end
+
+      it "enqueues ProcessDocumentJob with the blob id" do
+        post user_documents_path(user), params: file_params
+        expect(ProcessDocumentJob).to have_been_enqueued.with(Document.last.id, Document.last.file.blob.id)
+      end
     end
 
     context "when the PDF has too many pages" do
@@ -174,8 +189,8 @@ RSpec.describe "Documents", type: :request do
         expect(response).to have_http_status(:unprocessable_content)
       end
 
-      it "does not enqueue ChunkDocumentJob" do
-        expect { post user_documents_path(user), params: big_params }.not_to have_enqueued_job(ChunkDocumentJob)
+      it "does not enqueue ProcessDocumentJob" do
+        expect { post user_documents_path(user), params: big_params }.not_to have_enqueued_job(ProcessDocumentJob)
       end
     end
 
@@ -267,10 +282,10 @@ RSpec.describe "Documents", type: :request do
         expect(response).to have_http_status(:unprocessable_content)
       end
 
-      it "does not enqueue ChunkDocumentJob" do
+      it "does not enqueue ProcessDocumentJob" do
         document
         expect { patch user_document_path(user, document), params: big_params }
-          .not_to have_enqueued_job(ChunkDocumentJob)
+          .not_to have_enqueued_job(ProcessDocumentJob)
       end
     end
 
@@ -286,16 +301,22 @@ RSpec.describe "Documents", type: :request do
         expect(document.reload.status).to eq("pending")
       end
 
-      it "enqueues ChunkDocumentJob" do
-        expect {
-          patch user_document_path(user, document), params: file_params
-        }.to have_enqueued_job(ChunkDocumentJob).with(document.id)
+      it "clears the summary" do
+        document.update_column(:summary, "Old summary")
+        patch user_document_path(user, document), params: file_params
+        expect(document.reload.summary).to be_nil
       end
 
-      it "does not enqueue SummarizeDocumentJob" do
-        expect {
-          patch user_document_path(user, document), params: file_params
-        }.not_to have_enqueued_job(SummarizeDocumentJob)
+      it "enqueues ProcessDocumentJob with the new blob id" do
+        patch user_document_path(user, document), params: file_params
+        expect(ProcessDocumentJob).to have_been_enqueued.with(document.id, document.reload.file.blob.id)
+      end
+    end
+
+    context "when only the title is updated" do
+      it "does not enqueue ProcessDocumentJob" do
+        expect { patch user_document_path(user, document), params: { document: { title: "New title" } } }
+          .not_to have_enqueued_job(ProcessDocumentJob)
       end
     end
   end

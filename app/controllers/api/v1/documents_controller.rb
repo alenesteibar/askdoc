@@ -20,6 +20,7 @@ module Api
         document = current_api_user.documents.build(document_params)
 
         if document.save
+          enqueue_processing(document)
           render json: serialize(document), status: :created
         else
           render_validation_errors(document)
@@ -28,6 +29,7 @@ module Api
 
       def update
         if @document.update(document_params)
+          enqueue_processing(@document) if document_params[:file].present?
           render json: serialize(@document)
         else
           render_validation_errors(@document)
@@ -47,6 +49,12 @@ module Api
 
       def serialize(document)
         DocumentSerializer.new(document, url_options).as_json
+      end
+
+      def enqueue_processing(document)
+        return unless document.file.attached?
+
+        ProcessDocumentJob.perform_later(document.id, document.file.blob.id)
       end
 
       def document_params
