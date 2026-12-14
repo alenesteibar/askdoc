@@ -4,7 +4,7 @@ Repository guidance for AI coding agents working on `askdoc`.
 
 ## Development environment
 
-Everything runs in Docker Compose. Never run `bin/rails`, `bin/rspec`, or other Rails commands directly on the host. Always execute inside the running `web` container with `docker compose exec -T web ...` (or `docker compose exec web ...` interactively). Never use `docker compose run` and never create new containers. If services are down, start them with `docker compose up -d`.
+Everything runs in Docker Compose. Never run `bin/rails`, `bin/rspec`, or other Rails commands directly on the host. Always execute inside the running `web` container with `docker compose exec -T web ...` (or `docker compose exec web ...` interactively). Never use `docker compose run`. If services are down, start them with `docker compose up -d`. If a service's image is stale (for example `Bundler::GemNotFound` after `Gemfile.lock` changes), rebuild it with `docker compose up -d --build <service>`.
 
 The `.env` `DATABASE_URL` points to the `db` Docker service (without a database name, e.g. `postgres://postgres:password@db`) so `config/database.yml` selects `askdoc_development` or `askdoc_test` automatically.
 
