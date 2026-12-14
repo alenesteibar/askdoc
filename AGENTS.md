@@ -61,7 +61,7 @@ bin/importmap audit
   - **YAGNI:** No extension points, options or abstractions for hypothetical needs; a single implementation does not need a base class.
 - **Services:** Live in `app/services/` with role-suffix names (`DocumentSearcher`, `CitationBuilder`), file name matching the class.
 - **ActiveJob:**
-  - Name jobs `Verb + Noun + Job` (e.g. `ChunkDocumentJob`, `SummarizeDocumentJob`).
+  - Name jobs `Verb + Noun + Job` (e.g. `ProcessDocumentJob`, `GenerateEmbeddingsJob`).
   - One responsibility per job; chain jobs for multi-step pipelines.
   - Pass record IDs, never ActiveRecord objects.
   - Use `find_by` + early `return` if `nil` (never `find`).

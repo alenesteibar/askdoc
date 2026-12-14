@@ -51,17 +51,15 @@ A web application and REST API for asking questions about your own documents. Up
 ```mermaid
 flowchart LR
     A[Upload file] --> B[Active Storage\nS3 / local disk]
-    B --> C[ChunkDocumentJob]
+    B --> C[ProcessDocumentJob]
     C --> D[Extract text\nPDF]
     D --> E[TextChunker\n1000 chars · paragraph-based]
     E --> F[OpenAI embed\ntext-embedding-3-small]
     F --> G[pgvector\ndocument_chunks]
     G --> P[document processed\nsearchable]
-    P --> H[SummarizeDocumentJob]
-    H --> I[OpenAI gpt-4.1-mini\n≤ 80-word summary]
+    P --> I[OpenAI gpt-4.1-mini\n≤ 80-word summary]
     I --> J[documents\nsummary saved]
-    J --> K[GenerateChunkContextsJob]
-    K --> L[Claude Haiku 4.5\n1–2 sentence context note]
+    J --> L[Claude Haiku 4.5\n1–2 sentence context note]
     L --> M[batch re-embed context + chunk\nupdate document_chunks]
 ```
 
