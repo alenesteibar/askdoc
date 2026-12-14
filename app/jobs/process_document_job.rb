@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 # Runs the whole ingestion pipeline: chunk, summarize, contextualize.
-# Each step is resumable.
+# Each step is resumable, and every step aborts when the file was replaced since enqueueing.
 class ProcessDocumentJob < ApplicationJob
   include ActiveJob::Continuable
 
   CHUNK_SEPARATOR = "\n\n"
   SUMMARY_FAILURE_LOG = "[ProcessDocumentJob] %<error>s: summary failed for document %<id>s"
+
+  class StaleDocumentError < StandardError; end
 
   queue_as :default
 
@@ -14,14 +16,16 @@ class ProcessDocumentJob < ApplicationJob
   retry_on StandardError, attempts: 3, wait: :polynomially_longer
   retry_on RubyLLM::RateLimitError, attempts: 5, wait: :polynomially_longer
   discard_on ActiveRecord::RecordNotFound
+  discard_on StaleDocumentError
 
   # Runs when retries are exhausted, a non-retryable error is raised, or the job is discarded.
   after_discard do |_job, _error|
     fail_document
   end
 
-  def perform(document_id)
+  def perform(document_id, blob_id)
     @document_id = document_id
+    @blob_id = blob_id
 
     step :chunk
     step :summarize
@@ -30,10 +34,10 @@ class ProcessDocumentJob < ApplicationJob
 
   private
 
-  attr_reader :document_id
+  attr_reader :document_id, :blob_id
 
   def chunk
-    document = current_document
+    document = current_document!
     return if document.nil?
 
     document.processing!
@@ -45,14 +49,14 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def summarize
-    document = current_document
+    document = current_document!
     return if document.nil? || document.failed?
 
     document.update!(summary: build_summary(document))
   end
 
   def contextualize
-    document = current_document
+    document = current_document!
     return if document.nil? || document.failed?
 
     DocumentContextualizer.new(document).call
@@ -87,13 +91,20 @@ class ProcessDocumentJob < ApplicationJob
     DocumentSummarizer::SUMMARY_UNAVAILABLE
   end
 
-  def current_document
-    Document.find_by(id: document_id)
+  def current_document!
+    document = Document.find_by(id: document_id)
+    raise StaleDocumentError, "file replaced for document #{document_id}" if document && stale?(document)
+
+    document
+  end
+
+  def stale?(document)
+    document.file.blob&.id != blob_id
   end
 
   def fail_document
     document = Document.find_by(id: arguments.first)
-    return if document.nil? || document.processed?
+    return if document.nil? || document.processed? || document.file.blob&.id != arguments.second
 
     document.mark_failed!(:processing_error)
   end

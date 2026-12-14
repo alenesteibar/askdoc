@@ -5,9 +5,10 @@ require "rails_helper"
 RSpec.describe ProcessDocumentJob, type: :job do
   subject(:perform) { job.perform_now }
 
-  let(:job) { described_class.new(document_id) }
+  let(:job) { described_class.new(document_id, blob_id) }
   let(:document) { create(:document) }
   let(:document_id) { document.id }
+  let(:blob_id) { document.file.blob.id }
   let(:content) { "First paragraph.\n\nSecond paragraph." }
   let(:chunks) { [ "First paragraph.", "Second paragraph." ] }
   let(:chunk_text) { "First paragraph.\n\nSecond paragraph." }
@@ -79,7 +80,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
     end
 
     context "when the job runs twice" do
-      before { described_class.perform_now(document_id) }
+      before { described_class.perform_now(document_id, blob_id) }
 
       it "does not duplicate chunks" do
         expect { perform }.not_to change { document.document_chunks.count }
@@ -88,6 +89,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
 
     context "when the document is not found" do
       let(:document_id) { -1 }
+      let(:blob_id) { 0 }
 
       it "does not raise" do
         expect { perform }.not_to raise_error
@@ -204,6 +206,76 @@ RSpec.describe ProcessDocumentJob, type: :job do
     it "retries contextualization until attempts are exhausted" do
       suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
       expect(contextualizer).to have_received(:call).at_least(:twice)
+    end
+  end
+
+  describe "stale blob" do
+    let(:blob_id) { document.file.blob.id + 1 }
+    let!(:existing_chunk) { document.document_chunks.create!(content: "Old", embedding: Array.new(1536, 0.3), position: 0) }
+
+    before { document.update_columns(status: "processed", summary: "Old summary") }
+
+    it "leaves the status unchanged" do
+      expect { perform }.not_to change { document.reload.status }
+    end
+
+    it "leaves the summary unchanged" do
+      expect { perform }.not_to change { document.reload.summary }
+    end
+
+    it "leaves the chunks unchanged" do
+      perform
+      expect(document.document_chunks.map(&:content)).to eq([ existing_chunk.content ])
+    end
+
+    it "does not embed" do
+      perform
+      expect(RubyLLM).not_to have_received(:embed)
+    end
+
+    it "does not summarize" do
+      perform
+      expect(DocumentSummarizer).not_to have_received(:new)
+    end
+
+    it "does not contextualize" do
+      perform
+      expect(DocumentContextualizer).not_to have_received(:new)
+    end
+
+    context "when the document is pending and retries are exhausted" do
+      before do
+        document.update_columns(status: "pending")
+        allow(RubyLLM).to receive(:embed).and_raise(StandardError, "embedding failed")
+        job.exception_executions = { standard_error_key => 2 }
+      end
+
+      it "does not mark the document failed" do
+        suppress(StandardError) { perform }
+        expect(document.reload.status).to eq("pending")
+      end
+    end
+
+    context "when the file is replaced mid-pipeline" do
+      let(:blob_id) { document.file.blob.id }
+      let(:new_file) { { io: StringIO.new(""), filename: "new.pdf", content_type: "application/pdf" } }
+
+      before do
+        allow(RubyLLM).to receive(:embed) do
+          document.file.attach(new_file)
+          instance_double(RubyLLM::Embedding, vectors: vectors)
+        end
+      end
+
+      it "does not summarize" do
+        perform
+        expect(DocumentSummarizer).not_to have_received(:new)
+      end
+
+      it "does not contextualize" do
+        perform
+        expect(DocumentContextualizer).not_to have_received(:new)
+      end
     end
   end
 end
