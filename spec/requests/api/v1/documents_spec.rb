@@ -216,10 +216,10 @@ RSpec.describe "Api::V1::Documents", type: :request do
           }.to have_enqueued_job(ChunkDocumentJob).with(document.id)
         end
 
-        it "enqueues SummarizeDocumentJob" do
+        it "does not enqueue SummarizeDocumentJob" do
           expect {
             patch api_v1_document_path(document), params: file_params, headers: headers
-          }.to have_enqueued_job(SummarizeDocumentJob).with(document.id)
+          }.not_to have_enqueued_job(SummarizeDocumentJob)
         end
       end
     end

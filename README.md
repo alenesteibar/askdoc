@@ -56,13 +56,13 @@ flowchart LR
     D --> E[TextChunker\n1000 chars · paragraph-based]
     E --> F[OpenAI embed\ntext-embedding-3-small]
     F --> G[pgvector\ndocument_chunks]
-    G --> K[GenerateChunkContextsJob]
-    K --> L[Claude Haiku 4.5\n1–2 sentence context note]
-    L --> M[re-embed context + chunk\nupdate document_chunks]
-    B --> H[SummarizeDocumentJob]
+    G --> P[document processed\nsearchable]
+    P --> H[SummarizeDocumentJob]
     H --> I[Claude Sonnet 4.6\n≤ 80-word summary]
     I --> J[documents\nsummary saved]
-    J -.->|summary used by| K
+    J --> K[GenerateChunkContextsJob]
+    K --> L[Claude Haiku 4.5\n1–2 sentence context note]
+    L --> M[batch re-embed context + chunk\nupdate document_chunks]
 ```
 
 ### Query

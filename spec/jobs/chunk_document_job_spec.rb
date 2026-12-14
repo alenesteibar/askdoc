@@ -23,8 +23,12 @@ RSpec.describe ChunkDocumentJob, type: :job do
     end
 
     context "when document exists and has a file" do
-      it "enqueues GenerateChunkContextsJob after processing" do
-        expect { perform }.to have_enqueued_job(GenerateChunkContextsJob).with(document_id)
+      it "enqueues SummarizeDocumentJob after processing" do
+        expect { perform }.to have_enqueued_job(SummarizeDocumentJob).with(document_id)
+      end
+
+      it "does not enqueue GenerateChunkContextsJob directly" do
+        expect { perform }.not_to have_enqueued_job(GenerateChunkContextsJob)
       end
 
       it "embeds all chunks in a single batch call" do
@@ -52,8 +56,8 @@ RSpec.describe ChunkDocumentJob, type: :job do
         expect(document.document_chunks.map(&:embedding)).to eq(vectors)
       end
 
-      it "leaves document in processing" do
-        expect { perform }.to change { document.reload.status }.from("pending").to("processing")
+      it "marks the document processed" do
+        expect { perform }.to change { document.reload.status }.from("pending").to("processed")
       end
     end
 
@@ -105,6 +109,10 @@ RSpec.describe ChunkDocumentJob, type: :job do
         perform
         expect(document.reload.failure_reason).to eq(expected_failure_reason)
       end
+
+      it "does not enqueue SummarizeDocumentJob" do
+        expect { perform }.not_to have_enqueued_job(SummarizeDocumentJob)
+      end
     end
 
     context "when TextChunker returns no chunks" do
@@ -132,6 +140,10 @@ RSpec.describe ChunkDocumentJob, type: :job do
         perform
         expect(document.reload.failure_reason).to eq(expected_failure_reason)
       end
+
+      it "does not enqueue SummarizeDocumentJob" do
+        expect { perform }.not_to have_enqueued_job(SummarizeDocumentJob)
+      end
     end
 
     context "when RubyLLM raises a StandardError" do
@@ -151,6 +163,11 @@ RSpec.describe ChunkDocumentJob, type: :job do
 
       it "re-raises the error" do
         expect { perform }.to raise_error(StandardError, "embedding failed")
+      end
+
+      it "does not enqueue SummarizeDocumentJob" do
+        suppress(StandardError) { perform }
+        expect(SummarizeDocumentJob).not_to have_been_enqueued
       end
     end
   end
