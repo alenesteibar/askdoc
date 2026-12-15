@@ -15,7 +15,7 @@ class ChunkContextGenerator
     Write exactly one note per numbered excerpt, in the excerpt_N field matching its
     number. If an excerpt covers several topics or sections, merge them into that
     excerpt's single note. Never add extra notes.
-    Each note is one or two short sentences (maximum 40 words) that say:
+    Each note is a single concise sentence (maximum 20 words) that states:
     1. What the excerpt is part of or about: the specific thing that distinguishes
        it from similar excerpts (for example a product, person, place, period, chapter,
        clause or topic), using the exact name or identifier when the text gives one.
