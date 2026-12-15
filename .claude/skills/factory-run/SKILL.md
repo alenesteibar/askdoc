@@ -36,7 +36,7 @@ Inside it, each step has its own numbered folder (`<n>` is the round, starting a
 ```
 <run dir>/
   base-sha  run-dir  log.md          (plus start-branch in test runs)
-  01-planner/            input/  output.md  output.json
+  01-planner-<n>/        input/  output.md  output.json
   02-plan-review-<n>/    input/  output.md  output.json
   03-implementer-<n>/    input/  output.md  commits.txt  protected-paths.txt
   04-ci-<n>/             output.txt  result.md
@@ -62,11 +62,11 @@ Every planner, plan-reviewer, reviewer and qa response is markdown analysis foll
    ```bash
    docker compose exec -T web factory/bin/validate-output <kind> <run dir>/<step folder>/output.md
    ```
-   `<kind>` is `planner`, `plan_review`, `review` or `qa`. It accepts only a file named `output.md`, reads only the last ```json block, and writes `output.json` in the same step folder with `{"decision": ..., "errors": [...], "output": {...}}` (`output` is the validated JSON block, `null` when invalid).
+   `<kind>` is `planner`, `plan_review`, `review` or `qa` (for `qa`, also pass `--mode <http|ui>`). It accepts only a file named `output.md`, reads only the last ```json block (tolerating uniform leading harness indentation), and writes `output.json` in the same step folder with `{"decision": ..., "errors": [...], "output": {...}}` (`output` is the validated JSON block, `null` when invalid).
 3. Decide **only** from that `output.json`: its `decision` drives the next step, and every field you use later (`reason`, `qa`, `issues`, `checks`) comes from its `output`. The exit code matches the decision:
    - `0`: continue (`PROCEED`, `APPROVED`, `PASS`).
    - `1`: valid, but stop or loop as the step says (`STOP_*`, `CHANGES_REQUESTED`, `FAIL`).
-   - `2` (`INVALID`): **Stop and report** the `errors` to the user. Open no PR. Never retry, repair or reinterpret the output.
+   - `2` (`INVALID`): if the only error is `output must end with a ```json block`, resume that subagent **once** asking it only to emit the missing ```json block, save its response verbatim to `output.md`, and re-run `validate-output`. On any other error, or if the retry is still `INVALID`, **stop and report** the `errors` to the user. Open no PR. Never repair or reinterpret the output yourself.
 
 Run these steps in order:
 
@@ -101,31 +101,30 @@ Note the labels for later steps: whether `factory:allow-protected` is present (u
 ## 2. Plan
 The issue is the user's approval. Do not stop to ask for plan approval.
 
-Write `<run dir>/01-planner/input/issue.md` (title and body) and invoke `planner` with only that absolute path.
-- Save the plan to `<run dir>/01-planner/output.md` and validate it with kind `planner` (writes `01-planner/output.json`).
-- Decision `STOP_NOT_REPRODUCIBLE` or `STOP_NEEDS_CLARIFICATION`: report `output.reason` from `01-planner/output.json` to the user and stop. Open no PR.
+Write `<run dir>/01-planner-1/input/issue.md` (title and body) and invoke `planner` with only that absolute path.
+- Save the plan to `<run dir>/01-planner-1/output.md` and validate it with kind `planner` (writes `01-planner-1/output.json`).
+- Decision `STOP_NOT_REPRODUCIBLE` or `STOP_NEEDS_CLARIFICATION`: report `output.reason` from `01-planner-1/output.json` to the user and stop. Open no PR.
 
 ## 2b. Review the plan
-Write `<run dir>/02-plan-review-1/input/issue.md` and `<run dir>/02-plan-review-1/input/plan.md` (copied from `01-planner/output.md`). Invoke a fresh `plan-reviewer` with only those absolute paths.
+Write `<run dir>/02-plan-review-1/input/issue.md` and `<run dir>/02-plan-review-1/input/plan.md` (copied from `01-planner-1/output.md`). Invoke a fresh `plan-reviewer` with only those absolute paths.
 Save the output to `<run dir>/02-plan-review-1/output.md` and validate it with kind `plan_review` (writes `02-plan-review-1/output.json`).
 
 If the decision is `CHANGES_REQUESTED`, revise ONCE:
-- Write `<run dir>/01-planner/input/previous-plan.md` (copied from `01-planner/output.md`) and `<run dir>/01-planner/input/blocking-issues.json` (only the issues in `02-plan-review-1/output.json` with `"severity": "blocking"`). Invoke a fresh `planner` with only the absolute paths of `input/issue.md`, `input/previous-plan.md`, and `input/blocking-issues.json`.
-- Overwrite `<run dir>/01-planner/output.md` with the revised plan and validate it again (apply the STOP rule above again).
-- Write `<run dir>/02-plan-review-2/input/issue.md` and `<run dir>/02-plan-review-2/input/plan.md` (copied from the revised `01-planner/output.md`). Invoke a fresh `plan-reviewer` with only those absolute paths. Save to `<run dir>/02-plan-review-2/output.md` and validate it (writes `02-plan-review-2/output.json`).
+- Write `<run dir>/01-planner-2/input/issue.md`, `<run dir>/01-planner-2/input/previous-plan.md` (copied from `01-planner-1/output.md`), and `<run dir>/01-planner-2/input/blocking-issues.json` (only the issues in `02-plan-review-1/output.json` with `"severity": "blocking"`). Invoke a fresh `planner` with only those three absolute paths.
+- Save the revised plan to `<run dir>/01-planner-2/output.md` and validate it again (writes `01-planner-2/output.json`; apply the STOP rule above again).
+- Write `<run dir>/02-plan-review-2/input/issue.md` and `<run dir>/02-plan-review-2/input/plan.md` (copied from `01-planner-2/output.md`). Invoke a fresh `plan-reviewer` with only those absolute paths. Save to `<run dir>/02-plan-review-2/output.md` and validate it (writes `02-plan-review-2/output.json`).
 - If the decision is still `CHANGES_REQUESTED`, stop and report the blocking issues to the user. Open no PR.
 
 If the decision is `APPROVED`, continue to step 3.
 
 ## 3. Implement
 Write `<run dir>/03-implementer-<n>/input/` before invoking a fresh `implementer`:
-- Round 1: `input/issue.md` and `input/plan.md` (copied from `01-planner/output.md`, including **Relevant files**).
+- Round 1: `input/issue.md` and `input/plan.md` (copied from the final `01-planner-<n>/output.md`, including **Relevant files**).
 - Later rounds: `input/issue.md`, `input/plan.md`, and `input/feedback.md` — copied verbatim from the failing `04-ci-<n>/result.md`, the `"severity": "blocking"` issues in `05-review-<n>/output.json`, or the `"passed": false` checks in `06-qa-<n>/output.json` from the previous round.
 
-Before invoking `implementer`, record the current HEAD (`git rev-parse HEAD > <run dir>/03-implementer-<n>/base-sha`).
-Invoke a fresh `implementer` with only those absolute paths. Save each implementer's final response verbatim to `<run dir>/03-implementer-<n>/output.md`, numbering rounds across the whole run, and record the commits made in that round:
+Invoke a fresh `implementer` with only those absolute paths. Save each implementer's final response verbatim to `<run dir>/03-implementer-<n>/output.md`, numbering rounds across the whole run, and record the branch's commits after that round (using `<run dir>/base-sha`, since later rounds rebase with `--autosquash`):
 ```bash
-git log --oneline "$(cat <run dir>/03-implementer-<n>/base-sha)"..HEAD > <run dir>/03-implementer-<n>/commits.txt
+git log --oneline "$(cat <run dir>/base-sha)"..HEAD > <run dir>/03-implementer-<n>/commits.txt
 ```
 
 Check for protected path changes (pass `--allow-protected` only if `factory:allow-protected` was present in step 1):
@@ -170,7 +169,7 @@ When the review decision is `APPROVED`, decide the QA mode:
 3. Select the mode:
    - Label `qa:skip` -> `none`
    - Label `qa:force` -> `ui` if the diff touches `app/views/`, `app/javascript/`, or `app/assets/`, otherwise `http`
-   - Otherwise -> `output.qa` from `<run dir>/01-planner/output.json`, but force `ui` if the diff touches `app/views/`, `app/javascript/`, or `app/assets/`.
+   - Otherwise -> `output.qa` from the final `<run dir>/01-planner-<n>/output.json`, but force `ui` if the diff touches `app/views/`, `app/javascript/`, or `app/assets/`.
 
 If the mode is `none`, skip to step 7.
 
@@ -185,6 +184,10 @@ Otherwise, bring the dev app up to date with the branch before QA (`bin/ci` only
    curl -sf --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/up
    ```
    (If `Gemfile.lock` changed, run `docker compose exec -T web bundle install` before restarting.)
+3. Ensure `worker` is running with the current branch's code (Solid Queue keeps code loaded in memory and can hold a stale heartbeat):
+   ```bash
+   docker compose up -d worker && docker compose restart worker
+   ```
 
 Then create the QA step folder, its `input/` folder, and its `screenshots/` folder:
 ```bash
@@ -213,7 +216,7 @@ if [ -n "$(ls -A .factory/playwright 2>/dev/null)" ]; then
 fi
 ```
 
-Save the output to `<run dir>/06-qa-<n>/output.md` and validate it with kind `qa` (writes `06-qa-<n>/output.json`).
+Save the output to `<run dir>/06-qa-<n>/output.md` and validate it with kind `qa` and `--mode <http|ui>` matching the selected mode (writes `06-qa-<n>/output.json`).
 
 If the decision is `FAIL`, go back to step 3 with the checks in `06-qa-<n>/output.json` with `"passed": false`, then run `bin/ci` (step 4), `reviewer` (step 5), and `qa` (step 6) again.
 **Stop and report** to the user if any of these happen:
@@ -225,7 +228,7 @@ If the decision is `FAIL`, go back to step 3 with the checks in `06-qa-<n>/outpu
 When the QA decision is `PASS`, or QA mode is `none`:
 1. Prepare `<run dir>/07-pr/input/`:
    - `input/issue.md` (issue title and body)
-   - `input/plan.md` (copied from `01-planner/output.md`)
+   - `input/plan.md` (copied from the final `01-planner-<n>/output.md`)
    - `input/diff.patch`, generated with `git diff "$(cat <run dir>/base-sha)"...HEAD > <run dir>/07-pr/input/diff.patch`
    - `input/review-suggestions.json` (the `suggestion` issues from the final `05-review-<n>/output.json`)
    - `input/qa.json` (copied from the final `06-qa-<n>/output.json`, only if QA ran)
