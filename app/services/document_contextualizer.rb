@@ -2,7 +2,9 @@
 
 class DocumentContextualizer
   CONTEXT_SEPARATOR = "\n\n"
-  WINDOW_SIZE = 15
+  WINDOW_SIZE = 8
+  OVERLAP_CHUNKS = 2
+  MAX_CONCURRENCY = 4
   MAX_ATTEMPTS = 2 # one retry
   WINDOW_FAILED_MESSAGE = "[DocumentContextualizer] window starting at chunk %s (%s chunks) did not return one context per chunk"
 
@@ -21,26 +23,67 @@ class DocumentContextualizer
 
   # Assigns contexts in memory only; nothing is saved until the batch embed succeeds.
   def generate_contexts
-    previous_context = nil
+    windows = pending_chunks.each_slice(WINDOW_SIZE).to_a
 
-    pending_chunks.each_slice(WINDOW_SIZE).flat_map do |window|
-      contexts = contextualize_window(window, previous_context)
+    windows.zip(contextualize_windows(windows)).flat_map do |window, contexts|
       next [] unless contexts
 
-      previous_context = contexts.last
       window.zip(contexts) { |chunk, context| chunk.chunk_context = context }
       window
     end
+  end
+
+  # Runs windows on a bounded pool; a rate limit cancels the windows still queued.
+  def contextualize_windows(windows)
+    pool = Concurrent::FixedThreadPool.new(MAX_CONCURRENCY)
+    cancelled = Concurrent::AtomicBoolean.new(false)
+    futures = windows.each_with_index.map do |window, index|
+      run_on(pool) { contextualize_unless_cancelled(cancelled, window, preceding_text(windows, index)) }
+    end
+    wait_for_all(futures)
+  ensure
+    shut_down(pool)
+  end
+
+  # Wraps the work in the Rails executor so each thread checks out its own DB connection.
+  def run_on(pool, &work)
+    Concurrent::Promises.future_on(pool) { Rails.application.executor.wrap(&work) }
+  end
+
+  # Lets worker threads autoload constants while this thread blocks on their results.
+  def wait_for_all(futures)
+    ActiveSupport::Dependencies.interlock.permit_concurrent_loads { futures.map(&:value!) }
+  end
+
+  def shut_down(pool)
+    pool.shutdown
+    pool.wait_for_termination
+  end
+
+  def contextualize_unless_cancelled(cancelled, window, preceding_text)
+    return if cancelled.true?
+
+    contextualize_window(window, preceding_text)
+  rescue RubyLLM::RateLimitError
+    cancelled.make_true
+    raise
   end
 
   def pending_chunks
     @document.document_chunks.order(:position).select { |chunk| chunk.chunk_context.blank? }
   end
 
+  # Raw trailing chunks of the previous window, so windows do not depend on each other's output.
+  def preceding_text(windows, index)
+    return if index.zero?
+
+    windows[index - 1].last(OVERLAP_CHUNKS).map(&:content).join(CONTEXT_SEPARATOR)
+  end
+
   # Returns the window's contexts, or nil after MAX_ATTEMPTS failed attempts.
-  def contextualize_window(window, previous_context)
+  def contextualize_window(window, preceding_text)
     MAX_ATTEMPTS.times do
-      contexts = request_contexts(window, previous_context)
+      contexts = request_contexts(window, preceding_text)
       return contexts if contexts&.size == window.size
 
       Rails.logger.warn(format(WINDOW_FAILED_MESSAGE, window.first.id, window.size))
@@ -48,8 +91,8 @@ class DocumentContextualizer
     nil
   end
 
-  def request_contexts(window, previous_context)
-    ChunkContextGenerator.new(summary, previous_context, window.map(&:content)).call
+  def request_contexts(window, preceding_text)
+    ChunkContextGenerator.new(summary, preceding_text, window.map(&:content)).call
   rescue RubyLLM::RateLimitError
     raise
   rescue StandardError => e
