@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Runs the whole ingestion pipeline: chunk, summarize, contextualize.
+# Runs the whole ingestion pipeline: chunk, summarize, contextualize, finish.
+# The document stays processing until the last step marks it processed.
 # Each step is resumable, and every step aborts when the file was replaced since enqueueing.
 class ProcessDocumentJob < ApplicationJob
   include ActiveJob::Continuable
@@ -21,16 +22,20 @@ class ProcessDocumentJob < ApplicationJob
 
   # Runs when retries are exhausted, a non-retryable error is raised, or the job is discarded.
   after_discard do |_job, _error|
-    fail_document
+    resolve_discarded_document
   end
 
   def perform(document_id, blob_id)
     @document_id = document_id
     @blob_id = blob_id
+    @chunk_step_completed = false
 
     step :chunk
+    @chunk_step_completed = true
+
     step :summarize
     step :contextualize
+    step :finish
   end
 
   private
@@ -56,18 +61,20 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def summarize
-    document = current_document!
-    return if document.nil? || document.failed?
-
-    summary = build_summary(document)
-    with_current_document_lock(document) { document.update!(summary: summary) }
+    with_active_document do |document|
+      summary = build_summary(document)
+      with_current_document_lock(document) { document.update!(summary: summary) }
+    end
   end
 
   def contextualize
-    document = current_document!
-    return if document.nil? || document.failed?
+    with_active_document { |document| DocumentContextualizer.new(document).call }
+  end
 
-    DocumentContextualizer.new(document).call
+  def finish
+    with_active_document do |document|
+      with_current_document_lock(document) { document.processed! }
+    end
   end
 
   def extract_chunks(document)
@@ -86,7 +93,6 @@ class ProcessDocumentJob < ApplicationJob
   def save_chunks(document, chunks, embeddings)
     with_current_document_lock(document) do
       replace_chunks(document, chunks, embeddings)
-      document.processed!
     end
   end
 
@@ -106,6 +112,13 @@ class ProcessDocumentJob < ApplicationJob
   rescue StandardError => error
     Rails.logger.warn(format(SUMMARY_FAILURE_LOG, error: error.class, id: document.id))
     DocumentSummarizer::SUMMARY_UNAVAILABLE
+  end
+
+  def with_active_document
+    document = current_document!
+    return if document.nil? || document.failed?
+
+    yield document
   end
 
   def current_document!
@@ -130,10 +143,25 @@ class ProcessDocumentJob < ApplicationJob
     document.file.blob&.id != blob_id
   end
 
-  def fail_document
+  # Once chunks exist the document is usable, so exhausted enrichment steps still complete it.
+  def resolve_discarded_document
     document = Document.find_by(id: document_id)
     return if document.nil? || document.processed? || stale?(document)
 
+    chunk_step_completed? ? complete_document_after_discard(document) : fail_document(document)
+  end
+
+  def chunk_step_completed?
+    @chunk_step_completed == true
+  end
+
+  def complete_document_after_discard(document)
+    with_current_document_lock(document) { document.processed! if document.processing? }
+  rescue StaleDocumentError
+    nil
+  end
+
+  def fail_document(document)
     document.mark_failed!(:processing_error)
   end
 end
