@@ -7,7 +7,7 @@
   <div class="max-w-xl rounded-lg px-4 py-3 text-sm <%= message.role == "user" ? "bg-indigo-600 text-white" : "bg-white border border-gray-200 text-gray-800" %>">
     <% if message.pending? || message.streaming? %>
       <span class="text-gray-400 italic" data-message-stream-target="indicator">Generating…</span>
-      <span data-message-stream-target="content"></span>
+      <div class="markdown" data-message-stream-target="content"></div>
     <% elsif message.failed? %>
       <span class="text-red-500"><%= message_failure_text(message) %></span>
     <% else %>
