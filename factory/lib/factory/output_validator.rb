@@ -21,7 +21,7 @@ module Factory
     end
 
     def initialize(text)
-      @text = text.to_s.strip
+      @text = dedent(text.to_s).strip
       @errors = []
     end
 
@@ -47,6 +47,15 @@ module Factory
       block = last_json_block or return
       output = JSON.parse(block)
       output if require_object("output", output)
+    end
+
+    # Strips uniform leading spaces (e.g. 2-space subagent harness indentation).
+    def dedent(text)
+      lines = text.lines
+      indent = lines.filter_map { |line| line[/\A +/].to_s.length unless line.strip.empty? }.min || 0
+      return text if indent.zero?
+
+      lines.map { |line| line.sub(/\A {0,#{indent}}/, "") }.join
     end
 
     # The text from the last ```json fence onwards must be that block and nothing else.
