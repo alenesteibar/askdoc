@@ -4,6 +4,12 @@ import { marked } from "marked"
 
 const ESCAPE_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
 const STREAM_TIMEOUT_MS = 2 * 60 * 1000
+const MIN_CHARS_PER_FRAME = 2
+const CATCHUP_DIVISOR = 12
+const HIGH_SURROGATE_MIN = 0xD800
+const HIGH_SURROGATE_MAX = 0xDBFF
+const REPLACE_ACTION = "replace"
+const BEFORE_STREAM_RENDER_EVENT = "turbo:before-stream-render"
 const FAILED_HTML = '<span class="text-red-500">Something went wrong.</span>'
 
 marked.use({
@@ -21,6 +27,12 @@ export default class extends Controller {
   connect() {
     this.lastSeq = 0
     this.finished = false
+    this.targetContent = ""
+    this.displayedLength = 0
+    this._rafId = null
+    this._idleResolvers = []
+    this._deferReplace = (event) => this._deferReplaceUntilIdle(event)
+    document.addEventListener(BEFORE_STREAM_RENDER_EVENT, this._deferReplace)
     this._startTimeout()
     this.subscription = consumer.subscriptions.create(
       { channel: "ConversationChannel", conversation_id: this.conversationIdValue },
@@ -29,7 +41,9 @@ export default class extends Controller {
   }
 
   disconnect() {
+    document.removeEventListener(BEFORE_STREAM_RENDER_EVENT, this._deferReplace)
     this._clearTimeout()
+    this._cancelRender()
     this.subscription?.unsubscribe()
   }
 
@@ -37,25 +51,116 @@ export default class extends Controller {
     if (this.finished) return
 
     if (data.type === "fragment") {
-      if (typeof data.seq !== "number" || data.seq <= this.lastSeq) return
-
-      this.lastSeq = data.seq
-      this.indicatorTarget.hidden = true
-      this.contentTarget.innerHTML = marked.parse(data.content)
-      this._startTimeout()
+      this._handleFragment(data)
     } else if (data.type === "complete") {
-      this.finished = true
-      this._clearTimeout()
-      this.indicatorTarget.hidden = true
-      this.contentTarget.innerHTML = marked.parse(data.content)
-      this.subscription.unsubscribe()
+      this._handleComplete(data)
     } else if (data.type === "failed") {
-      this.finished = true
-      this._clearTimeout()
-      this.indicatorTarget.hidden = true
-      this.contentTarget.innerHTML = FAILED_HTML
-      this.subscription.unsubscribe()
+      this._handleFailed()
     }
+  }
+
+  _handleFragment(data) {
+    if (typeof data.seq !== "number" || data.seq <= this.lastSeq) return
+
+    this.lastSeq = data.seq
+    this.targetContent = data.content
+    this.indicatorTarget.hidden = true
+    this._scheduleRender()
+    this._startTimeout()
+  }
+
+  // Keeps animating up to the final content instead of jumping to it.
+  _handleComplete(data) {
+    this.finished = true
+    this._clearTimeout()
+    this.indicatorTarget.hidden = true
+    this.targetContent = data.content
+    this.subscription.unsubscribe()
+    this._scheduleRender()
+  }
+
+  _handleFailed() {
+    this.finished = true
+    this._clearTimeout()
+    this._cancelRender()
+    this.indicatorTarget.hidden = true
+    this.contentTarget.innerHTML = FAILED_HTML
+    this.subscription.unsubscribe()
+  }
+
+  // Holds the server's replace of this message until the animation has caught up.
+  _deferReplaceUntilIdle(event) {
+    if (!this._isOwnReplace(event.target) || !this._isAnimating()) return
+
+    const render = event.detail.render
+    event.detail.render = async (streamElement) => {
+      await this._waitForIdle()
+      await render(streamElement)
+    }
+  }
+
+  _isOwnReplace(streamElement) {
+    return streamElement.action === REPLACE_ACTION && streamElement.target === this.element.id
+  }
+
+  _isAnimating() {
+    return this._rafId !== null
+  }
+
+  _waitForIdle() {
+    return new Promise((resolve) => this._idleResolvers.push(resolve))
+  }
+
+  _resolveIdle() {
+    this._idleResolvers.forEach((resolve) => resolve())
+    this._idleResolvers = []
+  }
+
+  _scheduleRender() {
+    if (this._isAnimating()) return
+
+    this._rafId = requestAnimationFrame(() => this._renderFrame())
+  }
+
+  _cancelRender() {
+    if (this._isAnimating()) {
+      cancelAnimationFrame(this._rafId)
+      this._rafId = null
+    }
+    this._resolveIdle()
+  }
+
+  _renderFrame() {
+    this._rafId = null
+    this.displayedLength = this._nextDisplayedLength()
+    this.contentTarget.innerHTML = marked.parse(this.targetContent.slice(0, this.displayedLength))
+
+    if (this._caughtUp()) {
+      this._resolveIdle()
+    } else {
+      this._scheduleRender()
+    }
+  }
+
+  // Shows a few more characters per frame, more when unread text piles up.
+  _nextDisplayedLength() {
+    const remaining = this.targetContent.length - this.displayedLength
+    const step = Math.max(MIN_CHARS_PER_FRAME, Math.ceil(remaining / CATCHUP_DIVISOR))
+    let next = Math.min(this.displayedLength + step, this.targetContent.length)
+
+    if (next < this.targetContent.length && this._isHighSurrogate(this.targetContent.charCodeAt(next - 1))) {
+      next += 1
+    }
+
+    return next
+  }
+
+  _caughtUp() {
+    return this.displayedLength >= this.targetContent.length
+  }
+
+  _isHighSurrogate(code) {
+    return code >= HIGH_SURROGATE_MIN && code <= HIGH_SURROGATE_MAX
   }
 
   _startTimeout() {
@@ -71,6 +176,8 @@ export default class extends Controller {
   }
 
   _handleTimeout() {
+    this.finished = true
+    this._cancelRender()
     this.indicatorTarget.hidden = true
     this.contentTarget.innerHTML = FAILED_HTML
     this.subscription.unsubscribe()
