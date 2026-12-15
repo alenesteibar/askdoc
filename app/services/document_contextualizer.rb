@@ -4,6 +4,7 @@ class DocumentContextualizer
   CONTEXT_SEPARATOR = "\n\n"
   WINDOW_SIZE = 15
   OVERLAP_CHUNKS = 2
+  MAX_CONCURRENCY = 4
   MAX_ATTEMPTS = 2 # one retry
   WINDOW_FAILED_MESSAGE = "[DocumentContextualizer] window starting at chunk %s (%s chunks) did not return one context per chunk"
 
@@ -24,13 +25,48 @@ class DocumentContextualizer
   def generate_contexts
     windows = pending_chunks.each_slice(WINDOW_SIZE).to_a
 
-    windows.each_with_index.flat_map do |window, index|
-      contexts = contextualize_window(window, preceding_text(windows, index))
+    windows.zip(contextualize_windows(windows)).flat_map do |window, contexts|
       next [] unless contexts
 
       window.zip(contexts) { |chunk, context| chunk.chunk_context = context }
       window
     end
+  end
+
+  # Runs windows on a bounded pool; a rate limit cancels the windows still queued.
+  def contextualize_windows(windows)
+    pool = Concurrent::FixedThreadPool.new(MAX_CONCURRENCY)
+    cancelled = Concurrent::AtomicBoolean.new(false)
+    futures = windows.each_with_index.map do |window, index|
+      run_on(pool) { contextualize_unless_cancelled(cancelled, window, preceding_text(windows, index)) }
+    end
+    wait_for_all(futures)
+  ensure
+    shut_down(pool)
+  end
+
+  # Wraps the work in the Rails executor so each thread checks out its own DB connection.
+  def run_on(pool, &work)
+    Concurrent::Promises.future_on(pool) { Rails.application.executor.wrap(&work) }
+  end
+
+  # Lets worker threads autoload constants while this thread blocks on their results.
+  def wait_for_all(futures)
+    ActiveSupport::Dependencies.interlock.permit_concurrent_loads { futures.map(&:value!) }
+  end
+
+  def shut_down(pool)
+    pool.shutdown
+    pool.wait_for_termination
+  end
+
+  def contextualize_unless_cancelled(cancelled, window, preceding_text)
+    return if cancelled.true?
+
+    contextualize_window(window, preceding_text)
+  rescue RubyLLM::RateLimitError
+    cancelled.make_true
+    raise
   end
 
   def pending_chunks

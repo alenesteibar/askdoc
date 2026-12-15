@@ -211,6 +211,65 @@ RSpec.describe DocumentContextualizer do
       end
     end
 
+    context "when the generator raises RubyLLM::RateLimitError on a multi-window document" do
+      let!(:chunks) { (0...16).map { |i| create(:document_chunk, document: document, position: i) } }
+
+      before { allow(ChunkContextGenerator).to receive(:new).and_raise(RubyLLM::RateLimitError) }
+
+      it "re-raises the error" do
+        expect { contextualizer.call }.to raise_error(RubyLLM::RateLimitError)
+      end
+
+      it "saves no chunk_context" do
+        expect { suppress(RubyLLM::RateLimitError) { contextualizer.call } }
+          .not_to change { chunks.map { |chunk| chunk.reload.chunk_context } }
+      end
+    end
+
+    context "when a rate limit hits the first window while others are queued" do
+      let!(:chunks) { (0...6).map { |i| create(:document_chunk, document: document, position: i) } }
+
+      before do
+        stub_const("DocumentContextualizer::WINDOW_SIZE", 2)
+        stub_const("DocumentContextualizer::MAX_CONCURRENCY", 1)
+        allow(ChunkContextGenerator).to receive(:new).and_raise(RubyLLM::RateLimitError)
+        suppress(RubyLLM::RateLimitError) { contextualizer.call }
+      end
+
+      it "does not request the queued windows" do
+        expect(ChunkContextGenerator).to have_received(:new).once
+      end
+    end
+
+    context "when there are more windows than the concurrency limit" do
+      let(:max_concurrency) { 4 }
+      let(:lock) { Mutex.new }
+      let(:in_flight) { [ 0 ] }
+      let(:peak) { [ 0 ] }
+      let(:generator_answer) do
+        lambda do |texts|
+          lock.synchronize { peak[0] = [ peak[0], in_flight[0] += 1 ].max }
+          sleep 0.05
+          lock.synchronize { in_flight[0] -= 1 }
+          Array.new(texts.size, "ctx")
+        end
+      end
+      let!(:chunks) { (0...12).map { |i| create(:document_chunk, document: document, position: i) } }
+
+      before do
+        stub_const("DocumentContextualizer::WINDOW_SIZE", 1)
+        contextualizer.call
+      end
+
+      it "runs windows concurrently" do
+        expect(peak[0]).to be > 1
+      end
+
+      it "never exceeds the concurrency limit" do
+        expect(peak[0]).to be <= max_concurrency
+      end
+    end
+
     context "when document has no chunks" do
       it "does not call ChunkContextGenerator" do
         contextualizer.call
