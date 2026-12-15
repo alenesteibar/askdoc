@@ -15,9 +15,13 @@ RSpec.describe ProcessDocumentJob, type: :job do
   let(:vectors) { [ Array.new(1536, 0.1), Array.new(1536, 0.2) ] }
   let(:embedding_model) { "text-embedding-3-small" }
   let(:summary) { "A concise summary." }
+  let(:key_points) { [ "First point", "Second point" ] }
+  let(:document_type) { "technical manual" }
+  let(:entities) { [ "Acme Corp" ] }
+  let(:summary_result) { { summary: summary, key_points: key_points, document_type: document_type, entities: entities } }
   let(:fallback_summary) { "Could not generate summary" }
   let(:extractor) { instance_double(DocumentTextExtractor, call: content) }
-  let(:summarizer) { instance_double(DocumentSummarizer, call: summary) }
+  let(:summarizer) { instance_double(DocumentSummarizer, call: summary_result) }
   let(:contextualizer) { instance_double(DocumentContextualizer, call: nil) }
   let(:standard_error_key) { "[StandardError]" }
   let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
@@ -61,7 +65,10 @@ RSpec.describe ProcessDocumentJob, type: :job do
 
       it "keeps the document processing while summarizing" do
         observed = nil
-        allow(summarizer).to receive(:call) { observed = document.reload.status }
+        allow(summarizer).to receive(:call) do
+          observed = document.reload.status
+          summary_result
+        end
         perform
         expect(observed).to eq(processing_status)
       end
@@ -76,6 +83,21 @@ RSpec.describe ProcessDocumentJob, type: :job do
       it "saves the summary" do
         perform
         expect(document.reload.summary).to eq(summary)
+      end
+
+      it "saves the key points" do
+        perform
+        expect(document.reload.key_points).to eq(key_points)
+      end
+
+      it "saves the document type" do
+        perform
+        expect(document.reload.document_type).to eq(document_type)
+      end
+
+      it "saves the entities" do
+        perform
+        expect(document.reload.entities).to eq(entities)
       end
 
       it "summarizes the persisted chunk text" do
@@ -158,6 +180,21 @@ RSpec.describe ProcessDocumentJob, type: :job do
       it "stores the fallback summary" do
         perform
         expect(document.reload.summary).to eq(fallback_summary)
+      end
+
+      it "leaves the key points empty" do
+        perform
+        expect(document.reload.key_points).to eq([])
+      end
+
+      it "leaves the entities empty" do
+        perform
+        expect(document.reload.entities).to eq([])
+      end
+
+      it "leaves the document type empty" do
+        perform
+        expect(document.reload.document_type).to be_nil
       end
 
       it "still contextualizes the document" do
@@ -358,13 +395,18 @@ RSpec.describe ProcessDocumentJob, type: :job do
       before do
         allow(summarizer).to receive(:call) do
           document.file.attach(new_file)
-          summary
+          summary_result
         end
       end
 
       it "does not overwrite the summary" do
         perform
         expect(document.reload.summary).to be_nil
+      end
+
+      it "does not overwrite the key points" do
+        perform
+        expect(document.reload.key_points).to eq([])
       end
 
       it "does not contextualize" do
