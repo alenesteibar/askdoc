@@ -20,7 +20,7 @@ module Factory
 
     def initialize(text, mode: nil)
       super(text)
-      @mode = mode
+      @mode = mode&.to_s
     end
 
     private

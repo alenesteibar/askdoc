@@ -109,7 +109,7 @@ module Factory
     end
 
     def pr_writer_text
-      @pr_writer_text ||= File.read(run_path(PR_WRITER_FILE)).strip
+      @pr_writer_text ||= Factory.dedent(File.read(run_path(PR_WRITER_FILE))).strip
     end
 
     def validate_sections(text)
@@ -173,8 +173,9 @@ module Factory
     end
 
     def strip_json_block(text)
-      start = text.rindex(JSON_FENCE_OPENING)
-      (start ? text[0...start] : text).strip
+      dedented = Factory.dedent(text)
+      start = dedented.rindex(JSON_FENCE_OPENING)
+      (start ? dedented[0...start] : dedented).strip
     end
 
     # One labelled list per review, each from its final round.

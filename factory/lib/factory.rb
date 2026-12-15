@@ -16,4 +16,13 @@ module Factory
     "review" => ReviewOutputValidator,
     "qa" => QaOutputValidator
   }.freeze
+
+  # Strips uniform leading spaces (e.g. 2-space subagent harness indentation).
+  def self.dedent(text)
+    lines = text.to_s.lines
+    indent = lines.filter_map { |line| line[/\A +/].to_s.length unless line.strip.empty? }.min || 0
+    return text.to_s if indent.zero?
+
+    lines.map { |line| line.sub(/\A {0,#{indent}}/, "") }.join
+  end
 end

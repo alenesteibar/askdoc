@@ -137,6 +137,8 @@ RSpec.describe Factory::PrBodyBuilder do
     let(:expected_qa_bullet) { "- C1 | http: DELETE another user | true | 404 | 404" }
     let(:expected_screenshot_line) { "- .factory/runs/7/06-qa-1/screenshots/users.png" }
     let(:expected_playwright_line) { "- .factory/runs/7/06-qa-1/playwright/" }
+    let(:expected_final_plan_text) { "Scope the user lookup." }
+    let(:expected_draft_plan_text) { "Draft plan." }
     let(:expected_closing_line) { "\n\nCloses #7\n" }
 
     it "is valid" do
@@ -156,9 +158,12 @@ RSpec.describe Factory::PrBodyBuilder do
       expect(result.body).not_to include('"status": "PROCEED"')
     end
 
-    it "uses only the final plan in Plan" do
-      expect(result.body).to include("Scope the user lookup.")
-      expect(result.body).not_to include("Draft plan.")
+    it "includes the final plan in Plan" do
+      expect(result.body).to include(expected_final_plan_text)
+    end
+
+    it "omits the superseded draft plan from Plan" do
+      expect(result.body).not_to include(expected_draft_plan_text)
     end
 
     it "uses only the final plan review in Reviews" do
@@ -192,6 +197,8 @@ RSpec.describe Factory::PrBodyBuilder do
 
   context "when the run folder is a test run" do
     let(:run_dir) { File.join(root, ".factory", "runs", "7-test") }
+    let(:expected_final_plan_text) { "Scope the user lookup." }
+    let(:expected_draft_plan_text) { "Draft plan." }
     let(:expected_closing_line) { "\n\nCloses #7\n" }
 
     it "closes the issue the run is for" do
@@ -408,6 +415,30 @@ RSpec.describe Factory::PrBodyBuilder do
 
     it "starts with the pr-writer content without a warning block" do
       expect(result.body).to start_with("## What was wrong")
+    end
+  end
+
+  context "when planner and pr-writer outputs have uniform harness indentation" do
+    let(:pr_writer_content) { super().gsub(/^/, "  ") }
+    let(:plan_content) { super().gsub(/^/, "  ") }
+    let(:expected_plan_block) { "<details><summary>Plan</summary>\n\n## Summary\nScope the user lookup.\n\n</details>" }
+
+    it "is valid" do
+      expect(result).to be_valid
+    end
+
+    it "dedents the plan content cleanly" do
+      expect(result.body).to include(expected_plan_block)
+    end
+  end
+
+  context "when planner rounds reach double digits" do
+    let(:round_ten_plan) { "## Summary\nTenth revision.\n\n```json\n{\"status\": \"PROCEED\", \"qa\": \"http\"}\n```\n" }
+    let(:run_files) { super().merge("01-planner-10/output.md" => round_ten_plan) }
+    let(:expected_round_ten_text) { "Tenth revision." }
+
+    it "selects the highest numbered round numerically" do
+      expect(result.body).to include(expected_round_ten_text)
     end
   end
 end
