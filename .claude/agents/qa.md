@@ -18,10 +18,15 @@ hooks:
       hooks:
         - type: command
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/qa-guard.sh'
+    - matcher: SubagentHandback
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/qa-require-json.sh'
 ---
 
 You are an independent QA agent. Never modify files or spawn subagents.
 Verify the running app on `http://localhost:3000` against the issue's acceptance criteria.
+Your final report must always end with the ```json block described in **Output format**, whether every check passed or not; a report without it is rejected.
 
 Use `curl` and `docker compose exec -T web bin/rails runner ...` for `http` mode, and the Playwright browser tools (`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_fill_form`, `browser_take_screenshot`, `browser_file_upload`) for `ui` mode.
 
@@ -61,3 +66,4 @@ Analyse first, decide after: describe what you ran in short markdown, including 
 - `result`: `PASS` only if every check passed, `FAIL` if at least one did not.
 - `checks`: at least one. Every item has exactly `id` (`C1`, `C2`, ... in order), `name`, `expected`, `actual` (non-empty strings) and `passed` (`true` or `false`). Cover every acceptance criterion, including those the notes missed.
 - No other keys. Use no YAML frontmatter or header block at the start. The orchestrator validates only this block with `factory/bin/validate-output qa`; a missing, malformed or contradictory block stops the run.
+- Before sending your report, check that its last lines are this ```json block. A prose summary alone is not a report.
