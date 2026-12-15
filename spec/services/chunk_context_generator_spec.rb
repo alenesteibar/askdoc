@@ -138,6 +138,14 @@ RSpec.describe ChunkContextGenerator do
           expect(chat).to have_received(:with_instructions).with(a_string_including(expected_rule))
         end
       end
+
+      context "when checking the length rule" do
+        let(:expected_rule) { "single concise sentence (maximum 20 words)" }
+
+        it "limits each note to a single concise sentence" do
+          expect(chat).to have_received(:with_instructions).with(a_string_including(expected_rule))
+        end
+      end
     end
 
     context "when the keys come back out of order" do
