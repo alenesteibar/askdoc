@@ -10,6 +10,7 @@ class AnswerConversationJob < ApplicationJob
     RubyLLM::ServiceUnavailableError,
     RubyLLM::OverloadedError
   ].freeze
+  RESET_EVENT_TYPE = "reset"
 
   retry_on(*RETRYABLE_ERRORS, attempts: 5, wait: :polynomially_longer)
 
@@ -27,12 +28,17 @@ class AnswerConversationJob < ApplicationJob
     conversation = message.conversation
     finalize(message, conversation, stream_answer(conversation))
   rescue *RETRYABLE_ERRORS
-    # Back to pending so the scheduled retry passes the pending? guard.
-    message.pending!
+    reset_for_retry(message)
     raise
   end
 
   private
+
+  # Clears the browser's partial output and returns the message to pending so the retry passes the pending? guard.
+  def reset_for_retry(message)
+    ActionCable.server.broadcast(stream_name(message.conversation), { type: RESET_EVENT_TYPE })
+    message.pending!
+  end
 
   def finalize(message, conversation, result)
     built = CitationBuilder.new(result[:content], result[:chunks]).call

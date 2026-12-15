@@ -155,7 +155,7 @@ RSpec.describe AnswerConversationJob, type: :job do
       end
     end
 
-    described_class::RETRYABLE_ERRORS.each do |error_class|
+    retryable_errors.each do |error_class|
       context "when QuestionAnswerer raises #{error_class}" do
         before { allow(answerer).to receive(:stream).and_raise(error_class.new("transient")) }
 
@@ -166,6 +166,11 @@ RSpec.describe AnswerConversationJob, type: :job do
         it "returns the message to pending for the retry" do
           suppress(error_class) { perform }
           expect(message.reload.status).to eq("pending")
+        end
+
+        it "broadcasts a reset event so the browser clears partial output" do
+          expect { suppress(error_class) { perform } }
+            .to have_broadcasted_to("conversation_#{conversation.id}").with(type: "reset")
         end
       end
     end
@@ -257,6 +262,10 @@ RSpec.describe AnswerConversationJob, type: :job do
 
         it "does not enqueue a retry" do
           expect { suppress(error_class) { perform_now } }.not_to have_enqueued_job(described_class)
+        end
+
+        it "does not broadcast a reset" do
+          expect { suppress(error_class) { perform_now } }.not_to have_broadcasted_to(stream).with(type: "reset")
         end
 
         it "marks the message failed with llm_error" do
