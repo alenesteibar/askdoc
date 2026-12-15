@@ -57,6 +57,7 @@ The last thing in your response is this block, with no text after it:
   "reason": "",
   "qa": "http",
   "qa_reason": "Adds an ownership check in UsersController; authorization is at least http.",
+  "mocked_boundaries": [],
   "relevant_files": ["app/controllers/users_controller.rb", "spec/requests/users_spec.rb"]
 }
 ```
@@ -65,6 +66,7 @@ The last thing in your response is this block, with no text after it:
 - `reason`: on a STOP, one line explaining why. `""` on `PROCEED`.
 - `qa`: required on `PROCEED`. One of `none`, `http`, `ui`, chosen with the QA rules.
 - `qa_reason`: required on `PROCEED`. One line justifying `qa`.
+- `mocked_boundaries`: required on `PROCEED`. Every external call the changed code makes that specs mock (e.g. `RubyLLM.chat`, `RubyLLM.embed`, `ChunkContextGenerator`, PDF parsing), or `[]` if none. The validator rejects `qa: "none"` when this list is not empty. Leave it out on a STOP.
 - `relevant_files`: the same paths as the **Relevant files** section. `[]` on a STOP.
 - No other keys. Use no YAML frontmatter or header block at the start. The orchestrator validates only this block with `factory/bin/validate-output planner`; anything else is rejected.
 
