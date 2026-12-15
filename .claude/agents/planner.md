@@ -28,8 +28,18 @@ Analyse first, decide after.
    - **Specs to write**: spec files and cases to add or update, including negative cases that must fail.
    - **Out of scope**: what must not be touched.
    - **Risks**: edge cases, regressions, or changes to routes, API, migrations or other behaviour.
+   - **Commits**: the ordered commit sequence, following the Commit rules below. One numbered line per commit: the commit message, then the files it touches and the specs it adds.
    - **QA**: the QA mode you chose and why, following the QA rules below.
 4. End the response with exactly one ```json block, with nothing after it (see Output format).
+
+## Commit rules
+Plan small commits a reviewer can read one at a time. Each one is one logical change with its specs and leaves the whole suite passing.
+- **Expand, migrate, contract**: when new code replaces old code, add the new code first (unused), then switch the callers in their own commit, then remove the old code in a last commit. Never add and remove in the same commit.
+- **Split large classes by behaviour**: when a new class is large or combines several independent steps or responsibilities, build it over several commits, each adding one behaviour and its specs (e.g. a job's first step, then the second step, then the error handling). A small, cohesive class goes in one commit with its spec.
+- **Dependencies first**: migration + `db/schema.rb` + model + factory + model spec, then services, then jobs, then controllers and views.
+- **Docs travel with the change that makes them true**: README or AGENTS.md updates go in the commit that changes the behaviour they describe.
+- **One-line message per change**: the message says what the commit does in one clause. A message that needs "and" is two commits.
+- A one-line fix is one commit; do not split for the sake of it.
 
 ## QA rules
 Choose the mode by what needs live verification against `localhost:3000`:
