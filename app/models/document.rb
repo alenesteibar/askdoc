@@ -37,7 +37,14 @@ class Document < ApplicationRecord
     return unless persisted? && attachment_changes.key?("file")
 
     self.status = :pending
+    clear_summary
+  end
+
+  def clear_summary
     self.summary = nil
+    self.key_points = []
+    self.entities = []
+    self.document_type = nil
   end
 
   def clear_failure_reason_on_non_failure
