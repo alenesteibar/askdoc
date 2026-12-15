@@ -19,7 +19,8 @@ export default class extends Controller {
   static targets = ["content", "indicator"]
 
   connect() {
-    this.buffer = ""
+    this.lastSeq = 0
+    this.finished = false
     this._startTimeout()
     this.subscription = consumer.subscriptions.create(
       { channel: "ConversationChannel", conversation_id: this.conversationIdValue },
@@ -33,17 +34,23 @@ export default class extends Controller {
   }
 
   handleMessage(data) {
+    if (this.finished) return
+
     if (data.type === "fragment") {
+      if (typeof data.seq !== "number" || data.seq <= this.lastSeq) return
+
+      this.lastSeq = data.seq
       this.indicatorTarget.hidden = true
-      this.buffer += data.content
-      this.contentTarget.innerHTML = marked.parse(this.buffer)
+      this.contentTarget.innerHTML = marked.parse(data.content)
       this._startTimeout()
     } else if (data.type === "complete") {
+      this.finished = true
       this._clearTimeout()
       this.indicatorTarget.hidden = true
       this.contentTarget.innerHTML = marked.parse(data.content)
       this.subscription.unsubscribe()
     } else if (data.type === "failed") {
+      this.finished = true
       this._clearTimeout()
       this.indicatorTarget.hidden = true
       this.contentTarget.innerHTML = FAILED_HTML
