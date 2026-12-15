@@ -2,7 +2,7 @@
 
 class DocumentContextualizer
   CONTEXT_SEPARATOR = "\n\n"
-  WINDOW_SIZE = 15
+  WINDOW_SIZE = 8
   OVERLAP_CHUNKS = 2
   MAX_CONCURRENCY = 4
   MAX_ATTEMPTS = 2 # one retry

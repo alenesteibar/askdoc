@@ -9,7 +9,7 @@ RSpec.describe DocumentContextualizer do
   let(:document_summary) { "A contract about software licensing." }
   let(:new_vector) { Array.new(1536, 0.5) }
   let(:embedding_model) { "text-embedding-3-small" }
-  let(:window_size) { 15 }
+  let(:window_size) { 8 }
   # Maps a window's texts to the generator's answer; contexts override it.
   let(:generator_answer) { ->(texts) { Array.new(texts.size, "ctx") } }
 
@@ -23,17 +23,21 @@ RSpec.describe DocumentContextualizer do
   end
 
   describe "#call" do
-    context "when document has 30 chunks" do
-      let!(:chunks) { (0...30).map { |i| create(:document_chunk, document: document, position: i) } }
+    context "when document has 20 chunks" do
+      let!(:chunks) { (0...20).map { |i| create(:document_chunk, document: document, position: i) } }
 
       before { contextualizer.call }
 
       it "makes one generator call per window" do
-        expect(ChunkContextGenerator).to have_received(:new).twice
+        expect(ChunkContextGenerator).to have_received(:new).exactly(3).times
       end
 
-      it "sends each window with 15 texts" do
+      it "sends two full windows of 8 texts" do
         expect(ChunkContextGenerator).to have_received(:new).with(anything, anything, have_attributes(size: window_size)).twice
+      end
+
+      it "sends the remaining 4 chunks in the last window" do
+        expect(ChunkContextGenerator).to have_received(:new).with(anything, anything, have_attributes(size: 4)).once
       end
 
       it "gives every chunk a context" do
@@ -41,7 +45,7 @@ RSpec.describe DocumentContextualizer do
       end
 
       it "embeds all chunks in one batched call" do
-        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: 30), model: embedding_model).once
+        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: 20), model: embedding_model).once
       end
 
       it "updates the embeddings" do
@@ -50,19 +54,19 @@ RSpec.describe DocumentContextualizer do
     end
 
     context "when the document has two windows" do
-      let(:expected_preceding_text) { chunks[13..14].map(&:content).join("\n\n") }
-      let!(:chunks) { (0...16).map { |i| create(:document_chunk, document: document, position: i) } }
+      let(:expected_preceding_text) { chunks[6..7].map(&:content).join("\n\n") }
+      let!(:chunks) { (0...9).map { |i| create(:document_chunk, document: document, position: i) } }
 
       before { contextualizer.call }
 
       it "passes no preceding text to the first window" do
         expect(ChunkContextGenerator).to have_received(:new)
-          .with(anything, nil, chunks.first(15).map(&:content))
+          .with(anything, nil, chunks.first(8).map(&:content))
       end
 
       it "passes the raw trailing chunks of the first window to the second" do
         expect(ChunkContextGenerator).to have_received(:new)
-          .with(anything, expected_preceding_text, [ chunks[15].content ])
+          .with(anything, expected_preceding_text, [ chunks[8].content ])
       end
     end
 
@@ -106,7 +110,7 @@ RSpec.describe DocumentContextualizer do
 
     context "when a window returns the wrong number of contexts twice" do
       let(:generator_answer) { ->(texts) { texts.size == window_size ? [ "only one" ] : [ "ctx" ] } }
-      let!(:chunks) { (0...16).map { |i| create(:document_chunk, document: document, position: i) } }
+      let!(:chunks) { (0...9).map { |i| create(:document_chunk, document: document, position: i) } }
       let!(:original_embedding) { chunks.first.reload.embedding }
 
       before do
@@ -119,7 +123,7 @@ RSpec.describe DocumentContextualizer do
       end
 
       it "leaves the skipped chunks without context" do
-        expect(chunks.first(15).map { |chunk| chunk.reload.chunk_context }).to all(be_blank)
+        expect(chunks.first(8).map { |chunk| chunk.reload.chunk_context }).to all(be_blank)
       end
 
       it "keeps the original embedding of skipped chunks" do
@@ -212,7 +216,7 @@ RSpec.describe DocumentContextualizer do
     end
 
     context "when the generator raises RubyLLM::RateLimitError on a multi-window document" do
-      let!(:chunks) { (0...16).map { |i| create(:document_chunk, document: document, position: i) } }
+      let!(:chunks) { (0...9).map { |i| create(:document_chunk, document: document, position: i) } }
 
       before { allow(ChunkContextGenerator).to receive(:new).and_raise(RubyLLM::RateLimitError) }
 
