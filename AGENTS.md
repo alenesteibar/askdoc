@@ -60,12 +60,14 @@ bin/importmap audit
   - **Clean code:** Guard clauses over nested conditionals; no boolean flag arguments (write two methods); one level of abstraction per method; remove duplication on the second or third occurrence; more than 3 parameters → keyword arguments or a value object; no dead or commented-out code.
   - **YAGNI:** No extension points, options or abstractions for hypothetical needs; a single implementation does not need a base class.
 - **Services:** Live in `app/services/` with role-suffix names (`DocumentSearcher`, `CitationBuilder`), file name matching the class.
+- **RubyLLM:** For structured outputs (`with_schema`), read `response.parsed` (and rescue `JSON::ParserError` in case the model ignores the schema), not `response.content`.
 - **ActiveJob:**
   - Name jobs `Verb + Noun + Job` (e.g. `ProcessDocumentJob`, `GenerateEmbeddingsJob`).
   - One responsibility per job; use `ActiveJob::Continuable` steps for multi-step pipelines.
   - Pass record IDs, never ActiveRecord objects.
   - Use `find_by` + early `return` if `nil` (never `find`).
-  - Always declare `discard_on` and `retry_on` explicitly.
+  - Always declare `discard_on` and `retry_on` explicitly. Rails evaluates handlers **last-to-first**, so declare the most general handler first (e.g. `retry_on StandardError`) and more specific ones (`retry_on RubyLLM::RateLimitError`, `discard_on ...`) after it.
+  - With `ActiveJob::Continuable`, `resume_errors_after_advancing` defaults to `true`, so errors raised after a step advances are retried via continuation before `retry_on`/`discard_on`; use `after_discard` for terminal failure cleanup when retries are exhausted or the job is discarded.
 
 ## Testing (RSpec)
 

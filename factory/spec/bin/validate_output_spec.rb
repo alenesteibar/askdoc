@@ -104,4 +104,82 @@ RSpec.describe "factory/bin/validate-output" do
       expect(exit_code).to eq(2)
     end
   end
+
+  context "when validating qa with --mode" do
+    let(:kind) { "qa" }
+    let(:step_dir) { File.join(run_dir, "06-qa-1") }
+    let(:mode) { "ui" }
+    let(:arguments) { [ kind, output_path, "--mode", mode ] }
+    let(:qa_result) { "PASS" }
+    let(:checks) { [ { id: "C1", name: "http: health check", passed: true, expected: "200", actual: "200" } ] }
+
+    before do
+      File.write(output_path, agent_output({ result: qa_result, checks: checks }))
+    end
+
+    context "when mode is ui and no ui: check is present on PASS" do
+      let(:expected_exit_code) { 2 }
+
+      it "exits with 2" do
+        expect(exit_code).to eq(expected_exit_code)
+      end
+    end
+
+    context "when mode is ui and a ui: check is present on PASS" do
+      let(:checks) { [ { id: "C1", name: "ui: banner visible", passed: true, expected: "shown", actual: "shown" } ] }
+      let(:expected_exit_code) { 0 }
+
+      it "exits with 0" do
+        expect(exit_code).to eq(expected_exit_code)
+      end
+    end
+
+    context "when mode is ui and it fails on an http check" do
+      let(:qa_result) { "FAIL" }
+      let(:checks) { [ { id: "C1", name: "http: health check", passed: false, expected: "200", actual: "500" } ] }
+      let(:expected_exit_code) { 1 }
+
+      it "exits with 1" do
+        expect(exit_code).to eq(expected_exit_code)
+      end
+    end
+
+    context "when mode is http with only http checks" do
+      let(:mode) { "http" }
+      let(:expected_exit_code) { 0 }
+
+      it "exits with 0" do
+        expect(exit_code).to eq(expected_exit_code)
+      end
+    end
+  end
+
+  context "when --mode is missing its argument" do
+    let(:kind) { "qa" }
+    let(:arguments) { [ kind, output_path, "--mode" ] }
+    let(:expected_exit_code) { 2 }
+
+    it "exits with 2" do
+      expect(exit_code).to eq(expected_exit_code)
+    end
+  end
+
+  context "when --mode is passed for a non-qa kind" do
+    let(:arguments) { [ kind, output_path, "--mode", "ui" ] }
+    let(:expected_exit_code) { 2 }
+
+    it "exits with 2" do
+      expect(exit_code).to eq(expected_exit_code)
+    end
+  end
+
+  context "when --mode has an unknown value" do
+    let(:kind) { "qa" }
+    let(:arguments) { [ kind, output_path, "--mode", "none" ] }
+    let(:expected_exit_code) { 2 }
+
+    it "exits with 2" do
+      expect(exit_code).to eq(expected_exit_code)
+    end
+  end
 end

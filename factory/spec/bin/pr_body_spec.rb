@@ -43,7 +43,7 @@ RSpec.describe "factory/bin/pr-body" do
   let(:run_files) do
     {
       "07-pr/output.md" => pr_writer_content,
-      "01-planner/output.md" => "## Summary\nPlan.\n",
+      "01-planner-1/output.md" => "## Summary\nPlan.\n",
       "02-plan-review-1/output.json" => review_decision,
       "05-review-1/output.json" => review_decision,
       "06-qa-1/output.json" => qa_decision
@@ -146,7 +146,7 @@ RSpec.describe "factory/bin/pr-body" do
     end
 
     context "when the plan is missing" do
-      include_examples "rejects incomplete run", "01-planner/output.md", "missing 01-planner/output.md"
+      include_examples "rejects incomplete run", "01-planner-1/output.md", "missing 01-planner-<n>/output.md"
     end
 
     context "when the plan review decision is missing" do

@@ -359,6 +359,38 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
+    context "when chaining git push of a factory branch with gh pr create --base main" do
+      let(:command) { "git push -u origin factory/123-fix && gh pr create --base main --body-file .factory/runs/123/07-pr/pr-body.md" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when chaining git push of a factory branch with a command using -f" do
+      let(:command) { "git push -u origin factory/123-fix && rm -f tmp/file.txt" }
+
+      it "allows the command" do
+        expect(exit_code).to eq(allowed_exit_code)
+      end
+    end
+
+    context "when chaining a safe git push with a push to main" do
+      let(:command) { "git push -u origin factory/123-fix && git push origin main" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
+    context "when chaining a safe git push with a force push" do
+      let(:command) { "git push -u origin factory/123-fix; git push -f origin factory/123-fix" }
+
+      it "blocks the command" do
+        expect(exit_code).to eq(blocked_exit_code)
+      end
+    end
+
     context "when viewing an issue with gh" do
       let(:command) { "gh issue view 123 --json title,body" }
 

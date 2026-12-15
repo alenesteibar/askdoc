@@ -33,6 +33,16 @@ RSpec.describe Factory::PrBodyBuilder do
          Expect a 404 response.
     MD
   end
+  let(:initial_plan_content) do
+    <<~MD
+      ## Summary
+      Draft plan.
+
+      ```json
+      {"status": "PROCEED", "qa": "http"}
+      ```
+    MD
+  end
   let(:plan_content) do
     <<~MD
       ## Summary
@@ -88,7 +98,8 @@ RSpec.describe Factory::PrBodyBuilder do
   let(:run_files) do
     {
       "07-pr/output.md" => pr_writer_content,
-      "01-planner/output.md" => plan_content,
+      "01-planner-1/output.md" => initial_plan_content,
+      "01-planner-2/output.md" => plan_content,
       "02-plan-review-1/output.json" => JSON.generate(plan_review_1),
       "02-plan-review-2/output.json" => JSON.generate(plan_review_2),
       "05-review-1/output.json" => JSON.generate(review_1),
@@ -126,6 +137,8 @@ RSpec.describe Factory::PrBodyBuilder do
     let(:expected_qa_bullet) { "- C1 | http: DELETE another user | true | 404 | 404" }
     let(:expected_screenshot_line) { "- .factory/runs/7/06-qa-1/screenshots/users.png" }
     let(:expected_playwright_line) { "- .factory/runs/7/06-qa-1/playwright/" }
+    let(:expected_final_plan_text) { "Scope the user lookup." }
+    let(:expected_draft_plan_text) { "Draft plan." }
     let(:expected_closing_line) { "\n\nCloses #7\n" }
 
     it "is valid" do
@@ -143,6 +156,14 @@ RSpec.describe Factory::PrBodyBuilder do
 
     it "strips the json block from the plan" do
       expect(result.body).not_to include('"status": "PROCEED"')
+    end
+
+    it "includes the final plan in Plan" do
+      expect(result.body).to include(expected_final_plan_text)
+    end
+
+    it "omits the superseded draft plan from Plan" do
+      expect(result.body).not_to include(expected_draft_plan_text)
     end
 
     it "uses only the final plan review in Reviews" do
@@ -322,9 +343,11 @@ RSpec.describe Factory::PrBodyBuilder do
       end
     end
 
-    context "when the plan is missing" do
-      let(:missing_file) { "01-planner/output.md" }
-      let(:expected_error) { "missing 01-planner/output.md in #{run_dir}" }
+    context "when the latest planner folder has no output.md" do
+      let(:missing_file) { "01-planner-2/output.md" }
+      let(:expected_error) { "missing 01-planner-2/output.md in #{run_dir}" }
+
+      before { FileUtils.mkdir_p(File.join(run_dir, "01-planner-2")) }
 
       it "is invalid" do
         expect(result).not_to be_valid
@@ -354,6 +377,19 @@ RSpec.describe Factory::PrBodyBuilder do
     end
   end
 
+  context "when every planner folder is missing" do
+    let(:run_files) { super().reject { |relative_path, _| relative_path.start_with?("01-planner-") } }
+    let(:expected_error) { "missing 01-planner-<n>/output.md in #{run_dir}" }
+
+    it "is invalid" do
+      expect(result).not_to be_valid
+    end
+
+    it "reports the missing step" do
+      expect(result.errors).to include(expected_error)
+    end
+  end
+
   context "when every plan review folder is missing" do
     let(:run_files) { super().reject { |relative_path, _| relative_path.start_with?("02-plan-review-") } }
     let(:expected_error) { "missing 02-plan-review-<n>/output.json in #{run_dir}" }
@@ -377,6 +413,30 @@ RSpec.describe Factory::PrBodyBuilder do
 
     it "starts with the pr-writer content without a warning block" do
       expect(result.body).to start_with("## What was wrong")
+    end
+  end
+
+  context "when planner and pr-writer outputs have uniform harness indentation" do
+    let(:pr_writer_content) { super().gsub(/^/, "  ") }
+    let(:plan_content) { super().gsub(/^/, "  ") }
+    let(:expected_plan_block) { "<details><summary>Plan</summary>\n\n## Summary\nScope the user lookup.\n\n</details>" }
+
+    it "is valid" do
+      expect(result).to be_valid
+    end
+
+    it "dedents the plan content cleanly" do
+      expect(result.body).to include(expected_plan_block)
+    end
+  end
+
+  context "when planner rounds reach double digits" do
+    let(:round_ten_plan) { "## Summary\nTenth revision.\n\n```json\n{\"status\": \"PROCEED\", \"qa\": \"http\"}\n```\n" }
+    let(:run_files) { super().merge("01-planner-10/output.md" => round_ten_plan) }
+    let(:expected_round_ten_text) { "Tenth revision." }
+
+    it "selects the highest numbered round numerically" do
+      expect(result.body).to include(expected_round_ten_text)
     end
   end
 end

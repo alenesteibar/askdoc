@@ -27,17 +27,25 @@ while [[ "$rest" =~ $GH_PATTERN ]]; do
   rest="$after"
 done
 
-# Block force pushes (flags, combined short flags like -fu, or +refspec).
-if [[ "$cmd" =~ ${GIT_PREFIX}push[[:space:]](.*[[:space:]])?((--force|--force-with-lease|--force-if-includes|-[[:alpha:]]*f[[:alpha:]]*)([^[:alnum:]_.-]|$)|\+) ]]; then
-  echo "BLOCKED: factory-run must not force push." >&2
-  exit 2
-fi
-
-# Block pushes targeting main.
-if [[ "$cmd" =~ ${GIT_PREFIX}push[[:space:]](.*[[:space:]:])?(refs/heads/)?main([^[:alnum:]_.-]|$) ]]; then
-  echo "BLOCKED: factory-run must not push to main." >&2
-  exit 2
-fi
+# Check each `git push` command up to the next command separator so later commands
+# (e.g. `&& gh pr create --base main`) do not trigger push rules.
+rest="$cmd"
+push_stops=$';&|\n`)'
+while [[ "$rest" =~ ${GIT_PREFIX}push([[:space:]]|$) ]]; do
+  after="${rest#*"${BASH_REMATCH[0]}"}"
+  args="${after%%[$push_stops]*}"
+  # Block force pushes (flags, combined short flags like -fu, or +refspec).
+  if [[ " $args" =~ [[:space:]]((--force|--force-with-lease|--force-if-includes|-[[:alpha:]]*f[[:alpha:]]*)([^[:alnum:]_.-]|$)|\+) ]]; then
+    echo "BLOCKED: factory-run must not force push." >&2
+    exit 2
+  fi
+  # Block pushes targeting main.
+  if [[ " $args" =~ [[:space:]:](refs/heads/)?main([^[:alnum:]_.-]|$) ]]; then
+    echo "BLOCKED: factory-run must not push to main." >&2
+    exit 2
+  fi
+  rest="$after"
+done
 
 # Block recursive force deletes.
 if [[ "$cmd" =~ $RM_RF_PATTERN ]]; then

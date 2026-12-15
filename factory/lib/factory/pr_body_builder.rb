@@ -12,7 +12,8 @@ module Factory
     PR_WRITER_FILE = File.join(PR_DIR, "output.md")
     PR_BODY_FILE = File.join(PR_DIR, "pr-body.md")
     PROTECTED_PATHS_FILE = File.join(PR_DIR, "protected-paths.txt")
-    PLAN_FILE = File.join("01-planner", "output.md")
+    PLAN_DIR_GLOB = "01-planner-*"
+    PLAN_FILE = "output.md"
     PLAN_REVIEW_DIR_GLOB = "02-plan-review-*"
     REVIEW_DIR_GLOB = "05-review-*"
     QA_DIR_GLOB = "06-qa-*"
@@ -72,9 +73,9 @@ module Factory
     def require_run_files
       require_issue_number
       require_file(PR_WRITER_FILE)
-      require_file(PLAN_FILE)
-      require_decision(PLAN_REVIEW_DIR_GLOB)
-      require_decision(REVIEW_DIR_GLOB)
+      require_step_file(PLAN_DIR_GLOB, PLAN_FILE)
+      require_step_file(PLAN_REVIEW_DIR_GLOB, DECISION_FILE)
+      require_step_file(REVIEW_DIR_GLOB, DECISION_FILE)
       require_qa_decision
     end
 
@@ -94,11 +95,11 @@ module Factory
       add_error("missing #{relative_path} in #{@run_dir}")
     end
 
-    def require_decision(dir_glob)
+    def require_step_file(dir_glob, filename)
       dir = latest_step_dir(dir_glob)
-      return add_error("missing #{dir_glob.delete_suffix('*')}<n>/#{DECISION_FILE} in #{@run_dir}") unless dir
+      return add_error("missing #{dir_glob.delete_suffix('*')}<n>/#{filename} in #{@run_dir}") unless dir
 
-      require_file(File.join(File.basename(dir), DECISION_FILE))
+      require_file(File.join(File.basename(dir), filename))
     end
 
     # QA is optional (mode none), but a QA folder without its decision is an error.
@@ -108,7 +109,7 @@ module Factory
     end
 
     def pr_writer_text
-      @pr_writer_text ||= File.read(run_path(PR_WRITER_FILE)).strip
+      @pr_writer_text ||= Factory.dedent(File.read(run_path(PR_WRITER_FILE))).strip
     end
 
     def validate_sections(text)
@@ -167,13 +168,14 @@ module Factory
     end
 
     def plan_section
-      content = strip_json_block(File.read(run_path(PLAN_FILE)))
+      content = strip_json_block(File.read(File.join(latest_step_dir(PLAN_DIR_GLOB), PLAN_FILE)))
       details_block("Plan", content)
     end
 
     def strip_json_block(text)
-      start = text.rindex(JSON_FENCE_OPENING)
-      (start ? text[0...start] : text).strip
+      dedented = Factory.dedent(text)
+      start = dedented.rindex(JSON_FENCE_OPENING)
+      (start ? dedented[0...start] : dedented).strip
     end
 
     # One labelled list per review, each from its final round.

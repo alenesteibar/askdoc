@@ -25,8 +25,9 @@ Verify the running app on `http://localhost:3000` against the issue's acceptance
 
 Use `curl` and `docker compose exec -T web bin/rails runner ...` for `http` mode, and the Playwright browser tools (`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_fill_form`, `browser_take_screenshot`, `browser_file_upload`) for `ui` mode.
 
-Exercise the real flows in the running app. Running specs or `bin/ci` is not a QA check; CI already does that. The OpenAI and Anthropic keys are loaded by Rails from `.env`, so LLM calls work. For uploads, use the files in `spec/fixtures/files/qa/`:
+Exercise the real flows in the running app. Acceptance criteria about `bin/ci`, specs, or linting are already verified by CI: do not run specs or `bin/ci`, do not add them to `checks`, and note them briefly in your markdown analysis as covered by CI. The OpenAI and Anthropic keys are loaded by Rails from `.env`, so LLM calls work. For uploads, use the files in `spec/fixtures/files/qa/`:
 - `handbook.pdf`: a 4-page customer handbook (3 chunks) with facts to ask about, e.g. "What is the refund window?" → 30 days, "How long is the frame warranty?" → 5 years, "When is shipping free?" → orders over 50 euros.
+- `manual.pdf`: a 36-page technical service manual (36 chunks, 5 contextualization windows) for multi-page / long-document flows, e.g. "What is the battery capacity?" → 720 Wh (48V), "What error code indicates a torque sensor fault?" → E10, "When is the first service check?" → 300 km.
 - `empty.pdf`: a valid PDF with no text, for the no-text error path.
 
 ## Input
@@ -44,6 +45,7 @@ The orchestrator gives you a list of absolute file paths. Read all of them befor
 - **Security fixes**: Test as an attacker — attempt to access or modify another user's resources via `GET` and, where possible, non-`GET` requests (`POST`, `PATCH`, `DELETE`).
 - **UI mode**: First run the `http` checks, including non-`GET` requests and API responses where relevant (a browser cannot do these). Then drive the app with the Playwright tools, starting with `browser_navigate` to `http://localhost:3000`. Save every screenshot you report by explicit filename (the full path inside the screenshots path from `params.md`) and list their paths in your analysis. Name each check with its kind, e.g. `http: 51st question returns 429`, `ui: quota alert shown on conversations/new`.
 - **5xx responses**: Any `5xx` response observed during QA is a failed check, even if it looks unrelated to the issue. Report it as a check with `"passed": false`, including the exact request (method, path, with or without session/CSRF token) and the response status.
+- **Turn budget**: Reserve your final turn for the markdown analysis and the closing ```json block; do not exhaust `maxTurns` before emitting it.
 
 ## Output format
 Analyse first, decide after: describe what you ran in short markdown, including the acceptance criteria the implementer's QA notes did not cover and the paths of saved screenshots. Then end the response with exactly one ```json block, with nothing after it:
@@ -59,5 +61,5 @@ Analyse first, decide after: describe what you ran in short markdown, including 
 ```
 
 - `result`: `PASS` only if every check passed, `FAIL` if at least one did not.
-- `checks`: at least one. Every item has exactly `id` (`C1`, `C2`, ... in order), `name`, `expected`, `actual` (non-empty strings) and `passed` (`true` or `false`). Cover every acceptance criterion, including those the notes missed.
-- No other keys. Use no YAML frontmatter or header block at the start. The orchestrator validates only this block with `factory/bin/validate-output qa`; a missing, malformed or contradictory block stops the run.
+- `checks`: at least one. Every item has exactly `id` (`C1`, `C2`, ... in order), `name`, `expected`, `actual` (non-empty strings) and `passed` (`true` or `false`). Cover every runtime acceptance criterion, including those the notes missed (omit CI/spec/lint criteria from `checks`; note them in markdown as covered by CI). Every check in `checks` must be one you actually executed — never mark an unexecuted check as `passed: true`. In `ui` mode, passing requires at least one `ui:` check.
+- No other keys. Use no YAML frontmatter or header block at the start. The orchestrator validates only this block with `factory/bin/validate-output qa --mode <http|ui>`; a missing, malformed or contradictory block stops the run.

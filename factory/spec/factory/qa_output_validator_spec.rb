@@ -3,8 +3,9 @@
 require_relative "../factory_helper"
 
 RSpec.describe Factory::QaOutputValidator do
-  subject(:result) { described_class.new(text).validate }
+  subject(:result) { described_class.new(text, mode: mode).validate }
 
+  let(:mode) { nil }
   let(:qa_result) { "PASS" }
   let(:passing_check) { { id: "C1", name: "GET /users/B as A", passed: true, expected: "404", actual: "404" } }
   let(:failing_check) { { id: "C2", name: "DELETE /users/B as A", passed: false, expected: "404", actual: "302" } }
@@ -88,6 +89,44 @@ RSpec.describe Factory::QaOutputValidator do
       let(:expected_error) { "checks[0].actual must be a non-empty string" }
 
       it_behaves_like "an invalid output"
+    end
+  end
+
+  describe "QA mode" do
+    let(:ui_check) { { id: "C2", name: "ui: alert shown on page", passed: true, expected: "visible", actual: "visible" } }
+
+    context "when mode is ui and it passes without any ui: check" do
+      let(:mode) { "ui" }
+      let(:expected_error) { "ui mode requires at least one check starting with 'ui:'" }
+
+      it_behaves_like "an invalid output"
+    end
+
+    context "when mode is ui and it passes with a ui: check" do
+      let(:mode) { "ui" }
+      let(:checks) { [ passing_check, ui_check ] }
+
+      it "proceeds" do
+        expect(result).to have_attributes(decision: "PASS", valid?: true, proceed?: true)
+      end
+    end
+
+    context "when mode is ui and it fails before reaching UI checks" do
+      let(:mode) { "ui" }
+      let(:qa_result) { "FAIL" }
+      let(:checks) { [ failing_check ] }
+
+      it "is valid but does not proceed" do
+        expect(result).to have_attributes(decision: "FAIL", valid?: true, proceed?: false)
+      end
+    end
+
+    context "when mode is http and it passes with only http checks" do
+      let(:mode) { "http" }
+
+      it "proceeds" do
+        expect(result).to have_attributes(decision: "PASS", valid?: true, proceed?: true)
+      end
     end
   end
 end

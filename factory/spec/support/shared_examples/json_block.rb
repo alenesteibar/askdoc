@@ -10,6 +10,14 @@ RSpec.shared_examples "an output read from its last JSON block" do
     end
   end
 
+  context "when the output has uniform leading indentation" do
+    let(:text) { agent_output(output).gsub(/^/, "  ") }
+
+    it "is valid" do
+      expect(result).to be_valid
+    end
+  end
+
   context "when an earlier JSON block is followed by the final one" do
     let(:text) { agent_output(output, analysis: "Example:\n#{json_block({ merge: true })}") }
 

@@ -21,7 +21,7 @@ module Factory
     end
 
     def initialize(text)
-      @text = text.to_s.strip
+      @text = Factory.dedent(text).strip
       @errors = []
     end
 
