@@ -3,7 +3,16 @@
 class AnswerConversationJob < ApplicationJob
   queue_as :default
 
-  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :polynomially_longer
+  RETRYABLE_ERRORS = [
+    RubyLLM::RateLimitError,
+    RubyLLM::ConnectionError,
+    RubyLLM::ServerError,
+    RubyLLM::ServiceUnavailableError,
+    RubyLLM::OverloadedError
+  ].freeze
+  RESET_EVENT_TYPE = "reset"
+
+  retry_on(*RETRYABLE_ERRORS, attempts: 5, wait: :polynomially_longer)
 
   # Runs when retries are exhausted or a non-retryable error is raised.
   after_discard do |_job, _error|
@@ -18,13 +27,18 @@ class AnswerConversationJob < ApplicationJob
     message.streaming!
     conversation = message.conversation
     finalize(message, conversation, stream_answer(conversation))
-  rescue RubyLLM::RateLimitError
-    # Back to pending so the scheduled retry passes the pending? guard.
-    message.pending!
+  rescue *RETRYABLE_ERRORS
+    reset_for_retry(message)
     raise
   end
 
   private
+
+  # Clears the browser's partial output and returns the message to pending so the retry passes the pending? guard.
+  def reset_for_retry(message)
+    ActionCable.server.broadcast(stream_name(message.conversation), { type: RESET_EVENT_TYPE })
+    message.pending!
+  end
 
   def finalize(message, conversation, result)
     built = CitationBuilder.new(result[:content], result[:chunks]).call
