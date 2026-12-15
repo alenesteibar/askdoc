@@ -8,6 +8,7 @@ const MIN_CHARS_PER_FRAME = 2
 const CATCHUP_DIVISOR = 12
 const HIGH_SURROGATE_MIN = 0xD800
 const HIGH_SURROGATE_MAX = 0xDBFF
+const RESET_TYPE = "reset"
 const REPLACE_ACTION = "replace"
 const BEFORE_STREAM_RENDER_EVENT = "turbo:before-stream-render"
 const FAILED_HTML = '<span class="text-red-500">Something went wrong.</span>'
@@ -56,6 +57,8 @@ export default class extends Controller {
       this._handleComplete(data)
     } else if (data.type === "failed") {
       this._handleFailed()
+    } else if (data.type === RESET_TYPE) {
+      this._handleReset()
     }
   }
 
@@ -77,6 +80,21 @@ export default class extends Controller {
     this.targetContent = data.content
     this.subscription.unsubscribe()
     this._scheduleRender()
+  }
+
+  // A retry streams from seq 1, so drop the failed attempt's partial output.
+  _handleReset() {
+    this._cancelRender()
+    this._resetStream()
+    this.indicatorTarget.hidden = false
+    this._startTimeout()
+  }
+
+  _resetStream() {
+    this.lastSeq = 0
+    this.targetContent = ""
+    this.displayedLength = 0
+    this.contentTarget.innerHTML = ""
   }
 
   _handleFailed() {
