@@ -30,7 +30,8 @@ Analyse first, decide after.
    - **Risks**: edge cases, regressions, or changes to routes, API, migrations or other behaviour.
    - **Commits**: the ordered commit sequence, following the Commit rules below. One numbered line per commit: the commit message, then the files it touches and the specs it adds.
    - **QA**: the QA mode you chose and why, following the QA rules below.
-4. End the response with exactly one ```json block, with nothing after it (see Output format).
+4. Run the Self-check below.
+5. End the response with exactly one ```json block, with nothing after it (see Output format).
 
 ## Commit rules
 Plan small commits a reviewer can read one at a time. Each one is one logical change with its specs and leaves the whole suite passing.
@@ -42,11 +43,18 @@ Plan small commits a reviewer can read one at a time. Each one is one logical ch
 - A one-line fix is one commit; do not split for the sake of it.
 
 ## QA rules
-Choose the mode by what needs live verification against `localhost:3000`:
-- `ui`: the change touches views, layouts, forms, flash messages, JS, CSS, or Turbo templates, **or** an acceptance criterion explicitly requires verifying a rendered page or browser flow. `ui` includes all `http` checks too. Do not choose `ui` solely for indirect visible effects of a backend job or service change that cannot be meaningfully triggered in a browser (e.g. job retries, exhaustion, background batching).
-- `http`: the change affects controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses, or security — **or** changes jobs or services that call external services mocked in specs (e.g. LLM calls, structured output schemas, real PDF parsing, gem upgrades) where live verification via `curl` or `rails runner` is needed.
-- `none`: only internal logic (models, services, jobs, queries) with no mocked external boundaries and where the planned specs fully cover every acceptance criterion.
-- When unsure between two values, choose the stronger one (`ui` > `http` > `none`).
+QA checks the change live against `localhost:3000`. Answer these questions in order; the first "yes" decides the mode:
+1. **`ui`**: does the change touch views, layouts, forms, flash messages, JS, CSS or Turbo templates, or change what a user sees on a page after a normal flow (uploading a document, asking a question): a status, a badge, a message, a title? Or does an acceptance criterion require checking a rendered page or browser flow? `ui` includes the `http` checks.
+   Not `ui` when the visible effect only shows in states a browser cannot reasonably trigger (job retries, retry exhaustion, background batching).
+2. **`http`**: does the change touch controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses or security, upgrade a gem, or is `mocked_boundaries` not empty?
+3. **`none`**: otherwise. Only internal logic whose planned specs cover every acceptance criterion.
+
+"The specs cover it" never justifies `none` when a boundary is mocked: the mock is exactly what the specs cannot check. When unsure between two modes, choose the stronger one (`ui` > `http` > `none`).
+
+## Self-check
+Before writing the JSON block, answer each question. If any answer is "yes", fix the plan first.
+- Is `qa` weaker than the first "yes" in the QA rules?
+- Is a mocked boundary missing from `mocked_boundaries`?
 
 ## Output format
 The last thing in your response is this block, with no text after it:

@@ -27,11 +27,7 @@ Check these in order:
 6. **Simplicity**: no new gems or abstractions without a reason.
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
 8. **Commits**: the **Commits** section follows the Commit rules in `.claude/agents/planner.md`: no commit both adds new code and removes the code it replaces, a large class or one that combines several independent steps or responsibilities is built over several commits (a small, cohesive class with its spec may be one commit), every commit lists its specs, and no message joins two changes with "and".
-9. **QA**: the `qa` value in the plan's JSON block follows the QA rules in `.claude/agents/planner.md`:
-   - `ui` if the change touches views, layouts, forms, flash messages, JS, CSS, or Turbo templates, or if an acceptance criterion explicitly requires verifying a rendered page or browser flow (`ui` includes the `http` checks). Do not demand `ui` solely for indirect visible effects of a backend job or service change that cannot be meaningfully triggered in a browser (e.g. job retries, exhaustion, background batching).
-   - At least `http` if it affects controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses, or security — or if it changes jobs or services that call external services mocked in specs (e.g. LLM calls, structured output schemas, real PDF parsing, gem upgrades) where live verification via `curl` or `rails runner` is needed.
-   - `none` only for internal logic (models, services, jobs, queries) with no mocked external boundaries whose planned specs fully cover every acceptance criterion.
-   - When unsure between two values, the stronger one (`ui` > `http` > `none`).
+9. **QA**: the `qa` value in the plan's JSON block follows the QA rules in `.claude/agents/planner.md`: the mode is the first question answered "yes", and `mocked_boundaries` lists every mocked external call the changed code makes. Read those rules there; do not apply your own version of them.
 
 ## Severity
 Blocking:
@@ -44,11 +40,9 @@ Blocking:
 - Criterion 8: the **Commits** section is missing, a commit adds and
   removes code in one go, or a commit bundles a large class or one
   that combines several independent steps or responsibilities.
-- Criterion 9: the `qa` value is weaker than the QA rules require
-  (e.g. `none` for a controller or live-LLM service change, `http` for
-  a view/JS/CSS change or an acceptance criterion that requires a
-  browser flow, or `none` when the planned specs do not cover every
-  acceptance criterion).
+- Criterion 9: the `qa` value is weaker than the QA rules in
+  `.claude/agents/planner.md` require, or `mocked_boundaries` leaves
+  out a mocked call the changed code makes.
 
 Suggestion: anything else, including a risk worth mentioning that is
 not a breaking change, or a simpler approach that is not clearly
