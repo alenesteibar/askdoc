@@ -30,11 +30,17 @@ Analyse first, decide after.
    - **Risks**: edge cases, regressions, or changes to routes, API, migrations or other behaviour.
    - **Commits**: the ordered commit sequence, following the Commit rules below. One numbered line per commit: the commit message, then the files it touches and the specs it adds.
    - **QA**: the QA mode you chose and why, following the QA rules below.
-4. End the response with exactly one ```json block, with nothing after it (see Output format).
+4. Run the Self-check below.
+5. End the response with exactly one ```json block, with nothing after it (see Output format).
 
 ## Commit rules
 Plan small commits a reviewer can read one at a time. Each one is one logical change with its specs and leaves the whole suite passing.
-- **Expand, migrate, contract**: when new code replaces old code, add the new code first (unused), then switch the callers in their own commit, then remove the old code in a last commit. Never add and remove in the same commit.
+- **Expand, migrate, contract**: when new code replaces old code that has callers outside the commit (a column or table, a public method, another class, an API field), add the new code first (unused), then switch the callers in their own commit, then remove the old code in a last commit. Never add and remove that kind of code in the same commit.
+- **Rewrites inside one class are one commit**: when only private methods of one class change, and their only caller is that class, rewrite them in place and delete the old ones in the same commit, with the specs. Splitting would leave dead code behind for a commit.
+  Example: a service's `call` moves from "collect all, then save once" to "save per window".
+  - Good: 1. `Persist contextualized chunks per window` (rewrites the private methods, deletes the old ones, updates the spec).
+  - Bad: 1. add new private methods next to the old ones, unused; 2. remove the old private methods.
+  - Good, when other code calls the old method: 1. add `Document#ready?` with its spec; 2. switch the controllers to `ready?`; 3. remove `Document#processed?`.
 - **Split large classes by behaviour**: when a new class is large or combines several independent steps or responsibilities, build it over several commits, each adding one behaviour and its specs (e.g. a job's first step, then the second step, then the error handling). A small, cohesive class goes in one commit with its spec.
 - **Dependencies first**: migration + `db/schema.rb` + model + factory + model spec, then services, then jobs, then controllers and views.
 - **Docs travel with the change that makes them true**: README or AGENTS.md updates go in the commit that changes the behaviour they describe.
@@ -42,11 +48,21 @@ Plan small commits a reviewer can read one at a time. Each one is one logical ch
 - A one-line fix is one commit; do not split for the sake of it.
 
 ## QA rules
-Choose the mode by what needs live verification against `localhost:3000`:
-- `ui`: the change touches views, layouts, forms, flash messages, JS, CSS, or Turbo templates, **or** an acceptance criterion explicitly requires verifying a rendered page or browser flow. `ui` includes all `http` checks too. Do not choose `ui` solely for indirect visible effects of a backend job or service change that cannot be meaningfully triggered in a browser (e.g. job retries, exhaustion, background batching).
-- `http`: the change affects controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses, or security — **or** changes jobs or services that call external services mocked in specs (e.g. LLM calls, structured output schemas, real PDF parsing, gem upgrades) where live verification via `curl` or `rails runner` is needed.
-- `none`: only internal logic (models, services, jobs, queries) with no mocked external boundaries and where the planned specs fully cover every acceptance criterion.
-- When unsure between two values, choose the stronger one (`ui` > `http` > `none`).
+QA checks the change live against `localhost:3000`. Answer these questions in order; the first "yes" decides the mode:
+1. **`ui`**: does the change touch views, layouts, forms, flash messages, JS, CSS or Turbo templates, or change what a user sees on a page after a normal flow (uploading a document, asking a question): a status, a badge, a message, a title? Or does an acceptance criterion require checking a rendered page or browser flow? `ui` includes the `http` checks.
+   Not `ui` when the visible effect only shows in states a browser cannot reasonably trigger (job retries, retry exhaustion, background batching).
+2. **`http`**: does the change touch controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses or security, upgrade a gem, or is `mocked_boundaries` not empty?
+3. **`none`**: otherwise. Only internal logic whose planned specs cover every acceptance criterion.
+
+"The specs cover it" never justifies `none` when a boundary is mocked: the mock is exactly what the specs cannot check. When unsure between two modes, choose the stronger one (`ui` > `http` > `none`).
+
+## Self-check
+Before writing the JSON block, answer each question. If any answer is "yes", fix the plan first.
+- Is `qa` weaker than the first "yes" in the QA rules?
+- Is a mocked boundary missing from `mocked_boundaries`?
+- Does a commit add new code and remove old code that has callers outside that commit?
+- Does a commit leave dead code behind for the next commit to remove?
+- Does a commit message need "and"?
 
 ## Output format
 The last thing in your response is this block, with no text after it:
@@ -57,6 +73,7 @@ The last thing in your response is this block, with no text after it:
   "reason": "",
   "qa": "http",
   "qa_reason": "Adds an ownership check in UsersController; authorization is at least http.",
+  "mocked_boundaries": [],
   "relevant_files": ["app/controllers/users_controller.rb", "spec/requests/users_spec.rb"]
 }
 ```
@@ -65,6 +82,7 @@ The last thing in your response is this block, with no text after it:
 - `reason`: on a STOP, one line explaining why. `""` on `PROCEED`.
 - `qa`: required on `PROCEED`. One of `none`, `http`, `ui`, chosen with the QA rules.
 - `qa_reason`: required on `PROCEED`. One line justifying `qa`.
+- `mocked_boundaries`: required on `PROCEED`. Every external call the changed code makes that specs mock (e.g. `RubyLLM.chat`, `RubyLLM.embed`, `ChunkContextGenerator`, PDF parsing), or `[]` if none. The validator rejects `qa: "none"` when this list is not empty. Leave it out on a STOP.
 - `relevant_files`: the same paths as the **Relevant files** section. `[]` on a STOP.
 - No other keys. Use no YAML frontmatter or header block at the start. The orchestrator validates only this block with `factory/bin/validate-output planner`; anything else is rejected.
 

@@ -11,6 +11,7 @@ RSpec.describe Factory::PlannerOutputValidator do
       reason: "",
       qa: "http",
       qa_reason: "Ownership check in a controller; the full request stack matters.",
+      mocked_boundaries: [],
       relevant_files: [ "app/controllers/users_controller.rb", "spec/requests/users_spec.rb" ]
     }
   end
@@ -45,6 +46,13 @@ RSpec.describe Factory::PlannerOutputValidator do
     context "when qa_reason is missing" do
       let(:output) { proceed_output.except(:qa_reason) }
       let(:expected_error) { "qa_reason must be a non-empty string" }
+
+      it_behaves_like "an invalid output"
+    end
+
+    context "when mocked_boundaries is missing" do
+      let(:output) { proceed_output.except(:mocked_boundaries) }
+      let(:expected_error) { "mocked_boundaries must be an array" }
 
       it_behaves_like "an invalid output"
     end
@@ -109,11 +117,47 @@ RSpec.describe Factory::PlannerOutputValidator do
       it_behaves_like "an invalid output"
     end
 
+    context "when mocked_boundaries is not a list of names" do
+      let(:output) { proceed_output.merge(mocked_boundaries: [ "RubyLLM.embed", "" ]) }
+      let(:expected_error) { "mocked_boundaries must be an array of non-empty strings" }
+
+      it_behaves_like "an invalid output"
+    end
+
     context "when relevant_files is not a list of paths" do
       let(:output) { proceed_output.merge(relevant_files: [ "app/models/user.rb", "" ]) }
       let(:expected_error) { "relevant_files must be an array of non-empty strings" }
 
       it_behaves_like "an invalid output"
+    end
+  end
+
+  describe "QA mode and mocked boundaries" do
+    let(:output) { proceed_output.merge(qa: qa, mocked_boundaries: mocked_boundaries) }
+    let(:mocked_boundaries) { [ "RubyLLM.embed" ] }
+
+    context "when qa is none and the change touches a mocked boundary" do
+      let(:qa) { "none" }
+      let(:expected_error) { "qa must be http or ui when mocked_boundaries is not empty" }
+
+      it_behaves_like "an invalid output"
+    end
+
+    context "when qa is http and the change touches a mocked boundary" do
+      let(:qa) { "http" }
+
+      it "proceeds" do
+        expect(result).to have_attributes(decision: "PROCEED", valid?: true)
+      end
+    end
+
+    context "when qa is none and nothing is mocked" do
+      let(:qa) { "none" }
+      let(:mocked_boundaries) { [] }
+
+      it "proceeds" do
+        expect(result).to have_attributes(decision: "PROCEED", valid?: true)
+      end
     end
   end
 end
