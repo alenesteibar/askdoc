@@ -70,26 +70,19 @@ RSpec.describe AnswerConversationJob, type: :job do
         expect(QuestionAnswerer).to have_received(:new).with(chunks, context.question, previous_messages: context.history)
       end
 
-      it "broadcasts sequenced accumulated snapshots with flushing" do
-        expect {
-          perform
-        }.to have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", seq: 1, content: "The policy ")
-          .and have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", seq: 2, content: "The policy is X.")
-      end
+      # Throttling timing is covered in the FragmentBroadcaster spec.
+      context "when fragments are streamed" do
+        let(:stream) { "conversation_#{conversation.id}" }
+        let(:first_snapshot) { { type: "fragment", seq: 1, content: "The policy " } }
+        let(:final_snapshot) { { type: "fragment", seq: 2, content: "The policy is X." } }
 
-      it "throttles rapid fragments within the broadcast interval before flushing" do
-        allow(answerer).to receive(:stream) do |&blk|
-          blk.call("The ")
-          blk.call("policy ")
-          blk.call("is X.")
-          stream_result
+        it "broadcasts the first fragment as soon as it arrives" do
+          expect { perform }.to have_broadcasted_to(stream).with(first_snapshot)
         end
 
-        expect {
-          perform
-        }.to have_broadcasted_to("conversation_#{conversation.id}").exactly(3).times
-          .and have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", seq: 1, content: "The ")
-          .and have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", seq: 2, content: "The policy is X.")
+        it "broadcasts the full streamed text as the final snapshot" do
+          expect { perform }.to have_broadcasted_to(stream).with(final_snapshot)
+        end
       end
 
       it "broadcasts a complete message with the full content on success" do
