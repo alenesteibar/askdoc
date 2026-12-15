@@ -7,8 +7,6 @@ class ProcessDocumentJob < ApplicationJob
   include ActiveJob::Continuable
 
   CHUNK_SEPARATOR = "\n\n"
-  COMPLETED_STEPS_KEY = "completed"
-  CHUNK_STEP = "chunk"
   SUMMARY_FAILURE_LOG = "[ProcessDocumentJob] %<error>s: summary failed for document %<id>s"
 
   class StaleDocumentError < StandardError; end
@@ -30,8 +28,11 @@ class ProcessDocumentJob < ApplicationJob
   def perform(document_id, blob_id)
     @document_id = document_id
     @blob_id = blob_id
+    @chunk_step_completed = false
 
     step :chunk
+    @chunk_step_completed = true
+
     step :summarize
     step :contextualize
     step :finish
@@ -60,25 +61,20 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def summarize
-    document = current_document!
-    return if document.nil? || document.failed?
-
-    summary = build_summary(document)
-    with_current_document_lock(document) { document.update!(summary: summary) }
+    with_active_document do |document|
+      summary = build_summary(document)
+      with_current_document_lock(document) { document.update!(summary: summary) }
+    end
   end
 
   def contextualize
-    document = current_document!
-    return if document.nil? || document.failed?
-
-    DocumentContextualizer.new(document).call
+    with_active_document { |document| DocumentContextualizer.new(document).call }
   end
 
   def finish
-    document = current_document!
-    return if document.nil? || document.failed?
-
-    with_current_document_lock(document) { document.processed! }
+    with_active_document do |document|
+      with_current_document_lock(document) { document.processed! }
+    end
   end
 
   def extract_chunks(document)
@@ -118,6 +114,13 @@ class ProcessDocumentJob < ApplicationJob
     DocumentSummarizer::SUMMARY_UNAVAILABLE
   end
 
+  def with_active_document
+    document = current_document!
+    return if document.nil? || document.failed?
+
+    yield document
+  end
+
   def current_document!
     document = Document.find_by(id: document_id)
     raise_if_stale!(document) if document
@@ -149,7 +152,7 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def chunk_step_completed?
-    continuation.to_h.fetch(COMPLETED_STEPS_KEY, []).include?(CHUNK_STEP)
+    @chunk_step_completed == true
   end
 
   def complete_document_after_discard(document)

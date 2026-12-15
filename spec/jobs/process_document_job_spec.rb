@@ -22,6 +22,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
   let(:standard_error_key) { "[StandardError]" }
   let(:rate_limit_key) { "[RubyLLM::RateLimitError]" }
   let(:expected_failure_reason) { "processing_error" }
+  let(:processing_status) { "processing" }
 
   before do
     document.file.attach(io: StringIO.new(""), filename: "doc.pdf", content_type: "application/pdf")
@@ -62,14 +63,14 @@ RSpec.describe ProcessDocumentJob, type: :job do
         observed = nil
         allow(summarizer).to receive(:call) { observed = document.reload.status }
         perform
-        expect(observed).to eq("processing")
+        expect(observed).to eq(processing_status)
       end
 
       it "keeps the document processing while contextualizing" do
         observed = nil
         allow(contextualizer).to receive(:call) { observed = document.reload.status }
         perform
-        expect(observed).to eq("processing")
+        expect(observed).to eq(processing_status)
       end
 
       it "saves the summary" do
@@ -164,7 +165,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
         expect(contextualizer).to have_received(:call)
       end
 
-      it "keeps the document processed" do
+      it "marks the document processed" do
         perform
         expect(document.reload.status).to eq("processed")
       end
@@ -183,7 +184,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
 
       it "keeps the document processing" do
         perform
-        expect(document.reload.status).to eq("processing")
+        expect(document.reload.status).to eq(processing_status)
       end
     end
 
@@ -193,6 +194,15 @@ RSpec.describe ProcessDocumentJob, type: :job do
       it "marks the document failed with processing_error" do
         suppress(StandardError) { perform }
         expect(document.reload).to have_attributes(status: "failed", failure_reason: expected_failure_reason)
+      end
+
+      context "when the document already has chunks from a previous upload" do
+        let!(:existing_chunk) { document.document_chunks.create!(content: "Old", embedding: Array.new(1536, 0.3), position: 0) }
+
+        it "marks the document failed with processing_error" do
+          suppress(StandardError) { perform }
+          expect(document.reload).to have_attributes(status: "failed", failure_reason: expected_failure_reason)
+        end
       end
     end
 
