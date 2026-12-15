@@ -2,15 +2,6 @@
 
 class ChunkContextGenerator
   CONTEXT_TEMPERATURE = 0.1
-  CONTEXTS_KEY = "contexts"
-  CONTEXTS_SCHEMA = {
-    type: "object",
-    properties: {
-      CONTEXTS_KEY => { type: "array", items: { type: "string" } }
-    },
-    required: [ CONTEXTS_KEY ],
-    additionalProperties: false
-  }.freeze
   EXCERPT_KEY_PREFIX = "excerpt_"
 
   PRECEDING_TEXT_LABEL = "Preceding text (context only, do not write notes for it)"
