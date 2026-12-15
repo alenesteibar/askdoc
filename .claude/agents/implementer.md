@@ -40,7 +40,9 @@ The orchestrator gives you a list of absolute file paths. Read all of them befor
 
 ## Finishing
 1. Run the affected specs with `docker compose exec -T web bin/rspec <paths>`.
-2. Commit one logical change at a time, each with its specs and a clear message (e.g. migration + `db/schema.rb` + model + factory + model spec, then service + spec, then job + spec, then views). Order commits so each one leaves the specs passing. Never put unrelated changes in one commit.
+2. Commit following the plan's **Commits** section, in that order, one commit per line, each with its specs. Run the affected specs before every commit so each one leaves the suite passing.
+   - Build a commit at a time, not the final code at once: when a commit adds only part of a class (e.g. one step of a job), write just that part and its specs, commit, then add the next part.
+   - Never add new code and remove the code it replaces in the same commit; never write a message that needs "and".
    - Later rounds: fold each fix into the commit it belongs to (`git commit --fixup=<sha>`, then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash "$(git merge-base HEAD main)"`). Never add a separate "fix" commit.
 3. Do **NOT** push or open a pull request.
 4. Do not state whether `bin/ci` passed in your summary; the orchestrator runs it and reports the result.
