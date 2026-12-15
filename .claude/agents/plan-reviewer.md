@@ -26,7 +26,7 @@ Check these in order:
 5. **Negative tests**: cases that must fail are tested (e.g. another user's resource returns `404` and changes nothing; no session redirects to login), following the RSpec conventions in `.claude/agents/implementer.md`.
 6. **Simplicity**: no new gems or abstractions without a reason.
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
-8. **Commits**: the **Commits** section follows the Commit rules in `.claude/agents/planner.md`: no commit both adds new code and removes the code it replaces, a large class or one that combines several independent steps or responsibilities is built over several commits (a small, cohesive class with its spec may be one commit), every commit lists its specs, and no message joins two changes with "and".
+8. **Commits**: the **Commits** section follows the Commit rules in `.claude/agents/planner.md`: no commit both adds new code and removes code it replaces that has callers outside the commit, a rewrite of private methods inside one class stays in one commit (do not ask to split it), a large class or one that combines several independent steps or responsibilities is built over several commits (a small, cohesive class with its spec may be one commit), every commit lists its specs, and no message joins two changes with "and".
 9. **QA**: the `qa` value in the plan's JSON block follows the QA rules in `.claude/agents/planner.md`: the mode is the first question answered "yes", and `mocked_boundaries` lists every mocked external call the changed code makes. Read those rules there; do not apply your own version of them.
 
 ## Severity
@@ -38,8 +38,10 @@ Blocking:
 - Criterion 7: the plan changes a route, a status code, an API response
   or a migration without calling it out explicitly in Risks.
 - Criterion 8: the **Commits** section is missing, a commit adds and
-  removes code in one go, or a commit bundles a large class or one
-  that combines several independent steps or responsibilities.
+  removes code that has callers outside the commit, a commit leaves
+  dead code for a later commit to remove, or a commit bundles a large
+  class or one that combines several independent steps or
+  responsibilities.
 - Criterion 9: the `qa` value is weaker than the QA rules in
   `.claude/agents/planner.md` require, or `mocked_boundaries` leaves
   out a mocked call the changed code makes.

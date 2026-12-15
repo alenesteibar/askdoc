@@ -35,7 +35,12 @@ Analyse first, decide after.
 
 ## Commit rules
 Plan small commits a reviewer can read one at a time. Each one is one logical change with its specs and leaves the whole suite passing.
-- **Expand, migrate, contract**: when new code replaces old code, add the new code first (unused), then switch the callers in their own commit, then remove the old code in a last commit. Never add and remove in the same commit.
+- **Expand, migrate, contract**: when new code replaces old code that has callers outside the commit (a column or table, a public method, another class, an API field), add the new code first (unused), then switch the callers in their own commit, then remove the old code in a last commit. Never add and remove that kind of code in the same commit.
+- **Rewrites inside one class are one commit**: when only private methods of one class change, and their only caller is that class, rewrite them in place and delete the old ones in the same commit, with the specs. Splitting would leave dead code behind for a commit.
+  Example: a service's `call` moves from "collect all, then save once" to "save per window".
+  - Good: 1. `Persist contextualized chunks per window` (rewrites the private methods, deletes the old ones, updates the spec).
+  - Bad: 1. add new private methods next to the old ones, unused; 2. remove the old private methods.
+  - Good, when other code calls the old method: 1. add `Document#ready?` with its spec; 2. switch the controllers to `ready?`; 3. remove `Document#processed?`.
 - **Split large classes by behaviour**: when a new class is large or combines several independent steps or responsibilities, build it over several commits, each adding one behaviour and its specs (e.g. a job's first step, then the second step, then the error handling). A small, cohesive class goes in one commit with its spec.
 - **Dependencies first**: migration + `db/schema.rb` + model + factory + model spec, then services, then jobs, then controllers and views.
 - **Docs travel with the change that makes them true**: README or AGENTS.md updates go in the commit that changes the behaviour they describe.
@@ -55,6 +60,9 @@ QA checks the change live against `localhost:3000`. Answer these questions in or
 Before writing the JSON block, answer each question. If any answer is "yes", fix the plan first.
 - Is `qa` weaker than the first "yes" in the QA rules?
 - Is a mocked boundary missing from `mocked_boundaries`?
+- Does a commit add new code and remove old code that has callers outside that commit?
+- Does a commit leave dead code behind for the next commit to remove?
+- Does a commit message need "and"?
 
 ## Output format
 The last thing in your response is this block, with no text after it:
