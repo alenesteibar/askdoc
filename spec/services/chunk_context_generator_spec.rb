@@ -130,6 +130,14 @@ RSpec.describe ChunkContextGenerator do
       it "limits notes to the numbered excerpts" do
         expect(chat).to have_received(:with_instructions).with(a_string_including(expected_rule))
       end
+
+      context "when checking the merge rule" do
+        let(:expected_rule) { "merge" }
+
+        it "tells the model to merge topics into one note" do
+          expect(chat).to have_received(:with_instructions).with(a_string_including(expected_rule))
+        end
+      end
     end
 
     context "when the keys come back out of order" do
