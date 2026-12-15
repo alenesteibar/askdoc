@@ -26,7 +26,8 @@ Check these in order:
 5. **Negative tests**: cases that must fail are tested (e.g. another user's resource returns `404` and changes nothing; no session redirects to login), following the RSpec conventions in `.claude/agents/implementer.md`.
 6. **Simplicity**: no new gems or abstractions without a reason.
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
-8. **QA**: the `qa` value in the plan's JSON block follows the QA rules in `.claude/agents/planner.md`:
+8. **Commits**: the **Commits** section follows the Commit rules in `.claude/agents/planner.md`: no commit both adds new code and removes the code it replaces, a large class or one that combines several independent steps or responsibilities is built over several commits (a small, cohesive class with its spec may be one commit), every commit lists its specs, and no message joins two changes with "and".
+9. **QA**: the `qa` value in the plan's JSON block follows the QA rules in `.claude/agents/planner.md`:
    - `ui` if the change touches views, layouts, forms, flash messages, JS, CSS, or Turbo templates, or if an acceptance criterion explicitly requires verifying a rendered page or browser flow (`ui` includes the `http` checks). Do not demand `ui` solely for indirect visible effects of a backend job or service change that cannot be meaningfully triggered in a browser (e.g. job retries, exhaustion, background batching).
    - At least `http` if it affects controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses, or security — or if it changes jobs or services that call external services mocked in specs (e.g. LLM calls, structured output schemas, real PDF parsing, gem upgrades) where live verification via `curl` or `rails runner` is needed.
    - `none` only for internal logic (models, services, jobs, queries) with no mocked external boundaries whose planned specs fully cover every acceptance criterion.
@@ -40,7 +41,10 @@ Blocking:
 - Criterion 6: a new gem or dependency without a reason.
 - Criterion 7: the plan changes a route, a status code, an API response
   or a migration without calling it out explicitly in Risks.
-- Criterion 8: the `qa` value is weaker than the QA rules require
+- Criterion 8: the **Commits** section is missing, a commit adds and
+  removes code in one go, or a commit bundles a large class or one
+  that combines several independent steps or responsibilities.
+- Criterion 9: the `qa` value is weaker than the QA rules require
   (e.g. `none` for a controller or live-LLM service change, `http` for
   a view/JS/CSS change or an acceptance criterion that requires a
   browser flow, or `none` when the planned specs do not cover every
