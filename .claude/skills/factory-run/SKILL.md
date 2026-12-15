@@ -66,7 +66,7 @@ Every planner, plan-reviewer, reviewer and qa response is markdown analysis foll
 3. Decide **only** from that `output.json`: its `decision` drives the next step, and every field you use later (`reason`, `qa`, `issues`, `checks`) comes from its `output`. The exit code matches the decision:
    - `0`: continue (`PROCEED`, `APPROVED`, `PASS`).
    - `1`: valid, but stop or loop as the step says (`STOP_*`, `CHANGES_REQUESTED`, `FAIL`).
-   - `2` (`INVALID`): if the only error is `output must end with a ```json block`, resume that subagent **once** asking it only to emit the missing ```json block, save its response verbatim to `output.md`, and re-run `validate-output`. On any other error, or if the retry is still `INVALID`, **stop and report** the `errors` to the user. Open no PR. Never repair or reinterpret the output yourself.
+   - `2` (`INVALID`): if the only error is `output must end with a ```json block`, resume that subagent **once** asking it only to emit the missing ```json block, **append** its response to `output.md` (preserving the original markdown analysis/plan), and re-run `validate-output`. On any other error, or if the retry is still `INVALID`, **stop and report** the `errors` to the user. Open no PR. Never repair or reinterpret the output yourself.
 
 Run these steps in order:
 
