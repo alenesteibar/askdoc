@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
-# Runs the whole ingestion pipeline: chunk, summarize, contextualize.
+# Runs the whole ingestion pipeline: chunk, summarize, contextualize, finish.
+# The document stays processing until the last step marks it processed.
 # Each step is resumable, and every step aborts when the file was replaced since enqueueing.
 class ProcessDocumentJob < ApplicationJob
   include ActiveJob::Continuable
 
   CHUNK_SEPARATOR = "\n\n"
+  COMPLETED_STEPS_KEY = "completed"
+  CHUNK_STEP = "chunk"
   SUMMARY_FAILURE_LOG = "[ProcessDocumentJob] %<error>s: summary failed for document %<id>s"
 
   class StaleDocumentError < StandardError; end
@@ -21,7 +24,7 @@ class ProcessDocumentJob < ApplicationJob
 
   # Runs when retries are exhausted, a non-retryable error is raised, or the job is discarded.
   after_discard do |_job, _error|
-    fail_document
+    resolve_discarded_document
   end
 
   def perform(document_id, blob_id)
@@ -31,6 +34,7 @@ class ProcessDocumentJob < ApplicationJob
     step :chunk
     step :summarize
     step :contextualize
+    step :finish
   end
 
   private
@@ -70,6 +74,13 @@ class ProcessDocumentJob < ApplicationJob
     DocumentContextualizer.new(document).call
   end
 
+  def finish
+    document = current_document!
+    return if document.nil? || document.failed?
+
+    with_current_document_lock(document) { document.processed! }
+  end
+
   def extract_chunks(document)
     content = DocumentTextExtractor.new(document).call
     content.blank? ? [] : TextChunker.new(content).call
@@ -86,7 +97,6 @@ class ProcessDocumentJob < ApplicationJob
   def save_chunks(document, chunks, embeddings)
     with_current_document_lock(document) do
       replace_chunks(document, chunks, embeddings)
-      document.processed!
     end
   end
 
@@ -130,10 +140,25 @@ class ProcessDocumentJob < ApplicationJob
     document.file.blob&.id != blob_id
   end
 
-  def fail_document
+  # Once chunks exist the document is usable, so exhausted enrichment steps still complete it.
+  def resolve_discarded_document
     document = Document.find_by(id: document_id)
     return if document.nil? || document.processed? || stale?(document)
 
+    chunk_step_completed? ? complete_document_after_discard(document) : fail_document(document)
+  end
+
+  def chunk_step_completed?
+    continuation.to_h.fetch(COMPLETED_STEPS_KEY, []).include?(CHUNK_STEP)
+  end
+
+  def complete_document_after_discard(document)
+    with_current_document_lock(document) { document.processed! if document.processing? }
+  rescue StaleDocumentError
+    nil
+  end
+
+  def fail_document(document)
     document.mark_failed!(:processing_error)
   end
 end

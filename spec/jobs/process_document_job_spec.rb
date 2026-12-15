@@ -58,6 +58,20 @@ RSpec.describe ProcessDocumentJob, type: :job do
         expect { perform }.to change { document.reload.status }.from("pending").to("processed")
       end
 
+      it "keeps the document processing while summarizing" do
+        observed = nil
+        allow(summarizer).to receive(:call) { observed = document.reload.status }
+        perform
+        expect(observed).to eq("processing")
+      end
+
+      it "keeps the document processing while contextualizing" do
+        observed = nil
+        allow(contextualizer).to receive(:call) { observed = document.reload.status }
+        perform
+        expect(observed).to eq("processing")
+      end
+
       it "saves the summary" do
         perform
         expect(document.reload.summary).to eq(summary)
@@ -198,9 +212,19 @@ RSpec.describe ProcessDocumentJob, type: :job do
     before { allow(contextualizer).to receive(:call).and_raise(StandardError, "context failed") }
 
     # The first execution resumes after advancing; retries then run in resumed executions until discarded.
-    it "does not downgrade a processed document" do
+    it "marks the document processed" do
       suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
       expect(document.reload.status).to eq("processed")
+    end
+
+    it "does not set a failure reason" do
+      suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
+      expect(document.reload.failure_reason).to be_nil
+    end
+
+    it "keeps the chunks" do
+      suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
+      expect(document.document_chunks.count).to eq(chunks.size)
     end
 
     it "retries contextualization until attempts are exhausted" do
@@ -285,6 +309,35 @@ RSpec.describe ProcessDocumentJob, type: :job do
       it "does not contextualize" do
         perform
         expect(DocumentContextualizer).not_to have_received(:new)
+      end
+    end
+
+    context "when the file is replaced during contextualization" do
+      let(:blob_id) { document.file.blob.id }
+      let(:new_file) { { io: StringIO.new(""), filename: "new.pdf", content_type: "application/pdf" } }
+      let(:replace_file) { -> { document.file.attach(new_file) } }
+
+      before do
+        allow(contextualizer).to receive(:call) { replace_file.call }
+      end
+
+      it "does not mark the document processed" do
+        perform
+        expect(document.reload.status).to eq("pending")
+      end
+
+      context "when contextualization then fails until retries are exhausted" do
+        before do
+          allow(contextualizer).to receive(:call) do
+            replace_file.call
+            raise StandardError, "context failed"
+          end
+        end
+
+        it "does not mark the document processed or failed" do
+          suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
+          expect(document.reload.status).to eq("pending")
+        end
       end
     end
 
