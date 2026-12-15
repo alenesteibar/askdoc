@@ -9,7 +9,7 @@ RSpec.describe ChunkContextGenerator do
   let(:preceding_text) { nil }
   let(:chunk_texts) { [ "The deadline is extended to 30 days.", "Fees are due monthly." ] }
   let(:contexts) { [ "Section 8; notice period.", "Section 9; fees." ] }
-  let(:parsed) { { "contexts" => contexts } }
+  let(:parsed) { { "excerpt_1" => "Section 8; notice period.", "excerpt_2" => "Section 9; fees." } }
   let(:chat) { instance_double(RubyLLM::Chat) }
   let(:response) { instance_double(RubyLLM::Message, content: parsed.to_json, parsed: parsed) }
   let(:model) { "claude-haiku-4-5" }
@@ -35,8 +35,39 @@ RSpec.describe ChunkContextGenerator do
       expect(chat).to have_received(:with_temperature).with(described_class::CONTEXT_TEMPERATURE)
     end
 
-    it "sets the structured output schema" do
-      expect(chat).to have_received(:with_schema).with(described_class::CONTEXTS_SCHEMA)
+    describe "structured output schema" do
+      let(:expected_keys) { %w[excerpt_1 excerpt_2] }
+      let(:schema) do
+        schema = nil
+        expect(chat).to have_received(:with_schema) { |arg| schema = arg }
+        schema
+      end
+
+      it "requires one key per excerpt" do
+        expect(schema[:required]).to eq(expected_keys)
+      end
+
+      it "defines a property for each excerpt" do
+        expect(schema[:properties].keys).to eq(expected_keys)
+      end
+
+      it "types each property as a string" do
+        expect(schema[:properties].values).to all(eq({ type: "string" }))
+      end
+
+      it "forbids additional properties" do
+        expect(schema[:additionalProperties]).to be(false)
+      end
+
+      context "when the window has three excerpts" do
+        let(:chunk_texts) { [ "One.", "Two.", "Three." ] }
+        let(:parsed) { { "excerpt_1" => "a", "excerpt_2" => "b", "excerpt_3" => "c" } }
+        let(:expected_keys) { %w[excerpt_1 excerpt_2 excerpt_3] }
+
+        it "requires one key per excerpt" do
+          expect(schema[:required]).to eq(expected_keys)
+        end
+      end
     end
 
     it "returns the contexts from the response" do
@@ -55,6 +86,7 @@ RSpec.describe ChunkContextGenerator do
       let(:long_text) { "x" * 1000 }
       let(:chunk_texts) { [ long_text ] }
       let(:contexts) { [ "One." ] }
+      let(:parsed) { { "excerpt_1" => "One." } }
 
       it "does not truncate it" do
         expect(chat).to have_received(:ask).with(a_string_including(long_text))
@@ -98,10 +130,42 @@ RSpec.describe ChunkContextGenerator do
       it "limits notes to the numbered excerpts" do
         expect(chat).to have_received(:with_instructions).with(a_string_including(expected_rule))
       end
+
+      context "when checking the merge rule" do
+        let(:expected_rule) { "merge" }
+
+        it "tells the model to merge topics into one note" do
+          expect(chat).to have_received(:with_instructions).with(a_string_including(expected_rule))
+        end
+      end
     end
 
-    context "when the response has no contexts key" do
-      let(:parsed) { { "other" => [] } }
+    context "when the keys come back out of order" do
+      let(:parsed) { { "excerpt_2" => "Section 9; fees.", "excerpt_1" => "Section 8; notice period." } }
+
+      it "returns the notes in excerpt order" do
+        expect(result).to eq(contexts)
+      end
+    end
+
+    context "when a required key is missing" do
+      let(:parsed) { { "excerpt_1" => "Section 8; notice period." } }
+
+      it "returns an empty array" do
+        expect(result).to eq([])
+      end
+    end
+
+    context "when a value is not a string" do
+      let(:parsed) { { "excerpt_1" => "Section 8; notice period.", "excerpt_2" => nil } }
+
+      it "returns an empty array" do
+        expect(result).to eq([])
+      end
+    end
+
+    context "when the response uses the old contexts array shape" do
+      let(:parsed) { { "contexts" => contexts } }
 
       it "returns an empty array" do
         expect(result).to eq([])
