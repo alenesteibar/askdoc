@@ -3,9 +3,9 @@
 require "rails_helper"
 
 RSpec.describe ChunkContextGenerator do
-  subject(:generator) { described_class.new(summary, preceding_text, chunk_texts) }
+  subject(:generator) { described_class.new(document_context, preceding_text, chunk_texts) }
 
-  let(:summary) { "A contract covering software licensing." }
+  let(:document_context) { "A contract covering software licensing." }
   let(:preceding_text) { nil }
   let(:chunk_texts) { [ "The deadline is extended to 30 days.", "Fees are due monthly." ] }
   let(:contexts) { [ "Section 8; notice period.", "Section 9; fees." ] }
@@ -93,17 +93,17 @@ RSpec.describe ChunkContextGenerator do
       end
     end
 
-    context "when summary is present" do
-      it "includes the summary in the system prompt" do
-        expect(chat).to have_received(:with_instructions).with(a_string_including(summary))
+    context "when document context is present" do
+      it "includes the document context in the system prompt" do
+        expect(chat).to have_received(:with_instructions).with(a_string_including(document_context))
       end
     end
 
-    context "when summary is blank" do
-      let(:summary) { "" }
+    context "when document context is blank" do
+      let(:document_context) { "" }
 
-      it "omits the Document summary section from the system prompt" do
-        expect(chat).not_to have_received(:with_instructions).with(a_string_including("Document summary:"))
+      it "omits the Document context section from the system prompt" do
+        expect(chat).not_to have_received(:with_instructions).with(a_string_including("Document context:"))
       end
     end
 

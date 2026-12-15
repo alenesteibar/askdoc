@@ -144,6 +144,10 @@ RSpec.describe Document, type: :model do
       expect { create(:document) }.not_to have_enqueued_job
     end
 
+    it "defaults key_points and entities to empty arrays" do
+      expect(create(:document)).to have_attributes(key_points: [], entities: [])
+    end
+
     context "when a file is replaced on update" do
       let(:document) { create(:document) }
       let(:new_file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
@@ -158,6 +162,24 @@ RSpec.describe Document, type: :model do
         document.update_column(:summary, "Old summary")
         document.update!(file: new_file)
         expect(document.reload.summary).to be_nil
+      end
+
+      it "clears the key points" do
+        document.update_column(:key_points, [ "Old point" ])
+        document.update!(file: new_file)
+        expect(document.reload.key_points).to eq([])
+      end
+
+      it "clears the entities" do
+        document.update_column(:entities, [ "Old entity" ])
+        document.update!(file: new_file)
+        expect(document.reload.entities).to eq([])
+      end
+
+      it "clears the document type" do
+        document.update_column(:document_type, "contract")
+        document.update!(file: new_file)
+        expect(document.reload.document_type).to be_nil
       end
 
       it "does not enqueue a job" do
@@ -175,6 +197,12 @@ RSpec.describe Document, type: :model do
       it "does not change status" do
         document.update_column(:status, "processed")
         expect { document.update!(title: "New title") }.not_to change { document.reload.status }
+      end
+
+      it "keeps the structured summary fields" do
+        document.update_columns(summary: "Kept", key_points: [ "Kept point" ], entities: [ "Kept entity" ], document_type: "contract")
+        document.update!(title: "New title")
+        expect(document.reload).to have_attributes(summary: "Kept", key_points: [ "Kept point" ], entities: [ "Kept entity" ], document_type: "contract")
       end
     end
   end

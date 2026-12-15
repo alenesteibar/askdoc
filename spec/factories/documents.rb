@@ -5,5 +5,12 @@ FactoryBot.define do
     title  { Faker::Lorem.sentence }
     status { "pending" }
     user
+
+    trait :summarized do
+      summary { "A short overview." }
+      key_points { [ "First point", "Second point" ] }
+      document_type { "technical manual" }
+      entities { [ "Acme Corp", "Widget 2.0" ] }
+    end
   end
 end

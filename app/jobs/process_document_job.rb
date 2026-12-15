@@ -62,8 +62,8 @@ class ProcessDocumentJob < ApplicationJob
 
   def summarize
     with_active_document do |document|
-      summary = build_summary(document)
-      with_current_document_lock(document) { document.update!(summary: summary) }
+      attributes = build_summary(document)
+      with_current_document_lock(document) { document.update!(attributes) }
     end
   end
 
@@ -106,12 +106,17 @@ class ProcessDocumentJob < ApplicationJob
   # Reuses the persisted chunk text so the PDF is parsed only once.
   def build_summary(document)
     content = document.document_chunks.order(:position).pluck(:content).join(CHUNK_SEPARATOR)
-    return DocumentSummarizer::SUMMARY_UNAVAILABLE if content.blank?
+    return unavailable_summary if content.blank?
 
     DocumentSummarizer.new(content).call
   rescue StandardError => error
     Rails.logger.warn(format(SUMMARY_FAILURE_LOG, error: error.class, id: document.id))
-    DocumentSummarizer::SUMMARY_UNAVAILABLE
+    unavailable_summary
+  end
+
+  # A fresh copy, so ActiveRecord never receives the frozen constant's arrays.
+  def unavailable_summary
+    DocumentSummarizer::UNAVAILABLE_RESULT.deep_dup
   end
 
   def with_active_document
