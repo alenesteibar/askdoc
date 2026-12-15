@@ -11,6 +11,7 @@ class ChunkContextGenerator
     required: [ CONTEXTS_KEY ],
     additionalProperties: false
   }.freeze
+  EXCERPT_KEY_PREFIX = "excerpt_"
 
   PRECEDING_TEXT_LABEL = "Preceding text (context only, do not write notes for it)"
 
@@ -49,7 +50,7 @@ class ChunkContextGenerator
     RubyLLM.chat(model: LlmModels::CONTEXT)
       .with_instructions(build_system_prompt)
       .with_temperature(CONTEXT_TEMPERATURE)
-      .with_schema(CONTEXTS_SCHEMA)
+      .with_schema(build_schema)
   end
 
   def build_system_prompt
@@ -66,12 +67,28 @@ class ChunkContextGenerator
     parts.join("\n\n")
   end
 
+  # One required string per excerpt, so the model cannot return a wrong number of notes.
+  def build_schema
+    keys = excerpt_keys
+    {
+      type: "object",
+      properties: keys.index_with { { type: "string" } },
+      required: keys,
+      additionalProperties: false
+    }
+  end
+
+  def excerpt_keys
+    (1..@chunk_texts.size).map { |number| "#{EXCERPT_KEY_PREFIX}#{number}" }
+  end
+
   # A model that ignores the schema may return text that is not a JSON object.
   def parse_contexts(response)
     parsed = response.parsed
     return [] unless parsed.is_a?(Hash)
+    return [] unless excerpt_keys.all? { |key| parsed[key].is_a?(String) }
 
-    Array(parsed[CONTEXTS_KEY])
+    excerpt_keys.map { |key| parsed[key] }
   rescue JSON::ParserError
     []
   end
