@@ -197,8 +197,6 @@ RSpec.describe Factory::PrBodyBuilder do
 
   context "when the run folder is a test run" do
     let(:run_dir) { File.join(root, ".factory", "runs", "7-test") }
-    let(:expected_final_plan_text) { "Scope the user lookup." }
-    let(:expected_draft_plan_text) { "Draft plan." }
     let(:expected_closing_line) { "\n\nCloses #7\n" }
 
     it "closes the issue the run is for" do

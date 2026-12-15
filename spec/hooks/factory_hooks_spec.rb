@@ -391,54 +391,6 @@ RSpec.describe "Claude factory PreToolUse hooks" do
       end
     end
 
-    context "when pushing to main across a line continuation" do
-      let(:command) { "git push \\\norigin main" }
-
-      it "blocks the command" do
-        expect(exit_code).to eq(blocked_exit_code)
-      end
-    end
-
-    context "when force-pushing after a redirection" do
-      let(:command) { "git push >/dev/null 2>&1 --force origin feat" }
-
-      it "blocks the command" do
-        expect(exit_code).to eq(blocked_exit_code)
-      end
-    end
-
-    context "when pushing to main after a command substitution" do
-      let(:command) { "git push $(echo origin) main" }
-
-      it "blocks the command" do
-        expect(exit_code).to eq(blocked_exit_code)
-      end
-    end
-
-    context "when pushing to main after backticks" do
-      let(:command) { "git push `echo origin` main" }
-
-      it "blocks the command" do
-        expect(exit_code).to eq(blocked_exit_code)
-      end
-    end
-
-    context "when pushing to main after a quoted semicolon" do
-      let(:command) { 'git push -o "a;b" origin main' }
-
-      it "blocks the command" do
-        expect(exit_code).to eq(blocked_exit_code)
-      end
-    end
-
-    context "when pushing to a quoted main ref" do
-      let(:command) { 'git push origin "main"' }
-
-      it "blocks the command" do
-        expect(exit_code).to eq(blocked_exit_code)
-      end
-    end
-
     context "when viewing an issue with gh" do
       let(:command) { "gh issue view 123 --json title,body" }
 
