@@ -70,11 +70,26 @@ RSpec.describe AnswerConversationJob, type: :job do
         expect(QuestionAnswerer).to have_received(:new).with(chunks, context.question, previous_messages: context.history)
       end
 
-      it "broadcasts a fragment message for each yielded chunk" do
+      it "broadcasts sequenced accumulated snapshots with flushing" do
         expect {
           perform
-        }.to have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", content: "The policy ")
-          .and have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", content: "is X.")
+        }.to have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", seq: 1, content: "The policy ")
+          .and have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", seq: 2, content: "The policy is X.")
+      end
+
+      it "throttles rapid fragments within the broadcast interval before flushing" do
+        allow(answerer).to receive(:stream) do |&blk|
+          blk.call("The ")
+          blk.call("policy ")
+          blk.call("is X.")
+          stream_result
+        end
+
+        expect {
+          perform
+        }.to have_broadcasted_to("conversation_#{conversation.id}").exactly(3).times
+          .and have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", seq: 1, content: "The ")
+          .and have_broadcasted_to("conversation_#{conversation.id}").with(type: "fragment", seq: 2, content: "The policy is X.")
       end
 
       it "broadcasts a complete message with the full content on success" do

@@ -37,11 +37,12 @@ class AnswerConversationJob < ApplicationJob
   def stream_answer(conversation)
     context = ConversationContextBuilder.new(conversation).call
     chunks = ChunkRetriever.new(conversation.user, context.retrieval_query).call
-    QuestionAnswerer.new(chunks, context.question, previous_messages: context.history).stream { |fragment| broadcast_fragment(conversation, fragment) }
-  end
-
-  def broadcast_fragment(conversation, fragment)
-    ActionCable.server.broadcast(stream_name(conversation), { type: "fragment", content: fragment })
+    broadcaster = FragmentBroadcaster.new(stream_name(conversation))
+    result = QuestionAnswerer.new(chunks, context.question, previous_messages: context.history).stream do |fragment|
+      broadcaster.push(fragment)
+    end
+    broadcaster.flush
+    result
   end
 
   def broadcast_complete(conversation, content)
