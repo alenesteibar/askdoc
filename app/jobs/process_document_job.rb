@@ -11,6 +11,7 @@ class ProcessDocumentJob < ApplicationJob
   class StaleDocumentError < StandardError; end
 
   queue_as :default
+  limits_concurrency to: 1, key: ->(document_id, _blob_id) { document_id }
 
   # Rails checks handlers last to first, so the most specific goes last.
   retry_on StandardError, attempts: 3, wait: :polynomially_longer
@@ -34,7 +35,13 @@ class ProcessDocumentJob < ApplicationJob
 
   private
 
-  attr_reader :document_id, :blob_id
+  def document_id
+    @document_id || arguments.first
+  end
+
+  def blob_id
+    @blob_id || arguments.second
+  end
 
   def chunk
     document = current_document!
@@ -42,17 +49,18 @@ class ProcessDocumentJob < ApplicationJob
 
     document.processing!
     chunks = extract_chunks(document)
-    return document.mark_failed!(:no_text) if chunks.empty?
+    return mark_no_text(document) if chunks.empty?
 
-    replace_chunks(document, chunks, embed(chunks))
-    document.processed!
+    embeddings = embed(chunks)
+    save_chunks(document, chunks, embeddings)
   end
 
   def summarize
     document = current_document!
     return if document.nil? || document.failed?
 
-    document.update!(summary: build_summary(document))
+    summary = build_summary(document)
+    with_current_document_lock(document) { document.update!(summary: summary) }
   end
 
   def contextualize
@@ -71,12 +79,21 @@ class ProcessDocumentJob < ApplicationJob
     RubyLLM.embed(chunks, model: LlmModels::EMBEDDING).vectors
   end
 
+  def mark_no_text(document)
+    with_current_document_lock(document) { document.mark_failed!(:no_text) }
+  end
+
+  def save_chunks(document, chunks, embeddings)
+    with_current_document_lock(document) do
+      replace_chunks(document, chunks, embeddings)
+      document.processed!
+    end
+  end
+
   def replace_chunks(document, chunks, embeddings)
-    Document.transaction do
-      document.document_chunks.delete_all
-      chunks.each_with_index do |text, position|
-        document.document_chunks.create!(content: text, embedding: embeddings[position], position: position)
-      end
+    document.document_chunks.delete_all
+    chunks.each_with_index do |text, position|
+      document.document_chunks.create!(content: text, embedding: embeddings[position], position: position)
     end
   end
 
@@ -93,9 +110,20 @@ class ProcessDocumentJob < ApplicationJob
 
   def current_document!
     document = Document.find_by(id: document_id)
-    raise StaleDocumentError, "file replaced for document #{document_id}" if document && stale?(document)
+    raise_if_stale!(document) if document
 
     document
+  end
+
+  def with_current_document_lock(document)
+    document.with_lock do
+      raise_if_stale!(document)
+      yield
+    end
+  end
+
+  def raise_if_stale!(document)
+    raise StaleDocumentError, "file replaced for document #{document_id}" if stale?(document)
   end
 
   def stale?(document)
@@ -103,8 +131,8 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def fail_document
-    document = Document.find_by(id: arguments.first)
-    return if document.nil? || document.processed? || document.file.blob&.id != arguments.second
+    document = Document.find_by(id: document_id)
+    return if document.nil? || document.processed? || stale?(document)
 
     document.mark_failed!(:processing_error)
   end

@@ -256,7 +256,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
       end
     end
 
-    context "when the file is replaced mid-pipeline" do
+    context "when the file is replaced during embedding" do
       let(:blob_id) { document.file.blob.id }
       let(:new_file) { { io: StringIO.new(""), filename: "new.pdf", content_type: "application/pdf" } }
 
@@ -265,6 +265,16 @@ RSpec.describe ProcessDocumentJob, type: :job do
           document.file.attach(new_file)
           instance_double(RubyLLM::Embedding, vectors: vectors)
         end
+      end
+
+      it "leaves the chunks unchanged" do
+        perform
+        expect(document.document_chunks.reload.map(&:content)).to eq([ existing_chunk.content ])
+      end
+
+      it "does not mark the document processed" do
+        perform
+        expect(document.reload.status).to eq("pending")
       end
 
       it "does not summarize" do
@@ -276,6 +286,38 @@ RSpec.describe ProcessDocumentJob, type: :job do
         perform
         expect(DocumentContextualizer).not_to have_received(:new)
       end
+    end
+
+    context "when the file is replaced while summarizing" do
+      let(:blob_id) { document.file.blob.id }
+      let(:new_file) { { io: StringIO.new(""), filename: "new.pdf", content_type: "application/pdf" } }
+
+      before do
+        allow(summarizer).to receive(:call) do
+          document.file.attach(new_file)
+          summary
+        end
+      end
+
+      it "does not overwrite the summary" do
+        perform
+        expect(document.reload.summary).to be_nil
+      end
+
+      it "does not contextualize" do
+        perform
+        expect(DocumentContextualizer).not_to have_received(:new)
+      end
+    end
+  end
+
+  describe "concurrency limit" do
+    it "limits concurrency to one job per document" do
+      expect(described_class.concurrency_limit).to eq(1)
+    end
+
+    it "keys concurrency by document id" do
+      expect(job.concurrency_key).to eq("#{described_class.name}/#{document_id}")
     end
   end
 end

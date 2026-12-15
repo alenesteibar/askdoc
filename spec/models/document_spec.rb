@@ -179,6 +179,28 @@ RSpec.describe Document, type: :model do
     end
   end
 
+  describe "#enqueue_processing" do
+    subject(:enqueue_processing) { document.enqueue_processing }
+
+    context "when a file is attached" do
+      let(:file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
+      let(:document) { create(:document, file: file) }
+
+      it "enqueues ProcessDocumentJob with the document and blob ids" do
+        expect { enqueue_processing }
+          .to have_enqueued_job(ProcessDocumentJob).with(document.id, document.file.blob.id)
+      end
+    end
+
+    context "when no file is attached" do
+      let(:document) { create(:document) }
+
+      it "does not enqueue ProcessDocumentJob" do
+        expect { enqueue_processing }.not_to have_enqueued_job(ProcessDocumentJob)
+      end
+    end
+  end
+
   describe "#best_chunk" do
     it "defaults to nil" do
       expect(document.best_chunk).to be_nil

@@ -62,7 +62,7 @@ bin/importmap audit
 - **Services:** Live in `app/services/` with role-suffix names (`DocumentSearcher`, `CitationBuilder`), file name matching the class.
 - **ActiveJob:**
   - Name jobs `Verb + Noun + Job` (e.g. `ProcessDocumentJob`, `GenerateEmbeddingsJob`).
-  - One responsibility per job; chain jobs for multi-step pipelines.
+  - One responsibility per job; use `ActiveJob::Continuable` steps for multi-step pipelines.
   - Pass record IDs, never ActiveRecord objects.
   - Use `find_by` + early `return` if `nil` (never `find`).
   - Always declare `discard_on` and `retry_on` explicitly.

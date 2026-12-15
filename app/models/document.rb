@@ -25,6 +25,12 @@ class Document < ApplicationRecord
     update!(status: :failed, failure_reason: FAILURE_REASONS.fetch(reason))
   end
 
+  def enqueue_processing
+    return unless file.attached?
+
+    ProcessDocumentJob.perform_later(id, file.blob.id)
+  end
+
   private
 
   def reset_processing_state_on_file_change
