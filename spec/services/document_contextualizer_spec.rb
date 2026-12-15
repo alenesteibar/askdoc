@@ -5,8 +5,13 @@ require "rails_helper"
 RSpec.describe DocumentContextualizer do
   subject(:contextualizer) { described_class.new(document) }
 
-  let(:document) { create(:document, summary: document_summary) }
+  let(:document) do
+    create(:document, summary: document_summary, document_type: document_type, entities: entities, key_points: key_points)
+  end
   let(:document_summary) { "A contract about software licensing." }
+  let(:document_type) { "contract" }
+  let(:entities) { [ "Acme Corp", "Widget 2.0" ] }
+  let(:key_points) { [ "Licensing terms", "Payment schedule" ] }
   let(:new_vector) { Array.new(1536, 0.5) }
   let(:embedding_model) { "text-embedding-3-small" }
   let(:window_size) { 8 }
@@ -14,7 +19,7 @@ RSpec.describe DocumentContextualizer do
   let(:generator_answer) { ->(texts) { Array.new(texts.size, "ctx") } }
 
   before do
-    allow(ChunkContextGenerator).to receive(:new) do |_summary, _preceding, texts|
+    allow(ChunkContextGenerator).to receive(:new) do |_context, _preceding, texts|
       instance_double(ChunkContextGenerator, call: generator_answer.call(texts))
     end
     allow(RubyLLM).to receive(:embed) do |texts, **|
@@ -101,14 +106,55 @@ RSpec.describe DocumentContextualizer do
       end
     end
 
-    context "when document summary is DocumentSummarizer::SUMMARY_UNAVAILABLE" do
-      let(:document_summary) { DocumentSummarizer::SUMMARY_UNAVAILABLE }
+    describe "document context" do
       let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
+      let(:expected_context) do
+        "Document type: contract\n\nKey entities: Acme Corp, Widget 2.0\n\n" \
+          "Summary: A contract about software licensing.\n\nKey points:\n- Licensing terms\n- Payment schedule"
+      end
 
       before { contextualizer.call }
 
-      it "passes an empty summary" do
-        expect(ChunkContextGenerator).to have_received(:new).with("", anything, anything)
+      it "passes the labelled type, entities, summary and key points" do
+        expect(ChunkContextGenerator).to have_received(:new).with(expected_context, anything, anything)
+      end
+
+      context "when there are no entities" do
+        let(:entities) { [] }
+
+        it "omits the entities section" do
+          expect(ChunkContextGenerator).not_to have_received(:new).with(a_string_including("Key entities:"), anything, anything)
+        end
+      end
+
+      context "when the document type is nil" do
+        let(:document_type) { nil }
+
+        it "omits the type section" do
+          expect(ChunkContextGenerator).not_to have_received(:new).with(a_string_including("Document type:"), anything, anything)
+        end
+      end
+
+      context "when document summary is DocumentSummarizer::SUMMARY_UNAVAILABLE" do
+        let(:document_summary) { "Could not generate summary" }
+        let(:expected_context) do
+          "Document type: contract\n\nKey entities: Acme Corp, Widget 2.0\n\nKey points:\n- Licensing terms\n- Payment schedule"
+        end
+
+        it "omits the summary but keeps the other sections" do
+          expect(ChunkContextGenerator).to have_received(:new).with(expected_context, anything, anything)
+        end
+      end
+
+      context "when every field is blank" do
+        let(:document_summary) { nil }
+        let(:document_type) { nil }
+        let(:entities) { [] }
+        let(:key_points) { [] }
+
+        it "passes an empty context" do
+          expect(ChunkContextGenerator).to have_received(:new).with("", anything, anything)
+        end
       end
     end
 

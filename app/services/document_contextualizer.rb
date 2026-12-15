@@ -6,6 +6,10 @@ class DocumentContextualizer
   OVERLAP_CHUNKS = 2
   MAX_CONCURRENCY = 4
   MAX_ATTEMPTS = 2 # one retry
+  TYPE_LABEL = "Document type:"
+  ENTITIES_LABEL = "Key entities:"
+  SUMMARY_LABEL = "Summary:"
+  KEY_POINTS_LABEL = "Key points:"
   WINDOW_FAILED_MESSAGE = "[DocumentContextualizer] window starting at chunk %s (%s chunks) did not return one context per chunk"
 
   def initialize(document)
@@ -88,7 +92,7 @@ class DocumentContextualizer
   end
 
   def request_contexts(window, preceding_text)
-    ChunkContextGenerator.new(summary, preceding_text, window.map(&:content)).call
+    ChunkContextGenerator.new(document_context, preceding_text, window.map(&:content)).call
   rescue RubyLLM::RateLimitError
     raise
   rescue StandardError => e
@@ -117,10 +121,35 @@ class DocumentContextualizer
     end
   end
 
-  # Returns blank when the stored summary is only the fallback sentinel, not a real summary.
-  def summary
-    return "" if @document.summary == DocumentSummarizer::SUMMARY_UNAVAILABLE
+  # Compact text built once per run from the document's type, entities, summary and key points.
+  def document_context
+    @document_context ||= context_sections.compact.join(CONTEXT_SEPARATOR)
+  end
 
-    @document.summary.to_s
+  def context_sections
+    [
+      labelled(TYPE_LABEL, @document.document_type),
+      labelled(ENTITIES_LABEL, @document.entities.join(", ")),
+      labelled(SUMMARY_LABEL, real_summary),
+      key_points_section
+    ]
+  end
+
+  def labelled(label, text)
+    "#{label} #{text}" if text.present?
+  end
+
+  # Blank when the stored summary is only the fallback sentinel, not a real summary.
+  def real_summary
+    return if @document.summary == DocumentSummarizer::SUMMARY_UNAVAILABLE
+
+    @document.summary
+  end
+
+  def key_points_section
+    return if @document.key_points.empty?
+
+    bullets = @document.key_points.map { |point| "- #{point}" }.join("\n")
+    "#{KEY_POINTS_LABEL}\n#{bullets}"
   end
 end
