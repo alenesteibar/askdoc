@@ -3,7 +3,15 @@
 class AnswerConversationJob < ApplicationJob
   queue_as :default
 
-  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :polynomially_longer
+  RETRYABLE_ERRORS = [
+    RubyLLM::RateLimitError,
+    RubyLLM::ConnectionError,
+    RubyLLM::ServerError,
+    RubyLLM::ServiceUnavailableError,
+    RubyLLM::OverloadedError
+  ].freeze
+
+  retry_on(*RETRYABLE_ERRORS, attempts: 5, wait: :polynomially_longer)
 
   # Runs when retries are exhausted or a non-retryable error is raised.
   after_discard do |_job, _error|
@@ -18,7 +26,7 @@ class AnswerConversationJob < ApplicationJob
     message.streaming!
     conversation = message.conversation
     finalize(message, conversation, stream_answer(conversation))
-  rescue RubyLLM::RateLimitError
+  rescue *RETRYABLE_ERRORS
     # Back to pending so the scheduled retry passes the pending? guard.
     message.pending!
     raise
