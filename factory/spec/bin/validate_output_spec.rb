@@ -104,4 +104,46 @@ RSpec.describe "factory/bin/validate-output" do
       expect(exit_code).to eq(2)
     end
   end
+
+  context "when validating qa with --mode ui" do
+    let(:kind) { "qa" }
+    let(:step_dir) { File.join(run_dir, "06-qa-1") }
+    let(:arguments) { [ kind, output_path, "--mode", "ui" ] }
+    let(:checks) { [ { id: "C1", name: "http: health check", passed: true, expected: "200", actual: "200" } ] }
+
+    before do
+      File.write(output_path, agent_output({ result: "PASS", checks: checks }))
+    end
+
+    context "when no ui: check is present" do
+      it "exits with 2" do
+        expect(exit_code).to eq(2)
+      end
+    end
+
+    context "when a ui: check is present" do
+      let(:checks) { [ { id: "C1", name: "ui: banner visible", passed: true, expected: "shown", actual: "shown" } ] }
+
+      it "exits with 0" do
+        expect(exit_code).to eq(0)
+      end
+    end
+  end
+
+  context "when --mode is passed for a non-qa kind" do
+    let(:arguments) { [ kind, output_path, "--mode", "ui" ] }
+
+    it "exits with 2" do
+      expect(exit_code).to eq(2)
+    end
+  end
+
+  context "when --mode has an unknown value" do
+    let(:kind) { "qa" }
+    let(:arguments) { [ kind, output_path, "--mode", "none" ] }
+
+    it "exits with 2" do
+      expect(exit_code).to eq(2)
+    end
+  end
 end
