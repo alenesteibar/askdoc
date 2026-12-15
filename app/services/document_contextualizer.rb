@@ -13,25 +13,11 @@ class DocumentContextualizer
   end
 
   def call
-    contextualized = generate_contexts
-    return if contextualized.empty?
-
-    save_with_embeddings(contextualized, embed(contextualized))
+    windows = pending_chunks.each_slice(WINDOW_SIZE).to_a
+    contextualize_windows(windows)
   end
 
   private
-
-  # Assigns contexts in memory only; nothing is saved until the batch embed succeeds.
-  def generate_contexts
-    windows = pending_chunks.each_slice(WINDOW_SIZE).to_a
-
-    windows.zip(contextualize_windows(windows)).flat_map do |window, contexts|
-      next [] unless contexts
-
-      window.zip(contexts) { |chunk, context| chunk.chunk_context = context }
-      window
-    end
-  end
 
   # Runs windows on a bounded pool; a rate limit cancels the windows still queued.
   def contextualize_windows(windows)
@@ -63,7 +49,8 @@ class DocumentContextualizer
   def contextualize_unless_cancelled(cancelled, window, preceding_text)
     return if cancelled.true?
 
-    contextualize_window(window, preceding_text)
+    contexts = contextualize_window(window, preceding_text)
+    embed_and_save(window, contexts) if contexts
   rescue RubyLLM::RateLimitError
     cancelled.make_true
     raise
@@ -108,11 +95,16 @@ class DocumentContextualizer
     "#{chunk.chunk_context}#{CONTEXT_SEPARATOR}#{chunk.content}"
   end
 
-  def save_with_embeddings(chunks, vectors)
+  # Embeds and saves one window, so finished windows survive a later failure.
+  def embed_and_save(window, contexts)
+    window.zip(contexts) { |chunk, context| chunk.chunk_context = context }
+    save_window(window, embed(window))
+  end
+
+  # One transaction per window: chunk_context and embedding are saved together or not at all.
+  def save_window(window, vectors)
     DocumentChunk.transaction do
-      chunks.each_with_index do |chunk, i|
-        chunk.update!(embedding: vectors[i])
-      end
+      window.each_with_index { |chunk, i| chunk.update!(embedding: vectors[i]) }
     end
   end
 

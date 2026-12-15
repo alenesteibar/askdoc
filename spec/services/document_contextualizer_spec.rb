@@ -44,8 +44,12 @@ RSpec.describe DocumentContextualizer do
         expect(chunks.map { |chunk| chunk.reload.chunk_context }).to all(eq("ctx"))
       end
 
-      it "embeds all chunks in one batched call" do
-        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: 20), model: embedding_model).once
+      it "embeds each full window in one call" do
+        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: window_size), model: embedding_model).twice
+      end
+
+      it "embeds the last window in one call" do
+        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: 4), model: embedding_model).once
       end
 
       it "updates the embeddings" do
@@ -212,6 +216,97 @@ RSpec.describe DocumentContextualizer do
       it "saves no chunk_context" do
         expect { suppress(RubyLLM::RateLimitError) { contextualizer.call } }
           .not_to change { chunk1.reload.chunk_context }
+      end
+    end
+
+    context "when a later window raises RubyLLM::RateLimitError" do
+      let(:calls) { [ 0 ] }
+      let(:generator_answer) do
+        lambda do |texts|
+          calls[0] += 1
+          raise RubyLLM::RateLimitError if calls[0] == 2
+
+          Array.new(texts.size, "ctx")
+        end
+      end
+      let!(:chunks) { (0...6).map { |i| create(:document_chunk, document: document, position: i) } }
+
+      before do
+        stub_const("DocumentContextualizer::WINDOW_SIZE", 2)
+        stub_const("DocumentContextualizer::MAX_CONCURRENCY", 1)
+      end
+
+      it "re-raises the error" do
+        expect { contextualizer.call }.to raise_error(RubyLLM::RateLimitError)
+      end
+
+      it "persists the first window's contexts" do
+        suppress(RubyLLM::RateLimitError) { contextualizer.call }
+        expect(chunks.first(2).map { |chunk| chunk.reload.chunk_context }).to all(eq("ctx"))
+      end
+
+      it "persists the first window's embeddings" do
+        suppress(RubyLLM::RateLimitError) { contextualizer.call }
+        expect(chunks.first(2).map { |chunk| chunk.reload.embedding }).to all(eq(new_vector))
+      end
+
+      it "leaves the other chunks without context" do
+        suppress(RubyLLM::RateLimitError) { contextualizer.call }
+        expect(chunks.last(4).map { |chunk| chunk.reload.chunk_context }).to all(be_blank)
+      end
+
+      it "skips persisted windows on the next run" do
+        suppress(RubyLLM::RateLimitError) { contextualizer.call }
+        described_class.new(document).call
+        expect(ChunkContextGenerator).to have_received(:new).with(anything, anything, chunks[0..1].map(&:content)).once
+      end
+
+      it "contextualizes every chunk after the next run" do
+        suppress(RubyLLM::RateLimitError) { contextualizer.call }
+        described_class.new(document).call
+        expect(chunks.map { |chunk| chunk.reload.chunk_context }).to all(eq("ctx"))
+      end
+    end
+
+    context "when embedding fails for a later window" do
+      let(:expected_error_message) { "embed failed" }
+      let(:embed_calls) { [ 0 ] }
+      let!(:chunks) { (0...4).map { |i| create(:document_chunk, document: document, position: i) } }
+
+      before do
+        stub_const("DocumentContextualizer::WINDOW_SIZE", 2)
+        stub_const("DocumentContextualizer::MAX_CONCURRENCY", 1)
+        allow(RubyLLM).to receive(:embed) do |texts, **|
+          raise StandardError, expected_error_message if (embed_calls[0] += 1) == 2
+
+          instance_double(RubyLLM::Embedding, vectors: texts.map { new_vector })
+        end
+        suppress(StandardError) { contextualizer.call }
+      end
+
+      it "persists the first window" do
+        expect(chunks.first(2).map { |chunk| chunk.reload.chunk_context }).to all(eq("ctx"))
+      end
+
+      it "saves nothing for the failing window" do
+        expect(chunks.last(2).map { |chunk| chunk.reload.chunk_context }).to all(be_blank)
+      end
+    end
+
+    context "when saving a window fails midway" do
+      let!(:chunks) { (0...2).map { |i| create(:document_chunk, document: document, position: i) } }
+
+      before do
+        allow(RubyLLM).to receive(:embed).and_return(instance_double(RubyLLM::Embedding, vectors: [ new_vector, [ 0.1 ] ]))
+      end
+
+      it "raises" do
+        expect { contextualizer.call }.to raise_error(StandardError)
+      end
+
+      it "rolls back the chunks saved earlier in the window" do
+        suppress(StandardError) { contextualizer.call }
+        expect(chunks.first.reload.chunk_context).to be_blank
       end
     end
 
