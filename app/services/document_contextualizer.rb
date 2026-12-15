@@ -13,18 +13,21 @@ class DocumentContextualizer
   end
 
   def call
-    windows = pending_chunks.each_slice(WINDOW_SIZE).to_a
-    contextualize_windows(windows)
+    chunks = ordered_chunks
+    windows = pending_windows(chunks)
+    return if windows.empty?
+
+    contextualize_windows(windows, chunks)
   end
 
   private
 
   # Runs windows on a bounded pool; a rate limit cancels the windows still queued.
-  def contextualize_windows(windows)
+  def contextualize_windows(windows, all_chunks)
     pool = Concurrent::FixedThreadPool.new(MAX_CONCURRENCY)
     cancelled = Concurrent::AtomicBoolean.new(false)
-    futures = windows.each_with_index.map do |window, index|
-      run_on(pool) { contextualize_unless_cancelled(cancelled, window, preceding_text(windows, index)) }
+    futures = windows.map do |window|
+      run_on(pool) { contextualize_unless_cancelled(cancelled, window, preceding_text(all_chunks, window)) }
     end
     wait_for_all(futures)
   ensure
@@ -56,15 +59,21 @@ class DocumentContextualizer
     raise
   end
 
-  def pending_chunks
-    @document.document_chunks.order(:position).select { |chunk| chunk.chunk_context.blank? }
+  def ordered_chunks
+    @document.document_chunks.order(:position).to_a
   end
 
-  # Raw trailing chunks of the previous window, so windows do not depend on each other's output.
-  def preceding_text(windows, index)
-    return if index.zero?
+  def pending_windows(chunks)
+    chunks.select { |chunk| chunk.chunk_context.blank? }.each_slice(WINDOW_SIZE).to_a
+  end
 
-    windows[index - 1].last(OVERLAP_CHUNKS).map(&:content).join(CONTEXT_SEPARATOR)
+  # Raw chunks immediately before the window, so overlap survives partial retries and gaps.
+  def preceding_text(all_chunks, window)
+    start_index = all_chunks.index(window.first)
+    return if start_index.nil? || start_index.zero?
+
+    overlap_start = [ start_index - OVERLAP_CHUNKS, 0 ].max
+    all_chunks[overlap_start...start_index].map(&:content).join(CONTEXT_SEPARATOR)
   end
 
   # Returns the window's contexts, or nil after MAX_ATTEMPTS failed attempts.
