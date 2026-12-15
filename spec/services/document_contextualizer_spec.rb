@@ -8,17 +8,15 @@ RSpec.describe DocumentContextualizer do
   let(:document) { create(:document, summary: document_summary) }
   let(:document_summary) { "A contract about software licensing." }
   let(:new_vector) { Array.new(1536, 0.5) }
-  let(:generator) { instance_double(ChunkContextGenerator) }
   let(:embedding_model) { "text-embedding-3-small" }
   let(:window_size) { 15 }
-  let(:window_sizes) { [] }
+  # Maps a window's texts to the generator's answer; contexts override it.
+  let(:generator_answer) { ->(texts) { Array.new(texts.size, "ctx") } }
 
   before do
-    allow(ChunkContextGenerator).to receive(:new) do |_summary, _previous, texts|
-      window_sizes << texts.size
-      generator
+    allow(ChunkContextGenerator).to receive(:new) do |_summary, _preceding, texts|
+      instance_double(ChunkContextGenerator, call: generator_answer.call(texts))
     end
-    allow(generator).to receive(:call) { Array.new(window_sizes.last, "ctx") }
     allow(RubyLLM).to receive(:embed) do |texts, **|
       instance_double(RubyLLM::Embedding, vectors: texts.map { new_vector })
     end
@@ -31,7 +29,7 @@ RSpec.describe DocumentContextualizer do
       before { contextualizer.call }
 
       it "makes one generator call per window" do
-        expect(generator).to have_received(:call).twice
+        expect(ChunkContextGenerator).to have_received(:new).twice
       end
 
       it "sends each window with 15 texts" do
@@ -51,21 +49,20 @@ RSpec.describe DocumentContextualizer do
       end
     end
 
-    context "when the first window returns a last context" do
-      let(:first_window_last) { "last of window 1" }
+    context "when the document has two windows" do
+      let(:expected_preceding_text) { chunks[13..14].map(&:content).join("\n\n") }
       let!(:chunks) { (0...16).map { |i| create(:document_chunk, document: document, position: i) } }
 
-      before do
-        allow(generator).to receive(:call).and_return(
-          Array.new(14, "ctx") + [ first_window_last ],
-          [ "ctx" ]
-        )
-        contextualizer.call
+      before { contextualizer.call }
+
+      it "passes no preceding text to the first window" do
+        expect(ChunkContextGenerator).to have_received(:new)
+          .with(anything, nil, chunks.first(15).map(&:content))
       end
 
-      it "passes it as previous_context to the next window" do
+      it "passes the raw trailing chunks of the first window to the second" do
         expect(ChunkContextGenerator).to have_received(:new)
-          .with(anything, first_window_last, [ chunks[15].content ])
+          .with(anything, expected_preceding_text, [ chunks[15].content ])
       end
     end
 
@@ -108,17 +105,17 @@ RSpec.describe DocumentContextualizer do
     end
 
     context "when a window returns the wrong number of contexts twice" do
+      let(:generator_answer) { ->(texts) { texts.size == window_size ? [ "only one" ] : [ "ctx" ] } }
       let!(:chunks) { (0...16).map { |i| create(:document_chunk, document: document, position: i) } }
       let!(:original_embedding) { chunks.first.reload.embedding }
 
       before do
         allow(Rails.logger).to receive(:warn)
-        allow(generator).to receive(:call).and_return([ "only one" ], [ "only one" ], [ "ctx" ])
         contextualizer.call
       end
 
       it "retries the window once and then continues with the next window" do
-        expect(generator).to have_received(:call).exactly(3).times
+        expect(ChunkContextGenerator).to have_received(:new).exactly(3).times
       end
 
       it "leaves the skipped chunks without context" do
@@ -139,12 +136,11 @@ RSpec.describe DocumentContextualizer do
     end
 
     context "when the first attempt has the wrong count and the retry is correct" do
+      let(:answers) { [ [], [ "fixed" ] ] }
+      let(:generator_answer) { ->(_texts) { answers.shift } }
       let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
 
-      before do
-        allow(generator).to receive(:call).and_return([], [ "fixed" ])
-        contextualizer.call
-      end
+      before { contextualizer.call }
 
       it "saves the retried context" do
         expect(chunk1.reload.chunk_context).to eq("fixed")
@@ -157,7 +153,7 @@ RSpec.describe DocumentContextualizer do
 
       before do
         allow(Rails.logger).to receive(:error)
-        allow(generator).to receive(:call).and_raise(StandardError, expected_error_message)
+        allow(ChunkContextGenerator).to receive(:new).and_raise(StandardError, expected_error_message)
       end
 
       it "does not raise" do
@@ -198,7 +194,7 @@ RSpec.describe DocumentContextualizer do
     context "when the generator raises RubyLLM::RateLimitError" do
       let!(:chunk1) { create(:document_chunk, document: document, position: 0) }
 
-      before { allow(generator).to receive(:call).and_raise(RubyLLM::RateLimitError) }
+      before { allow(ChunkContextGenerator).to receive(:new).and_raise(RubyLLM::RateLimitError) }
 
       it "re-raises the error" do
         expect { contextualizer.call }.to raise_error(RubyLLM::RateLimitError)
@@ -206,7 +202,7 @@ RSpec.describe DocumentContextualizer do
 
       it "does not retry inside the service" do
         suppress(RubyLLM::RateLimitError) { contextualizer.call }
-        expect(generator).to have_received(:call).once
+        expect(ChunkContextGenerator).to have_received(:new).once
       end
 
       it "saves no chunk_context" do

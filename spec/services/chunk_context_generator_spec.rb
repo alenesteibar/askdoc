@@ -3,10 +3,10 @@
 require "rails_helper"
 
 RSpec.describe ChunkContextGenerator do
-  subject(:generator) { described_class.new(summary, previous_context, chunk_texts) }
+  subject(:generator) { described_class.new(summary, preceding_text, chunk_texts) }
 
   let(:summary) { "A contract covering software licensing." }
-  let(:previous_context) { nil }
+  let(:preceding_text) { nil }
   let(:chunk_texts) { [ "The deadline is extended to 30 days.", "Fees are due monthly." ] }
   let(:contexts) { [ "Section 8; notice period.", "Section 9; fees." ] }
   let(:parsed) { { "contexts" => contexts } }
@@ -75,17 +75,28 @@ RSpec.describe ChunkContextGenerator do
       end
     end
 
-    context "when previous_context is present" do
-      let(:previous_context) { "Note from the previous window." }
+    context "when preceding_text is present" do
+      let(:preceding_text) { "The raw end of the previous window." }
+      let(:expected_label) { "Preceding text (context only, do not write notes for it):\n#{preceding_text}" }
 
-      it "includes the previous note in the user message" do
-        expect(chat).to have_received(:ask).with(a_string_including("Previous note:\n#{previous_context}"))
+      it "includes the raw text in the user message" do
+        expect(chat).to have_received(:ask).with(a_string_including(expected_label))
       end
     end
 
-    context "when previous_context is nil" do
-      it "omits the Previous note section" do
-        expect(chat).not_to have_received(:ask).with(a_string_including("Previous note:"))
+    context "when preceding_text is nil" do
+      let(:expected_label) { "Preceding text" }
+
+      it "omits the preceding text section" do
+        expect(chat).not_to have_received(:ask).with(a_string_including(expected_label))
+      end
+    end
+
+    describe "system prompt" do
+      let(:expected_rule) { "one note per numbered excerpt" }
+
+      it "limits notes to the numbered excerpts" do
+        expect(chat).to have_received(:with_instructions).with(a_string_including(expected_rule))
       end
     end
 

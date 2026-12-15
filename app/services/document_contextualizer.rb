@@ -3,6 +3,7 @@
 class DocumentContextualizer
   CONTEXT_SEPARATOR = "\n\n"
   WINDOW_SIZE = 15
+  OVERLAP_CHUNKS = 2
   MAX_ATTEMPTS = 2 # one retry
   WINDOW_FAILED_MESSAGE = "[DocumentContextualizer] window starting at chunk %s (%s chunks) did not return one context per chunk"
 
@@ -21,13 +22,12 @@ class DocumentContextualizer
 
   # Assigns contexts in memory only; nothing is saved until the batch embed succeeds.
   def generate_contexts
-    previous_context = nil
+    windows = pending_chunks.each_slice(WINDOW_SIZE).to_a
 
-    pending_chunks.each_slice(WINDOW_SIZE).flat_map do |window|
-      contexts = contextualize_window(window, previous_context)
+    windows.each_with_index.flat_map do |window, index|
+      contexts = contextualize_window(window, preceding_text(windows, index))
       next [] unless contexts
 
-      previous_context = contexts.last
       window.zip(contexts) { |chunk, context| chunk.chunk_context = context }
       window
     end
@@ -37,10 +37,17 @@ class DocumentContextualizer
     @document.document_chunks.order(:position).select { |chunk| chunk.chunk_context.blank? }
   end
 
+  # Raw trailing chunks of the previous window, so windows do not depend on each other's output.
+  def preceding_text(windows, index)
+    return if index.zero?
+
+    windows[index - 1].last(OVERLAP_CHUNKS).map(&:content).join(CONTEXT_SEPARATOR)
+  end
+
   # Returns the window's contexts, or nil after MAX_ATTEMPTS failed attempts.
-  def contextualize_window(window, previous_context)
+  def contextualize_window(window, preceding_text)
     MAX_ATTEMPTS.times do
-      contexts = request_contexts(window, previous_context)
+      contexts = request_contexts(window, preceding_text)
       return contexts if contexts&.size == window.size
 
       Rails.logger.warn(format(WINDOW_FAILED_MESSAGE, window.first.id, window.size))
@@ -48,8 +55,8 @@ class DocumentContextualizer
     nil
   end
 
-  def request_contexts(window, previous_context)
-    ChunkContextGenerator.new(summary, previous_context, window.map(&:content)).call
+  def request_contexts(window, preceding_text)
+    ChunkContextGenerator.new(summary, preceding_text, window.map(&:content)).call
   rescue RubyLLM::RateLimitError
     raise
   rescue StandardError => e
