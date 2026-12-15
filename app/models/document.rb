@@ -13,9 +13,8 @@ class Document < ApplicationRecord
 
   enum :status, { pending: "pending", processing: "processing", processed: "processed", failed: "failed" }
 
-  before_save :handle_file_change
+  before_save :reset_processing_state_on_file_change
   before_save :clear_failure_reason_on_non_failure
-  after_commit :enqueue_processing_jobs, on: %i[create update], if: -> { @file_changed }
 
   validates :title, presence: true
   validates :status, presence: true
@@ -26,21 +25,19 @@ class Document < ApplicationRecord
     update!(status: :failed, failure_reason: FAILURE_REASONS.fetch(reason))
   end
 
-  private
+  def enqueue_processing
+    return unless file.attached?
 
-  def handle_file_change
-    return unless attachment_changes.key?("file")
-
-    @file_changed = true
-    if persisted?
-      self.status = :pending
-      self.summary = nil
-    end
+    ProcessDocumentJob.perform_later(id, file.blob.id)
   end
 
-  def enqueue_processing_jobs
-    @file_changed = false
-    ChunkDocumentJob.perform_later(id)
+  private
+
+  def reset_processing_state_on_file_change
+    return unless persisted? && attachment_changes.key?("file")
+
+    self.status = :pending
+    self.summary = nil
   end
 
   def clear_failure_reason_on_non_failure

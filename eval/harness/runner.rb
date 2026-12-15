@@ -121,7 +121,7 @@ class Runner
                             .where(embedding: nil)
                             .count
     return if missing.zero?
-    raise "#{missing} chunk(s) have null embeddings — ChunkDocumentJob may not have finished fully"
+    raise "#{missing} chunk(s) have null embeddings — ProcessDocumentJob may not have finished fully"
   end
 
   # Records what the worker actually produced; may differ from the rake process's

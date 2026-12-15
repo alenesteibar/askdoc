@@ -1,0 +1,139 @@
+# frozen_string_literal: true
+
+# Runs the whole ingestion pipeline: chunk, summarize, contextualize.
+# Each step is resumable, and every step aborts when the file was replaced since enqueueing.
+class ProcessDocumentJob < ApplicationJob
+  include ActiveJob::Continuable
+
+  CHUNK_SEPARATOR = "\n\n"
+  SUMMARY_FAILURE_LOG = "[ProcessDocumentJob] %<error>s: summary failed for document %<id>s"
+
+  class StaleDocumentError < StandardError; end
+
+  queue_as :default
+  limits_concurrency to: 1, key: ->(document_id, _blob_id) { document_id }
+
+  # Rails checks handlers last to first, so the most specific goes last.
+  retry_on StandardError, attempts: 3, wait: :polynomially_longer
+  retry_on RubyLLM::RateLimitError, attempts: 5, wait: :polynomially_longer
+  discard_on ActiveRecord::RecordNotFound
+  discard_on StaleDocumentError
+
+  # Runs when retries are exhausted, a non-retryable error is raised, or the job is discarded.
+  after_discard do |_job, _error|
+    fail_document
+  end
+
+  def perform(document_id, blob_id)
+    @document_id = document_id
+    @blob_id = blob_id
+
+    step :chunk
+    step :summarize
+    step :contextualize
+  end
+
+  private
+
+  def document_id
+    @document_id || arguments.first
+  end
+
+  def blob_id
+    @blob_id || arguments.second
+  end
+
+  def chunk
+    document = current_document!
+    return if document.nil?
+
+    document.processing!
+    chunks = extract_chunks(document)
+    return mark_no_text(document) if chunks.empty?
+
+    embeddings = embed(chunks)
+    save_chunks(document, chunks, embeddings)
+  end
+
+  def summarize
+    document = current_document!
+    return if document.nil? || document.failed?
+
+    summary = build_summary(document)
+    with_current_document_lock(document) { document.update!(summary: summary) }
+  end
+
+  def contextualize
+    document = current_document!
+    return if document.nil? || document.failed?
+
+    DocumentContextualizer.new(document).call
+  end
+
+  def extract_chunks(document)
+    content = DocumentTextExtractor.new(document).call
+    content.blank? ? [] : TextChunker.new(content).call
+  end
+
+  def embed(chunks)
+    RubyLLM.embed(chunks, model: LlmModels::EMBEDDING).vectors
+  end
+
+  def mark_no_text(document)
+    with_current_document_lock(document) { document.mark_failed!(:no_text) }
+  end
+
+  def save_chunks(document, chunks, embeddings)
+    with_current_document_lock(document) do
+      replace_chunks(document, chunks, embeddings)
+      document.processed!
+    end
+  end
+
+  def replace_chunks(document, chunks, embeddings)
+    document.document_chunks.delete_all
+    chunks.each_with_index do |text, position|
+      document.document_chunks.create!(content: text, embedding: embeddings[position], position: position)
+    end
+  end
+
+  # Reuses the persisted chunk text so the PDF is parsed only once.
+  def build_summary(document)
+    content = document.document_chunks.order(:position).pluck(:content).join(CHUNK_SEPARATOR)
+    return DocumentSummarizer::SUMMARY_UNAVAILABLE if content.blank?
+
+    DocumentSummarizer.new(content).call
+  rescue StandardError => error
+    Rails.logger.warn(format(SUMMARY_FAILURE_LOG, error: error.class, id: document.id))
+    DocumentSummarizer::SUMMARY_UNAVAILABLE
+  end
+
+  def current_document!
+    document = Document.find_by(id: document_id)
+    raise_if_stale!(document) if document
+
+    document
+  end
+
+  def with_current_document_lock(document)
+    document.with_lock do
+      raise_if_stale!(document)
+      yield
+    end
+  end
+
+  def raise_if_stale!(document)
+    raise StaleDocumentError, "file replaced for document #{document_id}" if stale?(document)
+  end
+
+  def stale?(document)
+    document.file.blob&.id != blob_id
+  end
+
+  def fail_document
+    document = Document.find_by(id: document_id)
+    return if document.nil? || document.processed? || stale?(document)
+
+    document.mark_failed!(:processing_error)
+  end
+end

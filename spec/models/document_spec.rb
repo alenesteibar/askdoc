@@ -133,27 +133,15 @@ RSpec.describe Document, type: :model do
     end
   end
 
-  describe "enqueue_processing_jobs" do
-    context "when a file is attached on create" do
-      let(:file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
+  describe "job enqueueing" do
+    let(:file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
 
-      it "does not enqueue SummarizeDocumentJob" do
-        expect { create(:document, file: file) }.not_to have_enqueued_job(SummarizeDocumentJob)
-      end
-
-      it "enqueues ChunkDocumentJob" do
-        expect { create(:document, file: file) }.to have_enqueued_job(ChunkDocumentJob)
-      end
+    it "does not enqueue a job when a file is attached on create" do
+      expect { create(:document, file: file) }.not_to have_enqueued_job
     end
 
-    context "when no file is attached on create" do
-      it "does not enqueue SummarizeDocumentJob" do
-        expect { create(:document) }.not_to have_enqueued_job(SummarizeDocumentJob)
-      end
-
-      it "does not enqueue ChunkDocumentJob" do
-        expect { create(:document) }.not_to have_enqueued_job(ChunkDocumentJob)
-      end
+    it "does not enqueue a job when no file is attached on create" do
+      expect { create(:document) }.not_to have_enqueued_job
     end
 
     context "when a file is replaced on update" do
@@ -172,29 +160,43 @@ RSpec.describe Document, type: :model do
         expect(document.reload.summary).to be_nil
       end
 
-      it "does not enqueue SummarizeDocumentJob" do
-        expect { document.update!(file: new_file) }.not_to have_enqueued_job(SummarizeDocumentJob)
-      end
-
-      it "enqueues ChunkDocumentJob" do
-        expect { document.update!(file: new_file) }.to have_enqueued_job(ChunkDocumentJob).with(document.id)
+      it "does not enqueue a job" do
+        expect { document.update!(file: new_file) }.not_to have_enqueued_job
       end
     end
 
     context "when only title is updated" do
       let(:document) { create(:document) }
 
-      it "does not enqueue SummarizeDocumentJob" do
-        expect { document.update!(title: "New title") }.not_to have_enqueued_job(SummarizeDocumentJob)
-      end
-
-      it "does not enqueue ChunkDocumentJob" do
-        expect { document.update!(title: "New title") }.not_to have_enqueued_job(ChunkDocumentJob)
+      it "does not enqueue a job" do
+        expect { document.update!(title: "New title") }.not_to have_enqueued_job
       end
 
       it "does not change status" do
         document.update_column(:status, "processed")
         expect { document.update!(title: "New title") }.not_to change { document.reload.status }
+      end
+    end
+  end
+
+  describe "#enqueue_processing" do
+    subject(:enqueue_processing) { document.enqueue_processing }
+
+    context "when a file is attached" do
+      let(:file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
+      let(:document) { create(:document, file: file) }
+
+      it "enqueues ProcessDocumentJob with the document and blob ids" do
+        expect { enqueue_processing }
+          .to have_enqueued_job(ProcessDocumentJob).with(document.id, document.file.blob.id)
+      end
+    end
+
+    context "when no file is attached" do
+      let(:document) { create(:document) }
+
+      it "does not enqueue ProcessDocumentJob" do
+        expect { enqueue_processing }.not_to have_enqueued_job(ProcessDocumentJob)
       end
     end
   end
@@ -271,10 +273,6 @@ RSpec.describe Document, type: :model do
         it "does not create a document" do
           expect { document.save }.not_to change(Document, :count)
         end
-
-        it "does not enqueue ChunkDocumentJob" do
-          expect { document.save }.not_to have_enqueued_job(ChunkDocumentJob)
-        end
       end
 
       context "when the PDF has exactly the maximum pages" do
@@ -315,10 +313,6 @@ RSpec.describe Document, type: :model do
 
         it "does not save the update" do
           expect(document.save).to be(false)
-        end
-
-        it "does not enqueue ChunkDocumentJob" do
-          expect { document.save }.not_to have_enqueued_job(ChunkDocumentJob)
         end
       end
 

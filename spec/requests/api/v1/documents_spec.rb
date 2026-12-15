@@ -97,6 +97,11 @@ RSpec.describe "Api::V1::Documents", type: :request do
           post api_v1_documents_path, params: valid_params, headers: headers
           expect(response).to have_http_status(:created)
         end
+
+        it "does not enqueue ProcessDocumentJob" do
+          expect { post api_v1_documents_path, params: valid_params, headers: headers }
+            .not_to have_enqueued_job(ProcessDocumentJob)
+        end
       end
 
       context "when a file is attached" do
@@ -112,6 +117,11 @@ RSpec.describe "Api::V1::Documents", type: :request do
         it "returns a file_url" do
           post api_v1_documents_path, params: file_params, headers: headers
           expect(response.parsed_body["file_url"]).to be_present
+        end
+
+        it "enqueues ProcessDocumentJob with the blob id" do
+          post api_v1_documents_path, params: file_params, headers: headers
+          expect(ProcessDocumentJob).to have_been_enqueued.with(Document.last.id, Document.last.file.blob.id)
         end
       end
 
@@ -134,9 +144,9 @@ RSpec.describe "Api::V1::Documents", type: :request do
           expect(response.parsed_body["error"]["details"]).to include(expected_error)
         end
 
-        it "does not enqueue ChunkDocumentJob" do
+        it "does not enqueue ProcessDocumentJob" do
           expect { post api_v1_documents_path, params: big_params, headers: headers }
-            .not_to have_enqueued_job(ChunkDocumentJob)
+            .not_to have_enqueued_job(ProcessDocumentJob)
         end
       end
 
@@ -247,9 +257,9 @@ RSpec.describe "Api::V1::Documents", type: :request do
             .not_to change { document.reload.status }
         end
 
-        it "does not enqueue ChunkDocumentJob" do
+        it "does not enqueue ProcessDocumentJob" do
           expect { patch api_v1_document_path(document), params: big_params, headers: headers }
-            .not_to have_enqueued_job(ChunkDocumentJob)
+            .not_to have_enqueued_job(ProcessDocumentJob)
         end
       end
 
@@ -274,16 +284,22 @@ RSpec.describe "Api::V1::Documents", type: :request do
           expect(document.reload.status).to eq("pending")
         end
 
-        it "enqueues ChunkDocumentJob" do
-          expect {
-            patch api_v1_document_path(document), params: file_params, headers: headers
-          }.to have_enqueued_job(ChunkDocumentJob).with(document.id)
+        it "clears the summary" do
+          document.update_column(:summary, "Old summary")
+          patch api_v1_document_path(document), params: file_params, headers: headers
+          expect(document.reload.summary).to be_nil
         end
 
-        it "does not enqueue SummarizeDocumentJob" do
-          expect {
-            patch api_v1_document_path(document), params: file_params, headers: headers
-          }.not_to have_enqueued_job(SummarizeDocumentJob)
+        it "enqueues ProcessDocumentJob with the new blob id" do
+          patch api_v1_document_path(document), params: file_params, headers: headers
+          expect(ProcessDocumentJob).to have_been_enqueued.with(document.id, document.reload.file.blob.id)
+        end
+      end
+
+      context "when only the title is updated" do
+        it "does not enqueue ProcessDocumentJob" do
+          expect { patch api_v1_document_path(document), params: { document: { title: "New title" } }, headers: headers }
+            .not_to have_enqueued_job(ProcessDocumentJob)
         end
       end
     end

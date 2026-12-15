@@ -28,6 +28,7 @@ class DocumentsController < ApplicationController
   def create
     @document = @user.documents.build(document_params)
     if @document.save
+      @document.enqueue_processing
       redirect_to user_document_path(@user, @document), notice: "Document was successfully created."
     else
       render :new, status: :unprocessable_entity
@@ -39,6 +40,7 @@ class DocumentsController < ApplicationController
 
   def update
     if @document.update(document_params)
+      @document.enqueue_processing if document_params[:file].present?
       redirect_to user_document_path(@user, @document), notice: "Document was successfully updated."
     else
       render :edit, status: :unprocessable_entity
