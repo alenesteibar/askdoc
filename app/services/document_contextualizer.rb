@@ -13,32 +13,21 @@ class DocumentContextualizer
   end
 
   def call
-    contextualized = generate_contexts
-    return if contextualized.empty?
+    chunks = ordered_chunks
+    windows = pending_windows(chunks)
+    return if windows.empty?
 
-    save_with_embeddings(contextualized, embed(contextualized))
+    contextualize_windows(windows, chunks)
   end
 
   private
 
-  # Assigns contexts in memory only; nothing is saved until the batch embed succeeds.
-  def generate_contexts
-    windows = pending_chunks.each_slice(WINDOW_SIZE).to_a
-
-    windows.zip(contextualize_windows(windows)).flat_map do |window, contexts|
-      next [] unless contexts
-
-      window.zip(contexts) { |chunk, context| chunk.chunk_context = context }
-      window
-    end
-  end
-
   # Runs windows on a bounded pool; a rate limit cancels the windows still queued.
-  def contextualize_windows(windows)
+  def contextualize_windows(windows, all_chunks)
     pool = Concurrent::FixedThreadPool.new(MAX_CONCURRENCY)
     cancelled = Concurrent::AtomicBoolean.new(false)
-    futures = windows.each_with_index.map do |window, index|
-      run_on(pool) { contextualize_unless_cancelled(cancelled, window, preceding_text(windows, index)) }
+    futures = windows.map do |window|
+      run_on(pool) { contextualize_unless_cancelled(cancelled, window, preceding_text(all_chunks, window)) }
     end
     wait_for_all(futures)
   ensure
@@ -63,21 +52,28 @@ class DocumentContextualizer
   def contextualize_unless_cancelled(cancelled, window, preceding_text)
     return if cancelled.true?
 
-    contextualize_window(window, preceding_text)
+    contexts = contextualize_window(window, preceding_text)
+    embed_and_save(window, contexts) if contexts
   rescue RubyLLM::RateLimitError
     cancelled.make_true
     raise
   end
 
-  def pending_chunks
-    @document.document_chunks.order(:position).select { |chunk| chunk.chunk_context.blank? }
+  def ordered_chunks
+    @document.document_chunks.order(:position).to_a
   end
 
-  # Raw trailing chunks of the previous window, so windows do not depend on each other's output.
-  def preceding_text(windows, index)
-    return if index.zero?
+  def pending_windows(chunks)
+    chunks.select { |chunk| chunk.chunk_context.blank? }.each_slice(WINDOW_SIZE).to_a
+  end
 
-    windows[index - 1].last(OVERLAP_CHUNKS).map(&:content).join(CONTEXT_SEPARATOR)
+  # Raw chunks immediately before the window, so overlap survives partial retries and gaps.
+  def preceding_text(all_chunks, window)
+    start_index = all_chunks.index(window.first)
+    return if start_index.nil? || start_index.zero?
+
+    overlap_start = [ start_index - OVERLAP_CHUNKS, 0 ].max
+    all_chunks[overlap_start...start_index].map(&:content).join(CONTEXT_SEPARATOR)
   end
 
   # Returns the window's contexts, or nil after MAX_ATTEMPTS failed attempts.
@@ -108,11 +104,16 @@ class DocumentContextualizer
     "#{chunk.chunk_context}#{CONTEXT_SEPARATOR}#{chunk.content}"
   end
 
-  def save_with_embeddings(chunks, vectors)
+  # Embeds and saves one window, so finished windows survive a later failure.
+  def embed_and_save(window, contexts)
+    window.zip(contexts) { |chunk, context| chunk.chunk_context = context }
+    save_window(window, embed(window))
+  end
+
+  # One transaction per window: chunk_context and embedding are saved together or not at all.
+  def save_window(window, vectors)
     DocumentChunk.transaction do
-      chunks.each_with_index do |chunk, i|
-        chunk.update!(embedding: vectors[i])
-      end
+      window.each_with_index { |chunk, i| chunk.update!(embedding: vectors[i]) }
     end
   end
 
