@@ -55,13 +55,24 @@ RSpec.describe Runner do
 
     context "when the case has history" do
       let(:expected_history) { %w[Earlier Reply] }
-      let(:expected_query) { "Earlier #{final_question}" }
+      let(:expected_query) { "Standalone query" }
+      let(:rewriter) { instance_double(FollowUpQueryRewriter, call: expected_query) }
       let(:expected_flag) { { multi_turn: true } }
       let(:question) do
         {
           "id" => "q", "document" => "d.pdf", "question" => final_question, "expected" => [ "x" ],
           "history" => [ { "role" => "user", "content" => "Earlier" }, { "role" => "assistant", "content" => "Reply" } ]
         }
+      end
+
+      before do
+        allow(FollowUpQueryRewriter).to receive(:new).and_return(rewriter)
+        allow(RubyLLM).to receive(:chat)
+      end
+
+      it "never calls the LLM directly" do
+        entry
+        expect(RubyLLM).not_to have_received(:chat)
       end
 
       it "does not create a conversation through the API" do
@@ -79,7 +90,7 @@ RSpec.describe Runner do
         expect(Conversation.last.messages.order(:created_at).first(2).map(&:content)).to eq(expected_history)
       end
 
-      it "measures recall on the query production builds from the history" do
+      it "measures recall on the rewritten query production builds from the history" do
         entry
         expect(grader).to have_received(:recall_at_k).with(user, expected_query, expected: [ "x" ])
       end
