@@ -23,6 +23,16 @@ services:
       - db
     restart: on-failure
 
+  # Rebuilds Tailwind on file changes; [always] keeps it alive without a TTY.
+  css:
+    build:
+      context: .
+      target: development
+    command: bin/rails tailwindcss:watch[always]
+    volumes:
+      - .:/rails
+    restart: on-failure
+
   db:
     image: pgvector/pgvector:pg18
     environment:

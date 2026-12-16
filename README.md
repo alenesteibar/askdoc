@@ -164,7 +164,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-The entrypoint runs `db:prepare` on start, so the database is created and migrated automatically. The app is available at http://localhost:3000.
+The entrypoint runs `db:prepare` on start, so the database is created and migrated automatically. The app is available at http://localhost:3000. The `css` service rebuilds Tailwind whenever a stylesheet or view changes.
 
 ### Create a first user
 
