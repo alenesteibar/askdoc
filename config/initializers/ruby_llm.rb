@@ -3,6 +3,7 @@
 RubyLLM.configure do |config|
   config.anthropic_api_key = ENV["ANTHROPIC_API_KEY"]
   config.openai_api_key = ENV["OPENAI_API_KEY"]
+  config.gemini_api_key = ENV["GEMINI_API_KEY"]
 end
 
 ActiveSupport::Notifications.subscribe("chat.ruby_llm") do |event|
