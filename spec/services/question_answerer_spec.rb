@@ -37,6 +37,43 @@ RSpec.describe QuestionAnswerer do
       expect(described_class::SYSTEM_PROMPT).to include(described_class::ANSWER_UNAVAILABLE)
     end
 
+    describe "SYSTEM_PROMPT language rules" do
+      subject(:prompt) { described_class::SYSTEM_PROMPT }
+
+      let(:expected_precedence) do
+        [ "explicitly asks for", "language of the question", "language of the previous conversation", "language of the excerpts" ]
+      end
+      let(:expected_english_sentence) { "I could not find an answer in your documents." }
+      let(:expected_resolved_language) { "reply concisely in that language" }
+      let(:expected_non_english_rule) { "Never use the English sentence for a" }
+      let(:spanish_example) { "No encontré una respuesta" }
+      let(:old_wording) { "respond with exactly this sentence and nothing else" }
+
+      it "lists the language precedence" do
+        expect(prompt).to include(*expected_precedence)
+      end
+
+      it "keeps the exact English not-found sentence" do
+        expect(prompt).to include(expected_english_sentence)
+      end
+
+      it "tells the model to reply in the resolved language when nothing is found" do
+        expect(prompt).to include(expected_resolved_language)
+      end
+
+      it "forbids the English sentence for non-English questions" do
+        expect(prompt).to include(expected_non_english_rule)
+      end
+
+      it "has no language-specific example" do
+        expect(prompt).not_to include(spanish_example)
+      end
+
+      it "no longer forces the English sentence for every language" do
+        expect(prompt).not_to include(old_wording)
+      end
+    end
+
     it "defines a positive HISTORY_ASSISTANT_MAX_LENGTH" do
       expect(described_class::HISTORY_ASSISTANT_MAX_LENGTH).to be > 0
     end
@@ -56,6 +93,8 @@ RSpec.describe QuestionAnswerer do
     context "when initialized with chunks" do
       subject(:result) { answerer.stream { |fragment| fragment } }
 
+      let(:expected_language_instruction) { "Answer in the language of this question, unless it explicitly asks for another one. If the question is too short or ambiguous to tell, use the language of the previous conversation, then of the excerpts." }
+
       it "calls RubyLLM.chat with the answer model" do
         result
         expect(RubyLLM).to have_received(:chat).with(model: model)
@@ -69,6 +108,11 @@ RSpec.describe QuestionAnswerer do
       it "sets the temperature" do
         result
         expect(chat).to have_received(:with_temperature).with(described_class::ANSWER_TEMPERATURE)
+      end
+
+      it "ends the prompt with the language instruction" do
+        result
+        expect(chat).to have_received(:ask).with(end_with(expected_language_instruction))
       end
 
       it "includes the question in the prompt" do

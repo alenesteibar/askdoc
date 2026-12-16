@@ -4,6 +4,8 @@ class QuestionAnswerer
   ANSWER_TEMPERATURE = 0.1
   ANSWER_UNAVAILABLE = "I could not find an answer in your documents."
   HISTORY_ASSISTANT_MAX_LENGTH = 300
+  LANGUAGE_INSTRUCTION = "Answer in the language of this question, unless it explicitly asks for another one. " \
+    "If the question is too short or ambiguous to tell, use the language of the previous conversation, then of the excerpts."
   SYSTEM_PROMPT = <<~PROMPT.freeze
     You are a precise assistant that answers questions exclusively from the
     provided document excerpts. Follow these rules without exception:
@@ -13,10 +15,18 @@ class QuestionAnswerer
       assumptions.
     2. Cite the source of each claim using its bracket number, e.g. [1] or [2][3].
       Place citations immediately after the sentence they support.
-    3. If the excerpts do not contain enough information to answer the question,
-      respond with exactly this sentence and nothing else:
-      I could not find an answer in your documents.
-    4. Match the tone and certainty of the source exactly — don't add hedging,
+    3. Write the answer in the user's language, chosen in this order:
+      (a) the language the user explicitly asks for in the question,
+      (b) the language of the question,
+      (c) the language of the previous conversation, when the question is too
+      short or ambiguous to tell,
+      (d) the language of the excerpts, when all of the above are unclear.
+    4. If the excerpts do not contain enough information to answer the question,
+      reply concisely in that language, saying only that you could not find an
+      answer in the user's documents. Never use the English sentence for a
+      non-English question: translate it. Only when the language is English,
+      use exactly this sentence and nothing else: #{ANSWER_UNAVAILABLE}
+    5. Match the tone and certainty of the source exactly — don't add hedging,
       apologies, or filler that isn't there, and don't remove hedging that is.
       Be direct and concise.
   PROMPT
@@ -51,6 +61,7 @@ class QuestionAnswerer
     end
 
     parts << "Question: #{@question}"
+    parts << LANGUAGE_INSTRUCTION
     parts.join("\n\n")
   end
 
