@@ -11,19 +11,25 @@
     <% elsif message.failed? %>
       <span class="text-red-500"><%= message_failure_text(message) %></span>
     <% else %>
-      <div class="markdown"><%= render_markdown(message.content) %></div>
       <% citations = message.message_citations.with_document %>
+      <div class="markdown"><%= render_message_content(message.content, citations) %></div>
       <% if citations.any? %>
         <div class="mt-3 pt-3 border-t border-gray-100">
-          <p class="text-xs font-medium text-gray-400 mb-1">Sources</p>
-          <ul class="space-y-0.5 list-none">
-            <% citations.group_by { |c| c.document_chunk.document_id }.each_value do |doc_citations| %>
-              <li class="text-xs text-gray-400">
-                <%= doc_citations.map { |c| "[#{c.position}]" }.join %>
-                <%= doc_citations.first.document_chunk.document.title %>
-              </li>
+          <p class="text-xs font-medium text-gray-400 mb-2">Sources</p>
+          <div class="flex flex-wrap gap-1.5">
+            <% citations.each do |citation| %>
+              <%= link_to message_citation_path(citation),
+                    data: {
+                      turbo_frame: CitationsHelper::CITATION_FRAME_ID,
+                      citation_id: citation.id,
+                      action: "click->citation-popover#open"
+                    },
+                    class: "citation-source-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border border-gray-200 bg-gray-50 text-gray-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" do %>
+                <span class="font-semibold text-indigo-600"><%= citation.position %></span>
+                <span class="truncate max-w-[200px]"><%= citation.document_chunk.document.title %></span>
+              <% end %>
             <% end %>
-          </ul>
+          </div>
         </div>
       <% end %>
     <% end %>

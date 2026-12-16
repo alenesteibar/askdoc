@@ -61,6 +61,16 @@ RSpec.describe QuestionAnswerer do
       end
     end
 
+    describe "SYSTEM_PROMPT citation rules" do
+      subject(:prompt) { described_class::SYSTEM_PROMPT }
+
+      let(:expected_grouping_rules) { [ "once per paragraph or list", "whenever the source changes" ] }
+
+      it "instructs citing per paragraph or list instead of every sentence" do
+        expect(prompt).to include(*expected_grouping_rules)
+      end
+    end
+
     it "defines a positive HISTORY_ASSISTANT_MAX_LENGTH" do
       expect(described_class::HISTORY_ASSISTANT_MAX_LENGTH).to be > 0
     end

@@ -1,6 +1,6 @@
 <%= turbo_stream_from @conversation, :messages %>
 
-<div class="flex flex-col h-full overflow-hidden">
+<div class="flex flex-col h-full overflow-hidden" data-controller="citation-popover">
   <div class="border-b border-gray-100 bg-white px-6 py-3 flex-shrink-0">
     <h1 id="conversation-<%= @conversation.id %>-header-title" class="text-sm font-medium text-gray-900">
       <% if @conversation.title.present? %>
@@ -35,6 +35,22 @@
                 class: "self-end px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 cursor-pointer" %>
         </div>
       <% end %>
+    </div>
+  </div>
+
+  <div data-citation-popover-target="backdrop"
+       data-action="click->citation-popover#close"
+       class="citation-backdrop hidden opacity-0 fixed inset-0 bg-slate-900/35 z-40 md:hidden"></div>
+
+  <div data-citation-popover-target="popover"
+       class="citation-popover hidden fixed z-50 inset-x-0 bottom-0 md:inset-auto md:w-[21rem] md:max-w-[calc(100vw-2rem)]">
+    <div data-citation-popover-target="tail" class="citation-popover-tail hidden md:block"></div>
+    <div class="rounded-t-2xl md:rounded-xl border-t md:border border-indigo-200 bg-white overflow-hidden">
+      <div class="pt-2 pb-1 flex justify-center cursor-grab active:cursor-grabbing select-none md:hidden" data-citation-handle>
+        <div class="w-9 h-1 rounded-full bg-gray-300"></div>
+      </div>
+      <%= turbo_frame_tag CitationsHelper::CITATION_FRAME_ID,
+            data: { citation_popover_target: "frame", action: "turbo:frame-load->citation-popover#onFrameLoad" } %>
     </div>
   </div>
 </div>

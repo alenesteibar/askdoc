@@ -12,6 +12,8 @@ const RESET_TYPE = "reset"
 const REPLACE_ACTION = "replace"
 const BEFORE_STREAM_RENDER_EVENT = "turbo:before-stream-render"
 const FAILED_HTML = '<span class="text-red-500">Something went wrong.</span>'
+const CITATION_MARKER_REGEX = /\[(\d+)\]/g
+const SKIPPED_CITATION_SELECTOR = "code, pre, a, button"
 
 marked.use({
   renderer: {
@@ -152,12 +154,55 @@ export default class extends Controller {
     this._rafId = null
     this.displayedLength = this._nextDisplayedLength()
     this.contentTarget.innerHTML = marked.parse(this.targetContent.slice(0, this.displayedLength))
+    this._styleCitationMarkers()
 
     if (this._caughtUp()) {
       this._resolveIdle()
     } else {
       this._scheduleRender()
     }
+  }
+
+  _styleCitationMarkers() {
+    const walker = document.createTreeWalker(this.contentTarget, NodeFilter.SHOW_TEXT)
+    const nodes = []
+    let node
+    while ((node = walker.nextNode())) {
+      if (!node.parentElement?.closest(SKIPPED_CITATION_SELECTOR) && CITATION_MARKER_REGEX.test(node.nodeValue)) {
+        nodes.push(node)
+      }
+      CITATION_MARKER_REGEX.lastIndex = 0
+    }
+
+    const renumberMap = new Map()
+    nodes.forEach((textNode) => this._replaceMarkersInTextNode(textNode, renumberMap))
+  }
+
+  _replaceMarkersInTextNode(textNode, renumberMap) {
+    const text = textNode.nodeValue
+    const fragment = document.createDocumentFragment()
+    let lastIndex = 0
+
+    for (const match of text.matchAll(CITATION_MARKER_REGEX)) {
+      if (match.index > lastIndex) {
+        fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)))
+      }
+      const rawNumber = match[1]
+      if (!renumberMap.has(rawNumber)) {
+        renumberMap.set(rawNumber, renumberMap.size + 1)
+      }
+      const pill = document.createElement("span")
+      pill.className = "citation-pill"
+      pill.textContent = String(renumberMap.get(rawNumber))
+      fragment.appendChild(pill)
+      lastIndex = match.index + match[0].length
+    }
+
+    if (lastIndex < text.length) {
+      fragment.appendChild(document.createTextNode(text.slice(lastIndex)))
+    }
+
+    textNode.replaceWith(fragment)
   }
 
   // Shows a few more characters per frame, more when unread text piles up.
