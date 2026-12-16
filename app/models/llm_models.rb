@@ -7,7 +7,8 @@ module LlmModels
   CONTEXT = "claude-haiku-4-5"
   SUMMARY = "gpt-4.1-mini"
   TITLE = "gpt-5.4-nano"
-  EMBEDDING = "text-embedding-3-small"
+  EMBEDDING = "gemini-embedding-001"
+  EMBEDDING_DIMENSIONS = 1536
 
   # ruby_llm's default Responses protocol sends reasoning.encrypted_content,
   # which non-reasoning OpenAI models like gpt-4.1-mini reject with a 400.

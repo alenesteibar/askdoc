@@ -9,10 +9,11 @@ RSpec.describe ChunkRetriever do
   let(:document) { create(:document, user: user, status: :processed) }
   let(:query_vector) { Array.new(1536, 0.1) }
   let(:question) { "What is this document about?" }
-  let(:embedding_model) { "text-embedding-3-small" }
+  let(:embedding_model) { "gemini-embedding-001" }
+  let(:embedding_dimensions) { 1536 }
 
   before do
-    allow(RubyLLM).to receive(:embed).with(question, model: embedding_model).and_return(
+    allow(RubyLLM).to receive(:embed).with(question, model: embedding_model, dimensions: embedding_dimensions).and_return(
       instance_double(RubyLLM::Embedding, vectors: query_vector)
     )
   end
@@ -33,7 +34,7 @@ RSpec.describe ChunkRetriever do
 
       it "embeds the question" do
         retriever.call
-        expect(RubyLLM).to have_received(:embed).with(question, model: embedding_model)
+        expect(RubyLLM).to have_received(:embed).with(question, model: embedding_model, dimensions: embedding_dimensions)
       end
 
       it "returns an array of DocumentChunks" do

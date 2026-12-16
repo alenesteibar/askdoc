@@ -8,7 +8,8 @@ RSpec.describe DocumentSearcher do
   let(:user) { create(:user) }
   let(:query) { "machine learning" }
   let(:query_vector) { Array.new(1536, 0.1) }
-  let(:embedding_model) { "text-embedding-3-small" }
+  let(:embedding_model) { "gemini-embedding-001" }
+  let(:embedding_dimensions) { 1536 }
 
   before do
     allow(RubyLLM).to receive(:embed)
@@ -31,7 +32,7 @@ RSpec.describe DocumentSearcher do
 
       it "embeds the query string" do
         searcher.call
-        expect(RubyLLM).to have_received(:embed).with(query, model: embedding_model)
+        expect(RubyLLM).to have_received(:embed).with(query, model: embedding_model, dimensions: embedding_dimensions)
       end
 
       it "returns the matching documents" do

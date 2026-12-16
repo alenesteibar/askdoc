@@ -83,7 +83,7 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def embed(chunks)
-    RubyLLM.embed(chunks, model: LlmModels::EMBEDDING).vectors
+    RubyLLM.embed(chunks, model: LlmModels::EMBEDDING, dimensions: LlmModels::EMBEDDING_DIMENSIONS).vectors
   end
 
   def mark_no_text(document)

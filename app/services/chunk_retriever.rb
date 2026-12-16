@@ -16,7 +16,7 @@ class ChunkRetriever
   private
 
   def embed
-    RubyLLM.embed(@question, model: LlmModels::EMBEDDING).vectors
+    RubyLLM.embed(@question, model: LlmModels::EMBEDDING, dimensions: LlmModels::EMBEDDING_DIMENSIONS).vectors
   end
 
   def retrieve(query_vector)

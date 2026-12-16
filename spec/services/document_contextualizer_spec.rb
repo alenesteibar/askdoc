@@ -13,7 +13,8 @@ RSpec.describe DocumentContextualizer do
   let(:entities) { [ "Acme Corp", "Widget 2.0" ] }
   let(:key_points) { [ "Licensing terms", "Payment schedule" ] }
   let(:new_vector) { Array.new(1536, 0.5) }
-  let(:embedding_model) { "text-embedding-3-small" }
+  let(:embedding_model) { "gemini-embedding-001" }
+  let(:embedding_dimensions) { 1536 }
   let(:window_size) { 8 }
   # Maps a window's texts to the generator's answer; contexts override it.
   let(:generator_answer) { ->(texts) { Array.new(texts.size, "ctx") } }
@@ -50,11 +51,11 @@ RSpec.describe DocumentContextualizer do
       end
 
       it "embeds each full window in one call" do
-        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: window_size), model: embedding_model).twice
+        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: window_size), model: embedding_model, dimensions: embedding_dimensions).twice
       end
 
       it "embeds the last window in one call" do
-        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: 4), model: embedding_model).once
+        expect(RubyLLM).to have_received(:embed).with(have_attributes(size: 4), model: embedding_model, dimensions: embedding_dimensions).once
       end
 
       it "updates the embeddings" do
@@ -102,7 +103,7 @@ RSpec.describe DocumentContextualizer do
       end
 
       it "embeds only the newly contextualized chunk" do
-        expect(RubyLLM).to have_received(:embed).with([ "ctx\n\n#{chunk2.content}" ], model: embedding_model).once
+        expect(RubyLLM).to have_received(:embed).with([ "ctx\n\n#{chunk2.content}" ], model: embedding_model, dimensions: embedding_dimensions).once
       end
     end
 

@@ -13,7 +13,8 @@ RSpec.describe ProcessDocumentJob, type: :job do
   let(:chunks) { [ "First paragraph.", "Second paragraph." ] }
   let(:chunk_text) { "First paragraph.\n\nSecond paragraph." }
   let(:vectors) { [ Array.new(1536, 0.1), Array.new(1536, 0.2) ] }
-  let(:embedding_model) { "text-embedding-3-small" }
+  let(:embedding_model) { "gemini-embedding-001" }
+  let(:embedding_dimensions) { 1536 }
   let(:summary) { "A concise summary." }
   let(:key_points) { [ "First point", "Second point" ] }
   let(:document_type) { "technical manual" }
@@ -56,7 +57,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
 
       it "embeds all chunks in a single batch call" do
         perform
-        expect(RubyLLM).to have_received(:embed).with(chunks, model: embedding_model).once
+        expect(RubyLLM).to have_received(:embed).with(chunks, model: embedding_model, dimensions: embedding_dimensions).once
       end
 
       it "marks the document processed" do
