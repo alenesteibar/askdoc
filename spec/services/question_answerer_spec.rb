@@ -33,44 +33,30 @@ RSpec.describe QuestionAnswerer do
       expect(described_class::ANSWER_UNAVAILABLE).to be_present
     end
 
-    it "includes ANSWER_UNAVAILABLE in SYSTEM_PROMPT to enforce rule 3" do
-      expect(described_class::SYSTEM_PROMPT).to include(described_class::ANSWER_UNAVAILABLE)
-    end
-
     describe "SYSTEM_PROMPT language rules" do
       subject(:prompt) { described_class::SYSTEM_PROMPT }
 
       let(:expected_precedence) do
         [ "explicitly asks for", "language of the question", "language of the previous conversation", "language of the excerpts" ]
       end
-      let(:expected_english_sentence) { "I could not find an answer in your documents." }
-      let(:expected_resolved_language) { "reply concisely in that language" }
-      let(:expected_non_english_rule) { "Never use the English sentence for a" }
+      let(:expected_not_found_rule) { [ "one short sentence", "in the user's language", "Write nothing else", "do not cite" ] }
+      let(:english_sentence) { "I could not find an answer in your documents." }
       let(:spanish_example) { "No encontré una respuesta" }
-      let(:old_wording) { "respond with exactly this sentence and nothing else" }
 
       it "lists the language precedence" do
         expect(prompt).to include(*expected_precedence)
       end
 
-      it "keeps the exact English not-found sentence" do
-        expect(prompt).to include(expected_english_sentence)
+      it "asks for a short not-found sentence in the user's language without citations" do
+        expect(prompt).to include(*expected_not_found_rule)
       end
 
-      it "tells the model to reply in the resolved language when nothing is found" do
-        expect(prompt).to include(expected_resolved_language)
-      end
-
-      it "forbids the English sentence for non-English questions" do
-        expect(prompt).to include(expected_non_english_rule)
+      it "does not contain a fixed English not-found sentence" do
+        expect(prompt).not_to include(english_sentence)
       end
 
       it "has no language-specific example" do
         expect(prompt).not_to include(spanish_example)
-      end
-
-      it "no longer forces the English sentence for every language" do
-        expect(prompt).not_to include(old_wording)
       end
     end
 
@@ -93,7 +79,10 @@ RSpec.describe QuestionAnswerer do
     context "when initialized with chunks" do
       subject(:result) { answerer.stream { |fragment| fragment } }
 
-      let(:expected_language_instruction) { "Answer in the language of this question, unless it explicitly asks for another one. If the question is too short or ambiguous to tell, use the language of the previous conversation, then of the excerpts." }
+      let(:expected_language_instruction) { "Write your whole reply in the language of the question above, even when the excerpts are in another language. This includes a reply saying you could not find an answer. Only use another language if the question explicitly asks for one. If the question is too short or ambiguous to tell, use the language of the previous conversation, then of the excerpts." }
+
+      let(:expected_excerpt_rule) { "even when the excerpts are in another language" }
+      let(:expected_not_found_rule) { "This includes a reply saying you could not find an answer." }
 
       it "calls RubyLLM.chat with the answer model" do
         result
@@ -113,6 +102,11 @@ RSpec.describe QuestionAnswerer do
       it "ends the prompt with the language instruction" do
         result
         expect(chat).to have_received(:ask).with(end_with(expected_language_instruction))
+      end
+
+      it "covers excerpts in another language and the not-found reply" do
+        result
+        expect(chat).to have_received(:ask).with(include(expected_excerpt_rule).and(include(expected_not_found_rule)))
       end
 
       it "includes the question in the prompt" do
@@ -240,7 +234,7 @@ RSpec.describe QuestionAnswerer do
         let(:previous_messages) { [ spanish_message, assistant_message ] }
         let(:inherited_instruction) { "Answer in the same language as the user's previous message: \"#{spanish_text}\", unless the question is clearly in or explicitly asks for another language. This includes the reply when you cannot find an answer: write it in that language, not in English, unless that language is English." }
         let(:previous_message_text) { "previous message" }
-        let(:standard_instruction) { "Answer in the language of this question, unless it explicitly asks for another one." }
+        let(:standard_instruction) { "Write your whole reply in the language of the question above, even when the excerpts are in another language." }
 
         context "when the question is short and there is history" do
           it "ends the prompt with the inherited language instruction" do

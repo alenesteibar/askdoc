@@ -105,7 +105,7 @@ Chunk embeddings are stored in a `vector(1536)` column on `document_chunks` and 
 
 **<ins>Strict RAG: the model decides when there is no answer</ins>**
 
-Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. The system prompt forbids outside knowledge, sets temperature to 0.1, requires numbered citations, and instructs the model to answer in the user's language — replying with "I could not find an answer in your documents." in English (or the concise equivalent in the user's language) if the excerpts are not enough.
+Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. The system prompt forbids outside knowledge, sets temperature to 0.1, requires numbered citations, and instructs the model to answer in the user's language. When the excerpts are not enough, the model replies with one short sentence in that language and no citations; the eval grader treats an answer with no citations as not found. The English sentence "I could not find an answer in your documents." is only used when no chunks are retrieved at all.
 
 *Trade-off:* correctness depends on the model following the prompt, tokens are spent on irrelevant chunks, and questions that need reasoning beyond the text get the fallback.
 

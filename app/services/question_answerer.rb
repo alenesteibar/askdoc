@@ -4,7 +4,9 @@ class QuestionAnswerer
   ANSWER_TEMPERATURE = 0.1
   ANSWER_UNAVAILABLE = "I could not find an answer in your documents."
   HISTORY_ASSISTANT_MAX_LENGTH = 300
-  LANGUAGE_INSTRUCTION = "Answer in the language of this question, unless it explicitly asks for another one. " \
+  LANGUAGE_INSTRUCTION = "Write your whole reply in the language of the question above, even when the excerpts are in another language. " \
+    "This includes a reply saying you could not find an answer. " \
+    "Only use another language if the question explicitly asks for one. " \
     "If the question is too short or ambiguous to tell, use the language of the previous conversation, then of the excerpts."
   INHERITED_LANGUAGE_INSTRUCTION = "Answer in the same language as the user's previous message: \"%{message}\", " \
     "unless the question is clearly in or explicitly asks for another language. " \
@@ -27,10 +29,9 @@ class QuestionAnswerer
       short or ambiguous to tell,
       (d) the language of the excerpts, when all of the above are unclear.
     4. If the excerpts do not contain enough information to answer the question,
-      reply concisely in that language, saying only that you could not find an
-      answer in the user's documents. Never use the English sentence for a
-      non-English question: translate it. Only when the language is English,
-      use exactly this sentence and nothing else: #{ANSWER_UNAVAILABLE}
+      reply with one short sentence in the user's language saying you could not
+      find an answer in the user's documents. Write nothing else and do not cite
+      any excerpt.
     5. Match the tone and certainty of the source exactly — don't add hedging,
       apologies, or filler that isn't there, and don't remove hedging that is.
       Be direct and concise.
