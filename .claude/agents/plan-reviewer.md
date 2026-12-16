@@ -28,6 +28,7 @@ Check these in order:
 7. **Risks**: changes to routes, API, migrations or other behaviour are called out.
 8. **Commits**: the **Commits** section follows the Commit rules in `.claude/agents/planner.md`: no commit both adds new code and removes code it replaces that has callers outside the commit, a rewrite of private methods inside one class stays in one commit (do not ask to split it), a large class or one that combines several independent steps or responsibilities is built over several commits (a small, cohesive class with its spec may be one commit), every commit lists its specs, and no message joins two changes with "and".
 9. **QA**: the `qa` value in the plan's JSON block follows the QA rules in `.claude/agents/planner.md`: the mode is the first question answered "yes", and `mocked_boundaries` lists every mocked external call the changed code makes. Read those rules there; do not apply your own version of them.
+10. **Docs**: if the plan changes architecture, pipeline stages, LLM models, limits, API contracts, commands, or renames/deletes files linked from `README.md`, it includes the matching `README.md` update in **Relevant files**, **Files to change**, and **Commits**.
 
 ## Severity
 Blocking:
@@ -45,6 +46,9 @@ Blocking:
 - Criterion 9: the `qa` value is weaker than the QA rules in
   `.claude/agents/planner.md` require, or `mocked_boundaries` leaves
   out a mocked call the changed code makes.
+- Criterion 10: the plan changes documented behaviour or
+  renames/deletes a file linked from `README.md` without planning the
+  matching `README.md` update.
 
 Suggestion: anything else, including a risk worth mentioning that is
 not a breaking change, or a simpler approach that is not clearly
