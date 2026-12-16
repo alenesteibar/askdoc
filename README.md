@@ -30,7 +30,7 @@ A web application and REST API for asking questions about your own documents. Up
 
 **Data & AI**
 - Google Gemini `gemini-embedding-001` (1536-dim embeddings)
-- Claude Haiku 4.5 — question answering and per-chunk context notes
+- Claude Haiku 4.5 — question answering, follow-up query rewriting and per-chunk context notes
 - OpenAI `gpt-4.1-mini` — structured document summarization
 - OpenAI `gpt-5.4-nano` — conversation titles
 - [RubyLLM](https://github.com/crmne/ruby_llm) for LLM client abstraction (models centralized in [`LlmModels`](app/models/llm_models.rb))
@@ -74,7 +74,7 @@ flowchart LR
     U --> V[conversations\ntitle saved]
     B --> C[pgvector cosine search\nuser-scoped · top 5]
     H[Conversation history\nup to 10 messages] --> D
-    H -.->|last 2 user turns| B
+    H -.->|follow-ups only| R[Claude Haiku 4.5\nstandalone query rewrite] --> B
     C --> D[Claude Haiku 4.5\nstrict RAG prompt]
     D --> E[Stream fragments\nActionCable]
     E --> F[Parse citations\n1 2 → MessageCitation]
@@ -88,7 +88,7 @@ flowchart LR
 | **Chunk** | Split at blank lines into paragraphs.<br>Long paragraphs are cut into sentences; short ones are merged up to 1000 characters (`CHUNK_SIZE`). | [text_chunker.rb](app/services/text_chunker.rb) |
 | **Contextualise** | After chunking and summarizing, chunks are processed in parallel windows of 8 (up to 4 threads, with 2 preceding chunks of overlap). Each chunk gets a single concise sentence (Claude Haiku 4.5, max 20 words) situating it within the document using the structured document context (type, entities, summary, key points) and surrounding text. The note is prepended before re-embedding so the vector captures the chunk's role, not just its text. | [chunk_context_generator.rb](app/services/chunk_context_generator.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [process_document_job.rb](app/jobs/process_document_job.rb) |
 | **Embed** | Each chunk is first embedded as plain text during the chunking step. As each contextualization window completes, its chunks are re-embedded and saved together as `"context note\n\nchunk text"`, replacing the plain vectors (if a window fails, the plain vectors stay). Queries are embedded as-is at request time. Both use Google Gemini `gemini-embedding-001` truncated to 1536 dimensions. | [process_document_job.rb](app/jobs/process_document_job.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [chunk_retriever.rb](app/services/chunk_retriever.rb) |
-| **Retrieve** | The 5 nearest chunks by cosine similarity are fetched from pgvector, restricted to the current user's documents. | [chunk_retriever.rb](app/services/chunk_retriever.rb) |
+| **Retrieve** | The 5 nearest chunks by cosine similarity are fetched from pgvector, restricted to the current user's documents. Follow-up questions are first rewritten into a standalone query (using the recent user and assistant turns) before embedding; the first question is used as is. | [chunk_retriever.rb](app/services/chunk_retriever.rb) · [follow_up_query_rewriter.rb](app/services/follow_up_query_rewriter.rb) · [conversation_context_builder.rb](app/services/conversation_context_builder.rb) |
 | **Prompt** | Chunks are numbered and sent to the model. When a chunk has a context note, it is prepended before the chunk text. The system prompt forbids the model from using any knowledge outside the provided excerpts. | [question_answerer.rb](app/services/question_answerer.rb) |
 | **Cite** | The model cites sources as `[1]`, `[2]`, etc. These are parsed, deduplicated, renumbered, and stored as `MessageCitation` records linked to the original `DocumentChunk`. | [citation_builder.rb](app/services/citation_builder.rb) |
 | **Fallback** | No similarity threshold is used; the model decides when the retrieved excerpts are not enough — see [Strict RAG](#design-decisions). | [question_answerer.rb](app/services/question_answerer.rb) |
@@ -117,7 +117,7 @@ Retrieval always returns the top 5 chunks; there is no similarity threshold, bec
 
 **<ins>Model split: Gemini for embeddings; OpenAI for summaries & titles; Claude for Q&A and chunk context</ins>**
 
-All model names are centralized in [`app/models/llm_models.rb`](app/models/llm_models.rb). Embeddings use Google Gemini `gemini-embedding-001` at 1536 dimensions for strong multilingual and cross-lingual retrieval (see [`docs/experiments/embedding-model-comparison.md`](docs/experiments/embedding-model-comparison.md)); Q&A and per-chunk context generation use Claude Haiku 4.5 for latency and cost; structured document summaries use OpenAI `gpt-4.1-mini` over the Chat Completions protocol (because `ruby_llm`'s default Responses protocol sends a reasoning field that non-reasoning models reject); and conversation titles use OpenAI `gpt-5.4-nano`. All go through `ruby_llm`.
+All model names are centralized in [`app/models/llm_models.rb`](app/models/llm_models.rb). Embeddings use Google Gemini `gemini-embedding-001` at 1536 dimensions for strong multilingual and cross-lingual retrieval (see [`docs/experiments/embedding-model-comparison.md`](docs/experiments/embedding-model-comparison.md)); Q&A, follow-up query rewriting and per-chunk context generation use Claude Haiku 4.5 for latency and cost; structured document summaries use OpenAI `gpt-4.1-mini` over the Chat Completions protocol (because `ruby_llm`'s default Responses protocol sends a reasoning field that non-reasoning models reject); and conversation titles use OpenAI `gpt-5.4-nano`. All go through `ruby_llm`.
 
 *Trade-off:* three vendors and four model profiles to manage, and changing the embedding model means re-embedding every chunk.
 

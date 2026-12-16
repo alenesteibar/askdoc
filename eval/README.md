@@ -105,9 +105,9 @@ deterministic). Score = 1 if **all** `expected` strings appear across the top-k 
 
 The query is the one production retrieves with (`ConversationContextBuilder#retrieval_query`), read
 right after the final question is sent, while the answer is still pending. For single-turn cases it
-is the question itself; for multi-turn cases it is whatever production builds from the history. The
-eval does not know how that query is built, so a new strategy is measured by comparing result files
-from before and after the change.
+is the question itself; for multi-turn cases it is the standalone query rewritten from the history, so
+the eval run calls the real rewriter (it needs LLM API keys). The eval does not know how that query is
+built, so a new strategy is measured by comparing result files from before and after the change.
 
 When the dataset has multi-turn cases, the report ends with
 `Multi-turn: correct X/N, recall@k Y/N`.
