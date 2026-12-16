@@ -234,13 +234,11 @@ RSpec.describe QuestionAnswerer do
       end
 
       describe "language instruction" do
-        subject(:answerer) { described_class.new(chunks, question, previous_messages: previous_messages) }
-
         let(:question) { "sla?" }
         let(:spanish_text) { "¿Cuál es el plazo de reembolso?" }
         let(:spanish_message) { double(role: "user", content: spanish_text) }
         let(:previous_messages) { [ spanish_message, assistant_message ] }
-        let(:inherited_instruction) { "Answer in the same language as the user's previous message: \"#{spanish_text}\", unless the question explicitly asks for another one. This includes the reply when you cannot find an answer: write it in that language, not in English, unless that language is English." }
+        let(:inherited_instruction) { "Answer in the same language as the user's previous message: \"#{spanish_text}\", unless the question is clearly in or explicitly asks for another language. This includes the reply when you cannot find an answer: write it in that language, not in English, unless that language is English." }
         let(:previous_message_text) { "previous message" }
         let(:standard_instruction) { "Answer in the language of this question, unless it explicitly asks for another one." }
 
@@ -256,12 +254,15 @@ RSpec.describe QuestionAnswerer do
           end
         end
 
-        context "when the question is short and explicitly asks for another language" do
-          let(:question) { "in English?" }
+        context "when the previous user message is longer than LANGUAGE_REFERENCE_MAX_LENGTH" do
+          let(:long_spanish_text) { "palabra " * 40 }
+          let(:spanish_message) { double(role: "user", content: long_spanish_text) }
+          let(:truncated_quote) { "#{long_spanish_text.squish[0, described_class::LANGUAGE_REFERENCE_MAX_LENGTH]}…" }
+          let(:truncated_instruction) { "Answer in the same language as the user's previous message: \"#{truncated_quote}\", unless the question is clearly in or explicitly asks for another language. This includes the reply when you cannot find an answer: write it in that language, not in English, unless that language is English." }
 
-          it "keeps the explicit-language exception in the instruction" do
+          it "truncates the quoted message in the inherited instruction" do
             answerer.stream { |f| f }
-            expect(chat).to have_received(:ask).with(end_with(inherited_instruction))
+            expect(chat).to have_received(:ask).with(end_with(truncated_instruction))
           end
         end
 

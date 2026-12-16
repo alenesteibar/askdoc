@@ -7,8 +7,9 @@ class QuestionAnswerer
   LANGUAGE_INSTRUCTION = "Answer in the language of this question, unless it explicitly asks for another one. " \
     "If the question is too short or ambiguous to tell, use the language of the previous conversation, then of the excerpts."
   INHERITED_LANGUAGE_INSTRUCTION = "Answer in the same language as the user's previous message: \"%{message}\", " \
-    "unless the question explicitly asks for another one. " \
+    "unless the question is clearly in or explicitly asks for another language. " \
     "This includes the reply when you cannot find an answer: write it in that language, not in English, unless that language is English."
+  LANGUAGE_REFERENCE_MAX_LENGTH = 200
   SHORT_TEXT_MAX_WORDS = 3
   SYSTEM_PROMPT = <<~PROMPT.freeze
     You are a precise assistant that answers questions exclusively from the
@@ -70,15 +71,24 @@ class QuestionAnswerer
   end
 
   def language_instruction
-    reference = language_reference_message
-    return LANGUAGE_INSTRUCTION unless short_text?(@question) && reference
+    return LANGUAGE_INSTRUCTION unless short_text?(@question)
 
-    format(INHERITED_LANGUAGE_INSTRUCTION, message: history_content(reference))
+    reference = language_reference_message
+    return LANGUAGE_INSTRUCTION unless reference
+
+    format(INHERITED_LANGUAGE_INSTRUCTION, message: quoted_reference(reference))
   end
 
   # Last user message long enough to carry a language cue.
   def language_reference_message
     @previous_messages.reverse.find { |m| m.role == "user" && !short_text?(history_content(m)) }
+  end
+
+  def quoted_reference(message)
+    content = history_content(message)
+    return content unless content.length > LANGUAGE_REFERENCE_MAX_LENGTH
+
+    "#{content[0, LANGUAGE_REFERENCE_MAX_LENGTH]}…"
   end
 
   def short_text?(text)
