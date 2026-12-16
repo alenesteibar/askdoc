@@ -49,8 +49,8 @@ Plan small commits a reviewer can read one at a time. Each one is one logical ch
 
 ## QA rules
 QA checks the change live against `localhost:3000`. Answer these questions in order; the first "yes" decides the mode:
-1. **`ui`**: does the change touch views, layouts, forms, flash messages, JS, CSS or Turbo templates, or change what a user sees on a page after a normal flow (uploading a document, asking a question): a status, a badge, a message, a title? Or does an acceptance criterion require checking a rendered page or browser flow? `ui` includes the `http` checks.
-   Not `ui` when the visible effect only shows in states a browser cannot reasonably trigger (job retries, retry exhaustion, background batching).
+1. **`ui`**: does the change touch views, layouts, partials, forms, flash messages, JS, CSS or Turbo templates? Or does an acceptance criterion explicitly require checking a rendered page or browser flow? `ui` includes the `http` checks.
+   Not `ui` when only the values shown on a page change (an answer's text or language, a title, a status) and the templates that render them are untouched: if the values are right, the page shows them right. Check those values with `http`.
 2. **`http`**: does the change touch controllers, routes, authentication or session, authorization, Action Cable, redirects, API responses or security, upgrade a gem, or is `mocked_boundaries` not empty?
 3. **`none`**: otherwise. Only internal logic whose planned specs cover every acceptance criterion.
 
