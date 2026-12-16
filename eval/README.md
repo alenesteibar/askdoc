@@ -99,6 +99,12 @@ Computed by calling `ChunkRetriever` directly inside the Rails process (same sto
 deterministic). Score = 1 if **all** `expected` strings appear across the top-k retrieved chunks.
 `k` = `ChunkRetriever::CHUNK_LIMIT` (currently 5).
 
+The query is the one production retrieves with (`ConversationContextBuilder#retrieval_query`), read
+right after the final question is sent, while the answer is still pending. For single-turn cases it
+is the question itself; for multi-turn cases it is whatever production builds from the history. The
+eval does not know how that query is built, so a new strategy is measured by comparing result files
+from before and after the change.
+
 ## Result JSON fields
 
 Each run entry in the JSON output includes:

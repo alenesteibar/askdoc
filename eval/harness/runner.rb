@@ -144,9 +144,9 @@ class Runner
     seeded = seed_history(user, question)
     conversation_id = seeded ? seeded.conversation.id : api.create_conversation["id"]
     api.send_message(conversation_id: conversation_id, content: question["question"])
+    recall, chunk_ids = measure_recall(user, conversation_id, question)
 
     message = wait_for_answer(api, conversation_id, question)
-    recall, chunk_ids = @grader.recall_at_k(user, question["question"], expected: question["expected"])
 
     {
       run: rep_num,
@@ -164,6 +164,17 @@ class Runner
     return if question["history"].blank?
 
     HistorySeeder.new(user).call(question["history"])
+  end
+
+  # Measured right after sending, while the answer is still pending, so the query sees
+  # the same messages production retrieves with and the answer never leaks into it.
+  def measure_recall(user, conversation_id, question)
+    @grader.recall_at_k(user, retrieval_query(user, conversation_id), expected: question["expected"])
+  end
+
+  # The query AnswerConversationJob retrieves with, whatever the builder does to build it.
+  def retrieval_query(user, conversation_id)
+    ConversationContextBuilder.new(user.conversations.find(conversation_id)).call.retrieval_query
   end
 
   # Returns nil when the answer is not complete in time, so one slow answer

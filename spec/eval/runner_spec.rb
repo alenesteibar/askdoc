@@ -16,8 +16,8 @@ RSpec.describe Runner do
   let(:question) { { "id" => "q", "document" => "d.pdf", "question" => final_question, "expected" => [ "x" ] } }
   let(:final_question) { "And for the next annex?" }
   let(:user) { create(:user) }
-  let(:api) { instance_double(ApiClient, create_conversation: { "id" => 99 }, send_message: nil) }
-  let(:grader) { instance_double(Grader, recall_at_k: [ true, [] ], grade: :correct) }
+  let(:api) { instance_double(ApiClient, create_conversation: { "id" => create(:conversation, user: user).id }) }
+  let(:grader) { instance_double(Grader, grade: :correct, recall_at_k: [ true, [ 7 ] ]) }
   let(:answer) { { "content" => "ok", "status" => "complete", "citations" => [] } }
 
   describe "#run" do
@@ -34,10 +34,16 @@ RSpec.describe Runner do
     before do
       allow(Grader).to receive(:new).and_return(grader)
       allow(api).to receive(:get_messages).and_return([ answer ])
+      allow(api).to receive(:send_message) do |conversation_id:, content:|
+        conversation = Conversation.find(conversation_id)
+        create(:message, conversation: conversation, role: "user", content: content)
+        create(:message, :pending, conversation: conversation)
+      end
     end
 
     context "when the case has history" do
-      let(:expected_seeded_count) { 2 }
+      let(:expected_history) { %w[Earlier Reply] }
+      let(:expected_query) { "Earlier #{final_question}" }
       let(:question) do
         {
           "id" => "q", "document" => "d.pdf", "question" => final_question, "expected" => [ "x" ],
@@ -55,8 +61,14 @@ RSpec.describe Runner do
         expect(api).to have_received(:send_message).with(conversation_id: Conversation.last.id, content: final_question)
       end
 
-      it "seeds the history messages in the DB" do
-        expect { entry }.to change { Message.count }.by(expected_seeded_count)
+      it "seeds the history messages in the DB before the final question" do
+        entry
+        expect(Conversation.last.messages.order(:created_at).first(2).map(&:content)).to eq(expected_history)
+      end
+
+      it "measures recall on the query production builds from the history" do
+        entry
+        expect(grader).to have_received(:recall_at_k).with(user, expected_query, expected: [ "x" ])
       end
     end
 
@@ -66,8 +78,9 @@ RSpec.describe Runner do
         expect(api).to have_received(:create_conversation)
       end
 
-      it "seeds no messages" do
-        expect { entry }.not_to change { Message.count }
+      it "measures recall on the question itself" do
+        entry
+        expect(grader).to have_received(:recall_at_k).with(user, final_question, expected: [ "x" ])
       end
     end
   end
