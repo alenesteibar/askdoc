@@ -105,16 +105,22 @@ is the question itself; for multi-turn cases it is whatever production builds fr
 eval does not know how that query is built, so a new strategy is measured by comparing result files
 from before and after the change.
 
+When the dataset has multi-turn cases, the report ends with
+`Multi-turn: correct X/N, recall@k Y/N`.
+
 ## Result JSON fields
 
 Each run entry in the JSON output includes:
 
 | Field | Description |
 |-------|-------------|
+| `multi_turn` | `true` for cases with a `history` |
 | `grade` | `correct`, `not_found`, `wrong`, or `timeout` |
 | `recall_at_k` | `true` if all expected strings appear in the top-k retrieved chunks |
 | `retrieved_chunk_ids` | IDs of the chunks returned by `ChunkRetriever` |
 | `chunk_stats` | `count`, `min_length`, `median_length`, `max_length` from the DB for this repetition |
+
+The top-level `summary.multi_turn` has `runs`, `correct` and `recall_hits` for the multi-turn runs.
 
 ## Comparing pipeline variants
 

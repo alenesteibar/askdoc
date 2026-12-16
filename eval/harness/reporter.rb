@@ -41,6 +41,7 @@ class Reporter
     puts format("%-20s %-14s %8s %9s %6s %8s %8s",
       "TOTAL", "", s[:correct], s[:not_found], s[:wrong], s[:timeout],
       format("%.0f%%", s[:recall_at_k] * 100))
+    print_multi_turn_summary
     puts
   end
 
@@ -121,6 +122,22 @@ class Reporter
     "#{hits}/#{runs.size}"
   end
 
+  def print_multi_turn_summary
+    mt = multi_turn_summary
+    return if mt[:runs].zero?
+
+    puts "Multi-turn: correct #{mt[:correct]}/#{mt[:runs]}, recall@k #{mt[:recall_hits]}/#{mt[:runs]}"
+  end
+
+  def multi_turn_summary
+    runs = @results.flat_map { |r| r[:runs] }.select { |run| run[:multi_turn] }
+    {
+      runs: runs.size,
+      correct: runs.count { |run| run[:grade] == :correct },
+      recall_hits: runs.count { |run| run[:recall_at_k] }
+    }
+  end
+
   # Majority grade; ties resolved by GRADES order (correct beats not_found beats wrong).
   def aggregate_grade(counts)
     max_count = GRADES.map { |g| counts[g] }.max
@@ -133,7 +150,8 @@ class Reporter
     counts = GRADES.each_with_object({}) do |g, h|
       h[g] = @results.sum { |r| r[:runs].count { |run| run[:grade] == g } }
     end
-    counts.merge(recall_at_k: total_runs > 0 ? (recall_hits.to_f / total_runs).round(3) : 0.0)
+    recall = total_runs > 0 ? (recall_hits.to_f / total_runs).round(3) : 0.0
+    counts.merge(recall_at_k: recall, multi_turn: multi_turn_summary)
   end
 
   def serialize_result(r)
@@ -157,6 +175,7 @@ class Reporter
   def serialize_run(run)
     {
       run: run[:run],
+      multi_turn: run[:multi_turn],
       answer: run[:answer],
       citations: run[:citations],
       retrieved_chunk_ids: run[:retrieved_chunk_ids],

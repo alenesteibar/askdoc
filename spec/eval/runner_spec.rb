@@ -44,6 +44,7 @@ RSpec.describe Runner do
     context "when the case has history" do
       let(:expected_history) { %w[Earlier Reply] }
       let(:expected_query) { "Earlier #{final_question}" }
+      let(:expected_flag) { { multi_turn: true } }
       let(:question) do
         {
           "id" => "q", "document" => "d.pdf", "question" => final_question, "expected" => [ "x" ],
@@ -70,9 +71,15 @@ RSpec.describe Runner do
         entry
         expect(grader).to have_received(:recall_at_k).with(user, expected_query, expected: [ "x" ])
       end
+
+      it "marks the run as multi-turn" do
+        expect(entry).to include(expected_flag)
+      end
     end
 
     context "when the case has no history" do
+      let(:expected_flag) { { multi_turn: false } }
+
       it "creates a conversation through the API" do
         entry
         expect(api).to have_received(:create_conversation)
@@ -81,6 +88,10 @@ RSpec.describe Runner do
       it "measures recall on the question itself" do
         entry
         expect(grader).to have_received(:recall_at_k).with(user, final_question, expected: [ "x" ])
+      end
+
+      it "marks the run as single-turn" do
+        expect(entry).to include(expected_flag)
       end
     end
   end

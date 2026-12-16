@@ -150,6 +150,7 @@ class Runner
 
     {
       run: rep_num,
+      multi_turn: seeded.present?,
       answer: message&.dig("content").to_s,
       citations: message&.dig("citations") || [],
       retrieved_chunk_ids: chunk_ids,
