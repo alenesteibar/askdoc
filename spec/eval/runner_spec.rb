@@ -20,6 +20,18 @@ RSpec.describe Runner do
   let(:grader) { instance_double(Grader, grade: :correct, recall_at_k: [ true, [ 7 ] ]) }
   let(:answer) { { "content" => "ok", "status" => "complete", "citations" => [] } }
 
+  describe "MAX_QUESTIONS" do
+    let(:expected_maximum) { 48 }
+
+    it "is at most 48" do
+      expect(described_class::MAX_QUESTIONS).to be <= expected_maximum
+    end
+
+    it "stays below the daily question limit" do
+      expect(described_class::MAX_QUESTIONS).to be < Message::DAILY_QUESTION_LIMIT
+    end
+  end
+
   describe "#run" do
     let(:questions) { Array.new(described_class::MAX_QUESTIONS + 1) { question } }
 

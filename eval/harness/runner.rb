@@ -7,7 +7,7 @@ require "securerandom"
 # create user → upload docs → wait → sanity check → ask questions → destroy user.
 # Using a fresh user per repetition keeps every user well under DAILY_QUESTION_LIMIT.
 class Runner
-  MAX_QUESTIONS = 45          # hard guard: MAX_QUESTIONS < Message::DAILY_QUESTION_LIMIT
+  MAX_QUESTIONS = 48          # hard guard: must stay below Message::DAILY_QUESTION_LIMIT (50)
   INGESTION_INTERVAL = 5      # seconds between document status polls
   INGESTION_MAX_RETRIES = 60  # 5 minutes total (covers chunking + embedding + context generation)
   ANSWER_INTERVAL = 3         # seconds between message status polls

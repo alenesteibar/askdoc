@@ -421,3 +421,73 @@
     - "100,000 euros"
     - "500,000 euros"
 
+
+- id: mt-annex-next
+  document: services_contract_8_annexes.pdf
+  history:
+    - role: user
+      content: "Which company provides the swimming pool maintenance?"
+    - role: assistant
+      content: "The swimming pool maintenance is provided by Aquaclar Piscinas S.L. (Annex B)."
+  question: "What is the emergency phone number for the next annex?"
+  expected:
+    - "900 903 903"
+  forbidden:
+    - "900 701 701"
+    - "900 802 802"
+    - "900 104 104"
+    - "900 205 205"
+    - "900 306 306"
+    - "900 407 407"
+    - "900 508 508"
+
+- id: mt-rent-year-before
+  document: rental_conditions_premises.pdf
+  history:
+    - role: user
+      content: "What is the monthly rent during the third year of the lease?"
+    - role: assistant
+      content: "The monthly rent during the third year of the lease is 1,350 euros."
+  question: "And the year before?"
+  expected:
+    - "1,300 euros"
+  forbidden:
+    - "1,250 euros"
+    - "1,350 euros"
+
+- id: mt-topic-change
+  document: services_contract_8_annexes.pdf
+  history:
+    - role: user
+      content: "Which company provides the swimming pool maintenance?"
+    - role: assistant
+      content: "The swimming pool maintenance is provided by Aquaclar Piscinas S.L. (Annex B)."
+    - role: user
+      content: "What is the emergency phone number for the swimming pool service?"
+    - role: assistant
+      content: "The emergency line for the swimming pool service is 900 802 802."
+  question: "What minimum civil liability insurance cover must the heating provider hold?"
+  expected:
+    - "425,000"
+  forbidden:
+    - "275,000"
+    - "325,000"
+    - "375,000"
+    - "475,000"
+    - "525,000"
+    - "575,000"
+    - "625,000"
+
+- id: mt-travel-grade
+  document: travel_expense_policy.pdf
+  history:
+    - role: user
+      content: "What is the daily meal allowance for Grade 2 staff?"
+    - role: assistant
+      content: "The daily meal allowance for Grade 2 staff is 78 euros."
+  question: "And for Grade 1?"
+  expected:
+    - "105 euros"
+  forbidden:
+    - "78 euros"
+    - "52 euros"

@@ -55,11 +55,11 @@ A case may add an optional `history`: earlier turns of the conversation.
 The runner writes these turns straight into the DB (assistant turns as `complete`) and sends
 only the final `question` through the API. Seeded messages are backdated 25 hours (a few
 seconds apart, to keep their order), so they do not count towards `Message::DAILY_QUESTION_LIMIT`.
-`Runner::MAX_QUESTIONS` is 45 and must stay below that limit (50).
+`Runner::MAX_QUESTIONS` is 48 and must stay below that limit (50).
 
 ## Documents (`eval/documents/`)
 
-The dataset contains 8 PDF documents and 42 questions. The PDFs are generated from
+The dataset contains 8 PDF documents and 46 questions. The PDFs are generated from
 plain text sources and contain no Markdown headings — text runs as continuous paragraphs,
 as is typical of a PDF exported from a word processor or contract template.
 
@@ -73,6 +73,10 @@ as is typical of a PDF exported from a word processor or contract template.
 | `services_contract_3_annexes.pdf` | Cleaning services contract with 3 annexes (scope, pricing, SLAs) |
 | `services_contract_8_annexes.pdf` | Cleaning services contract with 8 annexes (extended scope and terms) |
 | `travel_expense_policy.pdf` | Employee travel expense policy: limits, submission deadlines, approvals |
+
+Four of the questions are multi-turn cases (`mt-*`) with a seeded `history`: relative references
+(`mt-annex-next`, `mt-rent-year-before`, `mt-travel-grade`) and a topic change (`mt-topic-change`,
+earlier turns about the pool, final question about heating).
 
 The harness supports `.pdf` files; the file's MIME type is inferred from the extension
 and sent in the multipart upload so the app's content-type validation passes.
