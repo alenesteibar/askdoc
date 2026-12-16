@@ -300,18 +300,8 @@ export default class extends Controller {
       track.style.transform = `translateX(${-index * 100}%)`
     }
 
-    this._syncDocumentLink(index)
     this._syncNavDots(index)
     this._updateHighlights()
-  }
-
-  _syncDocumentLink(index) {
-    const slides = this.frameTarget.querySelectorAll("[data-citation-slide]")
-    const docLink = this.frameTarget.querySelector("[data-citation-doc-link]")
-    const activeSlide = slides[index]
-    if (docLink && activeSlide?.dataset.documentUrl) {
-      docLink.setAttribute("href", activeSlide.dataset.documentUrl)
-    }
   }
 
   _syncNavDots(activeIndex) {
@@ -521,6 +511,11 @@ export default class extends Controller {
       if (this.popoverTarget.contains(el)) return
 
       el.classList.toggle(ACTIVE_CLASS, el.dataset.citationId === this.activeCitationId)
+    })
+
+    this.element.querySelectorAll("[data-citation-source-group]").forEach((group) => {
+      const hasActive = Boolean(this.activeCitationId && group.querySelector(`[data-citation-id="${this.activeCitationId}"]`))
+      group.classList.toggle(ACTIVE_CLASS, hasActive)
     })
   }
 }
