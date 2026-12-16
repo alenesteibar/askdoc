@@ -233,6 +233,119 @@ RSpec.describe QuestionAnswerer do
         expect(chat).to have_received(:ask).with(include("Question: #{question}"))
       end
 
+      describe "language instruction" do
+        subject(:answerer) { described_class.new(chunks, question, previous_messages: previous_messages) }
+
+        let(:question) { "sla?" }
+        let(:spanish_text) { "¿Cuál es el plazo de reembolso?" }
+        let(:spanish_message) { double(role: "user", content: spanish_text) }
+        let(:previous_messages) { [ spanish_message, assistant_message ] }
+        let(:inherited_instruction) { "Answer in the same language as the user's previous message: \"#{spanish_text}\", unless the question explicitly asks for another one. This includes the reply when you cannot find an answer: write it in that language, not in English, unless that language is English." }
+        let(:previous_message_text) { "previous message" }
+        let(:standard_instruction) { "Answer in the language of this question, unless it explicitly asks for another one." }
+
+        context "when the question is short and there is history" do
+          it "ends the prompt with the inherited language instruction" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(end_with(inherited_instruction))
+          end
+
+          it "does not include the standard instruction" do
+            answerer.stream { |f| f }
+            expect(chat).not_to have_received(:ask).with(include(standard_instruction))
+          end
+        end
+
+        context "when the question is short and explicitly asks for another language" do
+          let(:question) { "in English?" }
+
+          it "keeps the explicit-language exception in the instruction" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(end_with(inherited_instruction))
+          end
+        end
+
+        context "when the question has exactly 3 words" do
+          let(:question) { "y en 2025?" }
+
+          it "inherits the language" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(end_with(inherited_instruction))
+          end
+        end
+
+        context "when the question has 4 words" do
+          let(:question) { "y en el 2025?" }
+
+          it "uses the standard instruction" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(include(standard_instruction))
+          end
+        end
+
+        context "when an earlier short follow-up is in the history" do
+          let(:short_message) { double(role: "user", content: "2025?") }
+          let(:previous_messages) { [ spanish_message, assistant_message, short_message, assistant_message ] }
+
+          it "quotes the last longer user message" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(end_with(inherited_instruction))
+          end
+        end
+
+        context "when the history has several longer user messages" do
+          let(:older_message) { double(role: "user", content: "Quién fue el presidente en 1984?") }
+          let(:previous_messages) { [ older_message, assistant_message, spanish_message, assistant_message ] }
+
+          it "quotes the last one" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(end_with(inherited_instruction))
+          end
+        end
+
+        context "when the history has only short user messages" do
+          let(:short_message) { double(role: "user", content: "2025?") }
+          let(:previous_messages) { [ short_message, assistant_message ] }
+
+          it "uses the standard instruction" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(include(standard_instruction))
+          end
+        end
+
+        context "when the history has no user message" do
+          let(:previous_messages) { [ assistant_message ] }
+
+          it "uses the standard instruction" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(include(standard_instruction))
+          end
+        end
+
+        context "when the question is long" do
+          let(:question) { "What is the refund deadline for annual plans?" }
+
+          it "uses the standard instruction" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(include(standard_instruction))
+          end
+
+          it "does not mention the previous message" do
+            answerer.stream { |f| f }
+            expect(chat).not_to have_received(:ask).with(include(previous_message_text))
+          end
+        end
+
+        context "when the question is short and there is no history" do
+          let(:previous_messages) { [] }
+
+          it "uses the standard instruction" do
+            answerer.stream { |f| f }
+            expect(chat).to have_received(:ask).with(include(standard_instruction))
+          end
+        end
+      end
+
       context "when the assistant history content is longer than HISTORY_ASSISTANT_MAX_LENGTH" do
         let(:long_message) { double(role: "assistant", content: long_answer) }
         let(:previous_messages) { [ user_message, long_message ] }

@@ -6,6 +6,10 @@ class QuestionAnswerer
   HISTORY_ASSISTANT_MAX_LENGTH = 300
   LANGUAGE_INSTRUCTION = "Answer in the language of this question, unless it explicitly asks for another one. " \
     "If the question is too short or ambiguous to tell, use the language of the previous conversation, then of the excerpts."
+  INHERITED_LANGUAGE_INSTRUCTION = "Answer in the same language as the user's previous message: \"%{message}\", " \
+    "unless the question explicitly asks for another one. " \
+    "This includes the reply when you cannot find an answer: write it in that language, not in English, unless that language is English."
+  SHORT_TEXT_MAX_WORDS = 3
   SYSTEM_PROMPT = <<~PROMPT.freeze
     You are a precise assistant that answers questions exclusively from the
     provided document excerpts. Follow these rules without exception:
@@ -61,8 +65,24 @@ class QuestionAnswerer
     end
 
     parts << "Question: #{@question}"
-    parts << LANGUAGE_INSTRUCTION
+    parts << language_instruction
     parts.join("\n\n")
+  end
+
+  def language_instruction
+    reference = language_reference_message
+    return LANGUAGE_INSTRUCTION unless short_text?(@question) && reference
+
+    format(INHERITED_LANGUAGE_INSTRUCTION, message: history_content(reference))
+  end
+
+  # Last user message long enough to carry a language cue.
+  def language_reference_message
+    @previous_messages.reverse.find { |m| m.role == "user" && !short_text?(history_content(m)) }
+  end
+
+  def short_text?(text)
+    text.to_s.split.size <= SHORT_TEXT_MAX_WORDS
   end
 
   def history_content(message)
