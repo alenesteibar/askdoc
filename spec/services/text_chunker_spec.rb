@@ -142,5 +142,101 @@ RSpec.describe TextChunker do
         expect(chunks.join(" ").split).to eq(text.split)
       end
     end
+
+    context "when handling Markdown headings" do
+      let(:size) { 80 }
+      let(:text) do
+        "This first paragraph fills most of the chunk length comfortably.\n\n" \
+          "## Section Two\n\n" \
+          "Details about section two belong right under the heading."
+      end
+
+      it "does not leave a heading orphaned at the end of the previous chunk" do
+        expect(chunks.first).not_to include("## Section Two")
+        expect(chunks.last).to start_with("## Section Two\n\n")
+      end
+    end
+
+    context "when handling a Markdown table that fits within size" do
+      let(:size) { 120 }
+      let(:table) do
+        "| Name | Role | Team |\n" \
+          "| --- | --- | --- |\n" \
+          "| Alice | Engineer | Core |\n" \
+          "| Bob | Designer | UX |"
+      end
+      let(:text) { "Intro text that takes up plenty of space before the table.\n\n#{table}" }
+
+      it "keeps the table intact in its own chunk" do
+        expect(chunks.last).to eq(table)
+      end
+    end
+
+    context "when handling a Markdown table larger than size" do
+      let(:size) { 95 }
+      let(:header) { "| Item | Qty | Price |\n| --- | --- | --- |" }
+      let(:text) do
+        <<~MD
+          #{header}
+          | Apple | 10 | $5 |
+          | Banana | 20 | $8 |
+          | Cherry | 30 | $12 |
+          | Date | 40 | $16 |
+        MD
+      end
+
+      it "splits the table into multiple chunks" do
+        expect(chunks.size).to be > 1
+      end
+
+      it "repeats the header and separator in every chunk" do
+        expect(chunks).to all(start_with("#{header}\n"))
+      end
+
+      it "respects size for all table chunks" do
+        expect(chunks).to all(satisfy { |c| c.length <= size })
+      end
+
+      it "preserves every table row across chunks" do
+        expect(chunks.join("\n")).to include("| Apple |", "| Banana |", "| Cherry |", "| Date |")
+      end
+    end
+
+    context "when handling a Markdown list larger than size" do
+      let(:size) { 55 }
+      let(:text) do
+        <<~MD
+          - First bullet point item
+          - Second bullet point item
+          - Third bullet point item
+        MD
+      end
+
+      it "splits at item boundaries while preserving newline-separated list syntax" do
+        expect(chunks.size).to be > 1
+        expect(chunks).to all(satisfy { |c| c.length <= size })
+        expect(chunks).to all(satisfy { |c| c.lines.all? { |line| line.start_with?("- ") } })
+      end
+    end
+
+    context "when handling a fenced code block" do
+      let(:size) { 60 }
+      let(:text) do
+        <<~MD
+          ```ruby
+          first_line = 1
+          second_line = 2
+          third_line = 3
+          fourth_line = 4
+          ```
+        MD
+      end
+
+      it "splits long code blocks with balanced fences" do
+        expect(chunks.size).to be > 1
+        expect(chunks).to all(start_with("```ruby\n"))
+        expect(chunks).to all(end_with("\n```"))
+      end
+    end
   end
 end

@@ -80,3 +80,5 @@ group :test do
 end
 
 gem "dockerfile-rails", ">= 1.7", group: :development
+
+gem "combine_pdf", "~> 1.0"
