@@ -11,6 +11,9 @@ RSpec.describe ConversationTitleGenerator do
   let(:temperature) { 0.3 }
   let(:max_input_length) { 500 }
   let(:max_title_length) { 60 }
+  let(:expected_language_rule) { "same language as the" }
+  let(:expected_no_translation) { "never translate it into English" }
+  let(:expected_preserved_terms) { "acronyms and proper" }
   let(:chat) { instance_double(RubyLLM::Chat) }
   let(:response) { instance_double(RubyLLM::Message, content: title) }
 
@@ -45,6 +48,13 @@ RSpec.describe ConversationTitleGenerator do
       generator.call
       expect(chat).to have_received(:with_instructions).with(
         include("maximum #{max_title_length} characters").and(include("no quotes"))
+      )
+    end
+
+    it "instructs the model to keep the input language and not translate to English" do
+      generator.call
+      expect(chat).to have_received(:with_instructions).with(
+        include(expected_language_rule).and(include(expected_no_translation)).and(include(expected_preserved_terms))
       )
     end
 
