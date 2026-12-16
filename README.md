@@ -10,11 +10,11 @@ A web application and REST API for asking questions about your own documents. Up
 
 ## Features
 
-* Upload PDF documents and ask questions about them in natural language
+* Upload PDF documents (up to 100 pages) and ask questions about them in natural language
 * Answers are drawn only from your documents, with numbered citations to the source excerpts; the model is instructed to say so when the excerpts are not enough
 * Streaming answers in the web UI (WebSocket); REST API with JWT authentication, OpenAPI docs at `/api-docs`, and polling for the completed answer
 * Semantic document search in the web UI (user-scoped)
-* Automatic document summaries and conversation titles
+* Automatic structured document summaries (overview, key points, document type, entities) and conversation titles in the user's language
 * Rate limiting on the API, login and sign-up, plus a per-user daily question limit
 
 ---
@@ -22,7 +22,7 @@ A web application and REST API for asking questions about your own documents. Up
 ## Tech stack
 
 **Backend**
-- Ruby 3.4.13 / Rails 8.1.4
+- Ruby 3.4.13 / Rails 8.1.4.1
 - PostgreSQL 18 with pgvector extension
 - Solid Queue (jobs), Solid Cable (WebSocket)
 - Rack::Attack (rate limiting)
@@ -30,9 +30,10 @@ A web application and REST API for asking questions about your own documents. Up
 
 **Data & AI**
 - OpenAI `text-embedding-3-small` (1536-dim embeddings)
-- Claude Haiku 4.5 — question answering and conversation titles
-- OpenAI `gpt-4.1-mini` — document summarization
-- [RubyLLM](https://github.com/crmne/ruby_llm) for LLM client abstraction
+- Claude Haiku 4.5 — question answering and per-chunk context notes
+- OpenAI `gpt-4.1-mini` — structured document summarization
+- OpenAI `gpt-5.4-nano` — conversation titles
+- [RubyLLM](https://github.com/crmne/ruby_llm) for LLM client abstraction (models centralized in [`LlmModels`](app/models/llm_models.rb))
 
 **Frontend**
 - Hotwire (Turbo + Stimulus), Tailwind CSS — server-rendered HTML
@@ -51,16 +52,16 @@ A web application and REST API for asking questions about your own documents. Up
 ```mermaid
 flowchart LR
     A[Upload file] --> B[Active Storage\nS3 / local disk]
-    B --> C[ProcessDocumentJob]
-    C --> D[Extract text\nPDF]
+    B --> C[ProcessDocumentJob\nresumable steps]
+    C --> D[Extract text\nPDF ≤ 100 pages]
     D --> E[TextChunker\n1000 chars · paragraph-based]
     E --> F[OpenAI embed\ntext-embedding-3-small]
     F --> G[pgvector\ndocument_chunks]
-    G --> P[document processed\nsearchable]
-    P --> I[OpenAI gpt-4.1-mini\n≤ 80-word summary]
-    I --> J[documents\nsummary saved]
-    J --> L[Claude Haiku 4.5\n1–2 sentence context note]
-    L --> M[batch re-embed context + chunk\nupdate document_chunks]
+    G --> I[OpenAI gpt-4.1-mini\nstructured summary]
+    I --> J[documents\nsummary & metadata saved]
+    J --> L[Claude Haiku 4.5\nparallel 8-chunk windows\n≤ 20-word context note]
+    L --> M[re-embed & persist per window\nupdate document_chunks]
+    M --> P[document processed\nsearchable]
 ```
 
 ### Query
@@ -69,7 +70,7 @@ flowchart LR
 flowchart LR
     A[User question] --> B[OpenAI embed\nquery vector]
     A -.->|first message only| T[GenerateConversationTitleJob]
-    T --> U[Claude Haiku 4.5\ntitle generation]
+    T --> U[OpenAI gpt-5.4-nano\ntitle generation]
     U --> V[conversations\ntitle saved]
     B --> C[pgvector cosine search\nuser-scoped · top 5]
     H[Conversation history\nup to 10 messages] --> D
@@ -85,8 +86,8 @@ flowchart LR
 | Stage | Detail | Code |
 |---|---|---|
 | **Chunk** | Split at blank lines into paragraphs.<br>Long paragraphs are cut into sentences; short ones are merged up to 1000 characters (`CHUNK_SIZE`). | [text_chunker.rb](app/services/text_chunker.rb) |
-| **Contextualise** | After chunking, each chunk gets a 1–2 sentence LLM-generated note (Claude Haiku 4.5, max 40 words) that situates it within the document using the document summary and its neighbours. The note is prepended before re-embedding so the vector captures the chunk's role, not just its text. | [chunk_context_generator.rb](app/services/chunk_context_generator.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [generate_chunk_contexts_job.rb](app/jobs/generate_chunk_contexts_job.rb) |
-| **Embed** | Each chunk is first embedded as plain text. After contextualising, it is embedded again as `"context note\n\nchunk text"`, replacing the first vector (if the note fails, the plain vector stays). Queries are embedded as-is at request time. Both use OpenAI `text-embedding-3-small`. | [chunk_document_job.rb](app/jobs/chunk_document_job.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [chunk_retriever.rb](app/services/chunk_retriever.rb) |
+| **Contextualise** | After chunking and summarizing, chunks are processed in parallel windows of 8 (up to 4 threads, with 2 preceding chunks of overlap). Each chunk gets a single concise sentence (Claude Haiku 4.5, max 20 words) situating it within the document using the structured document context (type, entities, summary, key points) and surrounding text. The note is prepended before re-embedding so the vector captures the chunk's role, not just its text. | [chunk_context_generator.rb](app/services/chunk_context_generator.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [process_document_job.rb](app/jobs/process_document_job.rb) |
+| **Embed** | Each chunk is first embedded as plain text during the chunking step. As each contextualization window completes, its chunks are re-embedded and saved together as `"context note\n\nchunk text"`, replacing the plain vectors (if a window fails, the plain vectors stay). Queries are embedded as-is at request time. Both use OpenAI `text-embedding-3-small`. | [process_document_job.rb](app/jobs/process_document_job.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [chunk_retriever.rb](app/services/chunk_retriever.rb) |
 | **Retrieve** | The 5 nearest chunks by cosine similarity are fetched from pgvector, restricted to the current user's documents. | [chunk_retriever.rb](app/services/chunk_retriever.rb) |
 | **Prompt** | Chunks are numbered and sent to the model. When a chunk has a context note, it is prepended before the chunk text. The system prompt forbids the model from using any knowledge outside the provided excerpts. | [question_answerer.rb](app/services/question_answerer.rb) |
 | **Cite** | The model cites sources as `[1]`, `[2]`, etc. These are parsed, deduplicated, renumbered, and stored as `MessageCitation` records linked to the original `DocumentChunk`. | [citation_builder.rb](app/services/citation_builder.rb) |
@@ -104,7 +105,7 @@ Chunk embeddings are stored in a `vector(1536)` column on `document_chunks` and 
 
 **<ins>Strict RAG: the model decides when there is no answer</ins>**
 
-Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. The system prompt forbids outside knowledge, sets temperature to 0.1, requires numbered citations, and tells the model to reply with exactly "I could not find an answer in your documents." if the excerpts are not enough.
+Retrieval always returns the top 5 chunks; there is no similarity threshold, because a fixed cutoff depends on the corpus and chunk size and is hard to calibrate. The system prompt forbids outside knowledge, sets temperature to 0.1, requires numbered citations, and instructs the model to answer in the user's language — replying with "I could not find an answer in your documents." in English (or the concise equivalent in the user's language) if the excerpts are not enough.
 
 *Trade-off:* correctness depends on the model following the prompt, tokens are spent on irrelevant chunks, and questions that need reasoning beyond the text get the fallback.
 
@@ -114,11 +115,11 @@ Retrieval always returns the top 5 chunks; there is no similarity threshold, bec
 
 *Trade-off:* the web UI receives tokens as they arrive; API clients get no push and must poll. While the status is `streaming`, `content` is still `""` in the database — the answer is written atomically on completion — so clients must wait for `complete`.
 
-**<ins>Model split: OpenAI for embeddings, Claude for generation</ins>**
+**<ins>Model split: OpenAI for embeddings, summaries & titles; Claude for Q&A and chunk context</ins>**
 
-Embeddings use OpenAI `text-embedding-3-small`, pinned in `config/initializers/ruby_llm.rb` (Anthropic has no first-party embedding model); Q&A and per-chunk context generation use Claude Haiku 4.5 for latency and cost; one-off document summaries use OpenAI `gpt-4.1-mini` for cost, called over the Chat Completions protocol because `ruby_llm`'s default Responses protocol sends a reasoning field that non-reasoning models reject. All go through `ruby_llm`.
+All model names are centralized in [`app/models/llm_models.rb`](app/models/llm_models.rb). Embeddings use OpenAI `text-embedding-3-small` (Anthropic has no first-party embedding model); Q&A and per-chunk context generation use Claude Haiku 4.5 for latency and cost; structured document summaries use OpenAI `gpt-4.1-mini` over the Chat Completions protocol (because `ruby_llm`'s default Responses protocol sends a reasoning field that non-reasoning models reject); and conversation titles use OpenAI `gpt-5.4-nano`. All go through `ruby_llm`.
 
-*Trade-off:* two vendors and three model profiles to manage, and changing the embedding model means re-embedding every chunk.
+*Trade-off:* two vendors and four model profiles to manage, and changing the embedding model means re-embedding every chunk.
 
 **<ins>PostgreSQL-only infrastructure (Solid Queue, Cable)</ins>**
 
@@ -170,7 +171,7 @@ The entrypoint runs `db:prepare` on start, so the database is created and migrat
 Sign up at http://localhost:3000/users/new, or load the seed account (development only):
 
 ```bash
-docker compose run --rm web bin/rails db:seed
+docker compose exec web bin/rails db:seed
 # Creates test@test.com / password1234
 ```
 
@@ -181,8 +182,8 @@ See the [API](#api) section to get a JWT.
 Tests pass without real API keys — no external calls are made:
 
 ```bash
-docker compose run --rm web bin/rails db:test:prepare
-docker compose run --rm web bin/rspec
+docker compose exec web env RAILS_ENV=test bin/rails db:test:prepare
+docker compose exec web bin/rspec
 ```
 
 ---
@@ -196,7 +197,7 @@ All errors use `{ "error": { "code": "...", "message": "..." } }`; validation er
 | Step | Call | Notes |
 |------|------|-------|
 | Authenticate | `POST /api/v1/auth/token` | Returns a JWT |
-| Upload document | `POST /api/v1/documents` | application/pdf; poll `GET /documents/:id` until `status: "processed"` |
+| Upload document | `POST /api/v1/documents` | application/pdf (max 100 pages); poll `GET /documents/:id` until `status: "processed"` |
 | Create conversation | `POST /api/v1/conversations` | No request body |
 | Send question | `POST /api/v1/conversations/:id/messages` | Returns `202 Accepted` immediately; see the Asynchronous answers entry in [Design decisions](#design-decisions) |
 | Poll for answer | `GET /api/v1/conversations/:id/messages` | Returns a bare array; filter by message id; poll every 1–2 s |
@@ -236,12 +237,12 @@ Completed response:
 ## Testing & CI
 
 ```bash
-docker compose run --rm web bin/rspec                                                    # full suite
-docker compose run --rm web bin/rspec spec/models/                                       # models only
-docker compose run --rm web bin/rubocop                                                  # lint
-docker compose run --rm web bin/brakeman --no-pager                                      # security scan
-docker compose run --rm web bin/bundler-audit                                            # gem CVE audit
-docker compose run --rm -e RAILS_ENV=test web bundle exec rails rswag:specs:swaggerize  # regenerate OpenAPI spec
+docker compose exec web bin/rspec                                                      # full suite
+docker compose exec web bin/rspec spec/models/                                         # models only
+docker compose exec web bin/rubocop                                                    # lint
+docker compose exec web bin/brakeman --no-pager                                        # security scan
+docker compose exec web bin/bundler-audit                                              # gem CVE audit
+docker compose exec web env RAILS_ENV=test bin/rails rswag:specs:swaggerize            # regenerate OpenAPI spec
 ```
 
 The suite covers models, services, jobs, requests, serializers, channels, and integration specs; LLM and embedding calls are stubbed so the suite runs without API keys.
@@ -275,7 +276,9 @@ docker compose exec web bin/rake 'eval:compare[tmp/eval/run_a.json,tmp/eval/run_
 
 Results are written to `tmp/eval/` (git-ignored). See [`eval/README.md`](eval/README.md) for the dataset format and the branch-overlay workflow for comparing pipeline variants.
 
-**Experiment reports:** [`docs/experiments/chunking-and-context.md`](docs/experiments/chunking-and-context.md) — chunk size and per-chunk context experiment.
+**Experiment reports:**
+- [`docs/experiments/chunking-and-context.md`](docs/experiments/chunking-and-context.md) — chunk size and per-chunk context experiment.
+- [`docs/experiments/llm-model-comparison.md`](docs/experiments/llm-model-comparison.md) — LLM model comparison across context generation, summarization, and question answering.
 
 ---
 
@@ -304,7 +307,6 @@ Alternatives considered and rejected:
 
 - **Retrieval is fixed at top-5** — No re-ranking, MMR, or hybrid search. Relevant sections from different parts of a long document can be crowded out by more similar but less useful chunks.
 - **No vector index** — Retrieval is an exact scan; add an HNSW index once the number of chunks makes search slow.
-- **Answer quality is not evaluated** — Tests stub the LLM, so they verify the pipeline but not that the model sticks to the retrieved excerpts; a small evaluation set (questions with and without an answer in the documents) run against the real model would.
 - **Retrieval is not scoped to a single document** — Questions are always answered across all of the user's documents; there is no way to target a specific one.
 - **No streaming in the REST API** — REST consumers must poll `GET messages`; a Server-Sent Events endpoint would give real-time delivery without a WebSocket connection.
 - **Scanned PDFs are not supported** — `pdf-reader` extracts the text layer only; image-only PDFs are marked `failed` with `failure_reason: no_text`.
