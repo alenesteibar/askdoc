@@ -176,7 +176,12 @@ class Runner
   def grade_answer(message, question)
     return :timeout if message.nil?
 
-    @grader.grade(message["content"], expected: question["expected"], forbidden: question["forbidden"] || [])
+    @grader.grade(
+      message["content"],
+      expected: question["expected"],
+      forbidden: question["forbidden"] || [],
+      citations: message["citations"] || []
+    )
   end
 
   def init_results

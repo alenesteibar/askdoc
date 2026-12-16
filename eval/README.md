@@ -68,9 +68,9 @@ Supported by the app: `application/pdf`.
 | Grade       | Condition                                                         |
 |-------------|-------------------------------------------------------------------|
 | `timeout`   | Answer not complete after 180 s (the run continues)               |
-| `not_found` | Answer starts with "I could not find an answer in your documents."|
 | `correct`   | All `expected` strings present AND no `forbidden` string present  |
-| `wrong`     | Anything else                                                     |
+| `not_found` | Not correct, and the answer has no citations (any language)       |
+| `wrong`     | Not correct, and the answer has citations                         |
 
 Before matching, the answer and the `expected`/`forbidden` strings are normalized:
 case-folded, `€`/`euro`/`euros` removed and whitespace collapsed. So "Eleven" matches

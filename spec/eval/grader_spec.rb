@@ -7,10 +7,11 @@ RSpec.describe Grader do
   subject(:grader) { described_class.new }
 
   describe "#grade" do
-    subject(:grade) { grader.grade(answer, expected: expected, forbidden: forbidden) }
+    subject(:grade) { grader.grade(answer, expected: expected, forbidden: forbidden, citations: citations) }
 
     let(:expected) { [ "3,750 euros" ] }
     let(:forbidden) { [ "2,500 euros" ] }
+    let(:citations) { [ { "document_id" => 1 } ] }
 
     context "when the answer contains the expected string" do
       let(:answer) { "The tenant paid a deposit of 3,750 euros [1]." }
@@ -50,10 +51,38 @@ RSpec.describe Grader do
       it { is_expected.to eq(:wrong) }
     end
 
-    context "when the answer starts with the unavailable sentence" do
-      let(:answer) { "I could not find an answer in your documents.\n\nThe excerpts mention 3,750 euros." }
+    context "when the expected string is present and there are no citations" do
+      let(:answer) { "The tenant paid a deposit of 3,750 euros." }
+      let(:citations) { [] }
+
+      it { is_expected.to eq(:correct) }
+    end
+
+    context "when the answer is in Spanish and has no citations" do
+      let(:answer) { "No encontré una respuesta en tus documentos." }
+      let(:citations) { [] }
 
       it { is_expected.to eq(:not_found) }
+    end
+
+    context "when the answer is in Portuguese and has no citations" do
+      let(:answer) { "Não encontrei uma resposta nos seus documentos." }
+      let(:citations) { [] }
+
+      it { is_expected.to eq(:not_found) }
+    end
+
+    context "when the English sentence has no citations" do
+      let(:answer) { "I could not find an answer in your documents." }
+      let(:citations) { [] }
+
+      it { is_expected.to eq(:not_found) }
+    end
+
+    context "when the English sentence has citations" do
+      let(:answer) { "I could not find an answer in your documents." }
+
+      it { is_expected.to eq(:wrong) }
     end
   end
 
