@@ -7,12 +7,19 @@ class ProcessDocumentJob < ApplicationJob
   include ActiveJob::Continuable
 
   CHUNK_SEPARATOR = "\n\n"
+  MARKDOWN_EXTRACTION = "markdown"
+  PLAIN_TEXT_EXTRACTION = "plain_text"
+  EXTRACTORS = {
+    MARKDOWN_EXTRACTION => DocumentTextExtractor,
+    PLAIN_TEXT_EXTRACTION => PdfPlainTextExtractor
+  }.freeze
   SUMMARY_FAILURE_LOG = "[ProcessDocumentJob] %<error>s: summary failed for document %<id>s"
+  EXTRACTION_FALLBACK_LOG = "[ProcessDocumentJob] Markdown extraction failed after retries for document %<id>s; falling back to plain text"
 
   class StaleDocumentError < StandardError; end
 
   queue_as :default
-  limits_concurrency to: 1, key: ->(document_id, _blob_id) { document_id }
+  limits_concurrency to: 1, key: ->(document_id, _blob_id, **) { document_id }
 
   # Rails checks handlers last to first, so the most specific goes last.
   retry_on StandardError, attempts: 3, wait: :polynomially_longer
@@ -25,10 +32,12 @@ class ProcessDocumentJob < ApplicationJob
     resolve_discarded_document
   end
 
-  def perform(document_id, blob_id)
+  def perform(document_id, blob_id, extraction: MARKDOWN_EXTRACTION)
     @document_id = document_id
     @blob_id = blob_id
+    @extraction = extraction
     @chunk_step_completed = false
+    @extraction_failed = false
 
     step :chunk
     @chunk_step_completed = true
@@ -46,6 +55,10 @@ class ProcessDocumentJob < ApplicationJob
 
   def blob_id
     @blob_id || arguments.second
+  end
+
+  def extraction
+    @extraction || arguments.grep(Hash).first&.symbolize_keys&.fetch(:extraction, MARKDOWN_EXTRACTION) || MARKDOWN_EXTRACTION
   end
 
   def chunk
@@ -78,8 +91,19 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def extract_chunks(document)
-    content = DocumentTextExtractor.new(document).call
+    content = extract_text(document)
     content.blank? ? [] : TextChunker.new(content).call
+  end
+
+  def extract_text(document)
+    extractor_class.new(document).call
+  rescue StandardError
+    @extraction_failed = true
+    raise
+  end
+
+  def extractor_class
+    EXTRACTORS.fetch(extraction, DocumentTextExtractor)
   end
 
   def embed(chunks)
@@ -153,11 +177,26 @@ class ProcessDocumentJob < ApplicationJob
     document = Document.find_by(id: document_id)
     return if document.nil? || document.processed? || stale?(document)
 
-    chunk_step_completed? ? complete_document_after_discard(document) : fail_document(document)
+    if chunk_step_completed?
+      complete_document_after_discard(document)
+    elsif should_fallback_to_plain_text?
+      enqueue_plain_text_fallback(document)
+    else
+      fail_document(document)
+    end
   end
 
   def chunk_step_completed?
     @chunk_step_completed == true
+  end
+
+  def should_fallback_to_plain_text?
+    @extraction_failed == true && extraction == MARKDOWN_EXTRACTION
+  end
+
+  def enqueue_plain_text_fallback(document)
+    Rails.logger.warn(format(EXTRACTION_FALLBACK_LOG, id: document.id))
+    self.class.perform_later(document.id, blob_id, extraction: PLAIN_TEXT_EXTRACTION)
   end
 
   def complete_document_after_discard(document)

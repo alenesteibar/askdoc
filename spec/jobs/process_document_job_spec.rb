@@ -417,6 +417,63 @@ RSpec.describe ProcessDocumentJob, type: :job do
     end
   end
 
+  describe "extraction fallback" do
+    let(:extraction_error) { StandardError.new("LLM down") }
+    let(:plain_text_extractor) { instance_double(PdfPlainTextExtractor, call: content) }
+
+    before do
+      allow(extractor).to receive(:call).and_raise(extraction_error)
+      allow(PdfPlainTextExtractor).to receive(:new).and_return(plain_text_extractor)
+    end
+
+    context "when markdown extraction fails before retries are exhausted" do
+      it "enqueues a retry of markdown extraction" do
+        expect { perform }.to have_enqueued_job(described_class)
+      end
+
+      it "keeps the document processing" do
+        perform
+        expect(document.reload.status).to eq(processing_status)
+      end
+    end
+
+    context "when markdown extraction exhausts StandardError retries" do
+      before { job.exception_executions = { standard_error_key => 2 } }
+
+      it "enqueues a plain-text fallback job instead of failing" do
+        expect { suppress(StandardError) { perform } }
+          .to have_enqueued_job(described_class).with(document_id, blob_id, extraction: described_class::PLAIN_TEXT_EXTRACTION)
+      end
+
+      it "keeps the document processing" do
+        suppress(StandardError) { perform }
+        expect(document.reload.status).to eq(processing_status)
+      end
+    end
+
+    context "when running in plain-text fallback mode" do
+      let(:job) { described_class.new(document_id, blob_id, extraction: described_class::PLAIN_TEXT_EXTRACTION) }
+
+      it "uses PdfPlainTextExtractor and completes processing" do
+        perform
+        expect(PdfPlainTextExtractor).to have_received(:new).with(document).once
+        expect(document.reload.status).to eq("processed")
+      end
+
+      context "when plain-text fallback also exhausts retries" do
+        before do
+          allow(plain_text_extractor).to receive(:call).and_raise(extraction_error)
+          job.exception_executions = { standard_error_key => 2 }
+        end
+
+        it "marks the document failed with processing_error" do
+          suppress(StandardError) { perform }
+          expect(document.reload).to have_attributes(status: "failed", failure_reason: expected_failure_reason)
+        end
+      end
+    end
+  end
+
   describe "concurrency limit" do
     it "limits concurrency to one job per document" do
       expect(described_class.concurrency_limit).to eq(1)
