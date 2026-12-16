@@ -20,4 +20,75 @@
   .markdown table { width: 100%; border-collapse: collapse; margin-bottom: 0.5rem; font-size: 0.875em; }
   .markdown th { text-align: left; font-weight: 600; padding: 0.375rem 0.5rem; border-bottom: 2px solid rgb(229 231 235); }
   .markdown td { padding: 0.375rem 0.5rem; border-bottom: 1px solid rgb(243 244 246); }
+
+  .markdown .citation-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.15rem;
+    padding: 0 0.35rem;
+    margin-left: 0.15rem;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    border-radius: 9999px;
+    vertical-align: 1px;
+    text-decoration: none;
+    background-color: rgb(238 242 255);
+    color: rgb(79 70 229);
+    transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  }
+  .markdown a.citation-pill:hover {
+    background-color: rgb(224 231 255);
+    color: rgb(55 48 163);
+  }
+  .markdown a.citation-pill.is-active {
+    background-color: rgb(79 70 229);
+    color: rgb(255 255 255);
+    box-shadow: 0 0 0 2px rgb(199 210 254);
+  }
+
+  .citation-source-chip.is-active {
+    border-color: rgb(99 102 241);
+    background-color: rgb(238 242 255);
+    color: rgb(67 56 202);
+  }
+
+  .citation-backdrop {
+    transition: opacity 240ms ease;
+  }
+  .citation-popover {
+    filter: drop-shadow(0 14px 28px rgba(15, 23, 42, 0.14));
+    transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+    touch-action: pan-y;
+  }
+  .citation-slides-track {
+    display: flex;
+    will-change: transform;
+  }
+  .citation-slides-track.is-animating {
+    transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .citation-scroll-area {
+    transition: height 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .citation-popover-tail {
+    position: absolute;
+    left: -10px;
+    width: 0;
+    height: 0;
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    border-right: 10px solid rgb(199 210 254);
+  }
+  .citation-popover-tail::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: -8px;
+    border-top: 8px solid transparent;
+    border-bottom: 8px solid transparent;
+    border-right: 9px solid rgb(255 255 255);
+  }
 }
