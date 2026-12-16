@@ -42,9 +42,24 @@ Results are written to `tmp/eval/` (git-ignored; survives branch switches).
 
 `forbidden` may be an empty list.
 
+A case may add an optional `history`: earlier turns of the conversation.
+
+```yaml
+  history:
+    - role: user
+      content: "What is the emergency number for the pool?"
+    - role: assistant
+      content: "It is 900 802 802."
+```
+
+The runner writes these turns straight into the DB (assistant turns as `complete`) and sends
+only the final `question` through the API. Seeded messages are backdated 25 hours (a few
+seconds apart, to keep their order), so they do not count towards `Message::DAILY_QUESTION_LIMIT`.
+`Runner::MAX_QUESTIONS` is 48 and must stay below that limit (50).
+
 ## Documents (`eval/documents/`)
 
-The dataset contains 8 PDF documents and 42 questions. The PDFs are generated from
+The dataset contains 8 PDF documents and 46 questions. The PDFs are generated from
 plain text sources and contain no Markdown headings — text runs as continuous paragraphs,
 as is typical of a PDF exported from a word processor or contract template.
 
@@ -58,6 +73,10 @@ as is typical of a PDF exported from a word processor or contract template.
 | `services_contract_3_annexes.pdf` | Cleaning services contract with 3 annexes (scope, pricing, SLAs) |
 | `services_contract_8_annexes.pdf` | Cleaning services contract with 8 annexes (extended scope and terms) |
 | `travel_expense_policy.pdf` | Employee travel expense policy: limits, submission deadlines, approvals |
+
+Four of the questions are multi-turn cases (`mt-*`) with a seeded `history`: relative references
+(`mt-annex-next`, `mt-rent-year-before`, `mt-travel-grade`) and a topic change (`mt-topic-change`,
+earlier turns about the pool, final question about heating).
 
 The harness supports `.pdf` files; the file's MIME type is inferred from the extension
 and sent in the multipart upload so the app's content-type validation passes.
@@ -84,16 +103,28 @@ Computed by calling `ChunkRetriever` directly inside the Rails process (same sto
 deterministic). Score = 1 if **all** `expected` strings appear across the top-k retrieved chunks.
 `k` = `ChunkRetriever::CHUNK_LIMIT` (currently 5).
 
+The query is the one production retrieves with (`ConversationContextBuilder#retrieval_query`), read
+right after the final question is sent, while the answer is still pending. For single-turn cases it
+is the question itself; for multi-turn cases it is whatever production builds from the history. The
+eval does not know how that query is built, so a new strategy is measured by comparing result files
+from before and after the change.
+
+When the dataset has multi-turn cases, the report ends with
+`Multi-turn: correct X/N, recall@k Y/N`.
+
 ## Result JSON fields
 
 Each run entry in the JSON output includes:
 
 | Field | Description |
 |-------|-------------|
+| `multi_turn` | `true` for cases with a `history` |
 | `grade` | `correct`, `not_found`, `wrong`, or `timeout` |
 | `recall_at_k` | `true` if all expected strings appear in the top-k retrieved chunks |
 | `retrieved_chunk_ids` | IDs of the chunks returned by `ChunkRetriever` |
 | `chunk_stats` | `count`, `min_length`, `median_length`, `max_length` from the DB for this repetition |
+
+The top-level `summary.multi_turn` has `runs`, `correct` and `recall_hits` for the multi-turn runs.
 
 ## Comparing pipeline variants
 

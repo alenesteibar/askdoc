@@ -7,7 +7,7 @@ require "securerandom"
 # create user → upload docs → wait → sanity check → ask questions → destroy user.
 # Using a fresh user per repetition keeps every user well under DAILY_QUESTION_LIMIT.
 class Runner
-  MAX_QUESTIONS = 45          # hard guard: MAX_QUESTIONS < Message::DAILY_QUESTION_LIMIT
+  MAX_QUESTIONS = 48          # hard guard: must stay below Message::DAILY_QUESTION_LIMIT (50)
   INGESTION_INTERVAL = 5      # seconds between document status polls
   INGESTION_MAX_RETRIES = 60  # 5 minutes total (covers chunking + embedding + context generation)
   ANSWER_INTERVAL = 3         # seconds between message status polls
@@ -141,14 +141,16 @@ class Runner
   end
 
   def ask_question(api, user, question, rep_num, chunk_stats)
-    conv = api.create_conversation
-    api.send_message(conversation_id: conv["id"], content: question["question"])
+    seeded = seed_history(user, question)
+    conversation_id = seeded ? seeded.conversation.id : api.create_conversation["id"]
+    api.send_message(conversation_id: conversation_id, content: question["question"])
+    recall, chunk_ids = measure_recall(user, conversation_id, question)
 
-    message = wait_for_answer(api, conv, question)
-    recall, chunk_ids = @grader.recall_at_k(user, question["question"], expected: question["expected"])
+    message = wait_for_answer(api, conversation_id, question)
 
     {
       run: rep_num,
+      multi_turn: seeded.present?,
       answer: message&.dig("content").to_s,
       citations: message&.dig("citations") || [],
       retrieved_chunk_ids: chunk_ids,
@@ -158,11 +160,29 @@ class Runner
     }
   end
 
+  # Cases with a `history` start from a seeded conversation; only the final question goes through the API.
+  def seed_history(user, question)
+    return if question["history"].blank?
+
+    HistorySeeder.new(user).call(question["history"])
+  end
+
+  # Measured right after sending, while the answer is still pending, so the query sees
+  # the same messages production retrieves with and the answer never leaks into it.
+  def measure_recall(user, conversation_id, question)
+    @grader.recall_at_k(user, retrieval_query(user, conversation_id), expected: question["expected"])
+  end
+
+  # The query AnswerConversationJob retrieves with, whatever the builder does to build it.
+  def retrieval_query(user, conversation_id)
+    ConversationContextBuilder.new(user.conversations.find(conversation_id)).call.retrieval_query
+  end
+
   # Returns nil when the answer is not complete in time, so one slow answer
   # does not abort the whole run.
-  def wait_for_answer(api, conv, question)
+  def wait_for_answer(api, conversation_id, question)
     @answer_poller.poll(description: "answer for #{question["id"]}") do
-      last = api.get_messages(conv["id"]).last
+      last = api.get_messages(conversation_id).last
       next if last.nil?
       case last["status"]
       when "complete" then last

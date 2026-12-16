@@ -2,7 +2,7 @@
 
 def load_eval_harness
   dir = Rails.root.join("eval/harness")
-  %w[api_client poller grader runner reporter].each do |f|
+  %w[api_client poller grader history_seeder runner reporter].each do |f|
     require dir.join(f).to_s
   end
 end
