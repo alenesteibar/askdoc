@@ -22,6 +22,7 @@ RSpec.describe QuestionAnswerer do
     allow(RubyLLM).to receive(:chat).and_return(chat)
     allow(chat).to receive(:with_instructions).and_return(chat)
     allow(chat).to receive(:with_temperature).and_return(chat)
+    allow(chat).to receive(:add_message)
   end
 
   describe "constants" do
@@ -192,13 +193,16 @@ RSpec.describe QuestionAnswerer do
     end
 
     context "when initialized with previous messages" do
+      subject(:answerer) { described_class.new(chunks, question, previous_messages: previous_messages) }
+
       let(:short_answer) { "Reagan was president." }
       let(:long_answer) { "a" * (described_class::HISTORY_ASSISTANT_MAX_LENGTH + 1) }
       let(:user_message) { double(role: "user", content: "Who was president in 1984?") }
       let(:assistant_message) { double(role: "assistant", content: short_answer) }
       let(:previous_messages) { [ user_message, assistant_message ] }
-
-      subject(:answerer) { described_class.new(chunks, question, previous_messages: previous_messages) }
+      let(:expected_user_turn) { { role: :user, content: "Who was president in 1984?" } }
+      let(:expected_assistant_turn) { { role: :assistant, content: short_answer } }
+      let(:history_label) { "Previous conversation:" }
 
       before do
         allow(chat).to receive(:ask) do |_prompt, &blk|
@@ -207,22 +211,44 @@ RSpec.describe QuestionAnswerer do
         end
       end
 
-      it "includes 'Previous conversation:' in the prompt" do
+      it "adds the prior user message as a native user turn" do
         answerer.stream { |f| f }
-        expect(chat).to have_received(:ask).with(include("Previous conversation:"))
+        expect(chat).to have_received(:add_message).with(expected_user_turn)
       end
 
-      it "includes the prior user message in the prompt" do
+      it "adds the prior assistant message as a native assistant turn" do
         answerer.stream { |f| f }
-        expect(chat).to have_received(:ask).with(include(user_message.content))
+        expect(chat).to have_received(:add_message).with(expected_assistant_turn)
       end
 
-      it "includes the prior assistant message in the prompt" do
+      it "adds the history in order" do
         answerer.stream { |f| f }
-        expect(chat).to have_received(:ask).with(include(short_answer))
+        expect(chat).to have_received(:add_message).with(expected_user_turn).ordered
+        expect(chat).to have_received(:add_message).with(expected_assistant_turn).ordered
       end
 
-      it "includes the current question after the history" do
+      it "adds the history before asking" do
+        answerer.stream { |f| f }
+        expect(chat).to have_received(:add_message).with(expected_assistant_turn).ordered
+        expect(chat).to have_received(:ask).ordered
+      end
+
+      it "does not put 'Previous conversation:' in the prompt" do
+        answerer.stream { |f| f }
+        expect(chat).not_to have_received(:ask).with(include(history_label))
+      end
+
+      it "does not put the prior user message in the prompt" do
+        answerer.stream { |f| f }
+        expect(chat).not_to have_received(:ask).with(include(user_message.content))
+      end
+
+      it "does not put the prior assistant message in the prompt" do
+        answerer.stream { |f| f }
+        expect(chat).not_to have_received(:ask).with(include(short_answer))
+      end
+
+      it "includes the current question in the prompt" do
         answerer.stream { |f| f }
         expect(chat).to have_received(:ask).with(include("Question: #{question}"))
       end
@@ -344,33 +370,85 @@ RSpec.describe QuestionAnswerer do
       context "when the assistant history content is longer than HISTORY_ASSISTANT_MAX_LENGTH" do
         let(:long_message) { double(role: "assistant", content: long_answer) }
         let(:previous_messages) { [ user_message, long_message ] }
-        let(:expected_truncated) { long_answer[0, described_class::HISTORY_ASSISTANT_MAX_LENGTH] }
+        let(:expected_truncated) { { role: :assistant, content: "#{long_answer[0, described_class::HISTORY_ASSISTANT_MAX_LENGTH]}…" } }
 
-        it "truncates the assistant message to HISTORY_ASSISTANT_MAX_LENGTH characters" do
+        it "adds the assistant message truncated to HISTORY_ASSISTANT_MAX_LENGTH characters" do
           answerer.stream { |f| f }
-          expect(chat).to have_received(:ask).with(include(expected_truncated))
+          expect(chat).to have_received(:add_message).with(expected_truncated)
         end
 
-        it "does not include the full long assistant message" do
+        it "does not add the full long assistant message" do
           answerer.stream { |f| f }
-          expect(chat).not_to have_received(:ask).with(include(long_answer))
+          expect(chat).not_to have_received(:add_message).with(role: :assistant, content: long_answer)
         end
       end
 
       context "when the assistant history content contains citation markers" do
         let(:cited_content) { "Reagan [1] was president [2]." }
-        let(:expected_content) { "Reagan was president." }
+        let(:expected_turn) { { role: :assistant, content: "Reagan was president." } }
         let(:cited_message) { double(role: "assistant", content: cited_content) }
         let(:previous_messages) { [ user_message, cited_message ] }
 
-        it "strips citation markers from the assistant history" do
+        it "adds the assistant message without citation markers" do
           answerer.stream { |f| f }
-          expect(chat).to have_received(:ask).with(include(expected_content))
+          expect(chat).to have_received(:add_message).with(expected_turn)
         end
 
-        it "does not include the original cited content in the prompt" do
+        it "does not add the original cited content" do
           answerer.stream { |f| f }
-          expect(chat).not_to have_received(:ask).with(include(cited_content))
+          expect(chat).not_to have_received(:add_message).with(role: :assistant, content: cited_content)
+        end
+      end
+
+      context "when the history starts with an assistant message" do
+        let(:leading_answer) { "Leading answer." }
+        let(:leading_message) { double(role: "assistant", content: leading_answer) }
+        let(:previous_messages) { [ leading_message, user_message, assistant_message ] }
+
+        it "does not add the leading assistant message" do
+          answerer.stream { |f| f }
+          expect(chat).not_to have_received(:add_message).with(role: :assistant, content: leading_answer)
+        end
+
+        it "adds the user message that follows it" do
+          answerer.stream { |f| f }
+          expect(chat).to have_received(:add_message).with(expected_user_turn)
+        end
+
+        it "adds the assistant reply that follows it" do
+          answerer.stream { |f| f }
+          expect(chat).to have_received(:add_message).with(expected_assistant_turn)
+        end
+      end
+
+      context "when an assistant message is blank after stripping citations" do
+        let(:blank_message) { double(role: "assistant", content: "[1]") }
+        let(:previous_messages) { [ user_message, blank_message ] }
+
+        it "does not add the blank message" do
+          answerer.stream { |f| f }
+          expect(chat).to have_received(:add_message).once
+        end
+      end
+
+      context "when the history has consecutive user messages" do
+        let(:second_user_message) { double(role: "user", content: "And in 1988?") }
+        let(:previous_messages) { [ user_message, second_user_message ] }
+        let(:second_user_turn) { { role: :user, content: "And in 1988?" } }
+
+        it "adds both user messages in order" do
+          answerer.stream { |f| f }
+          expect(chat).to have_received(:add_message).with(expected_user_turn).ordered
+          expect(chat).to have_received(:add_message).with(second_user_turn).ordered
+        end
+      end
+
+      context "when there is no history" do
+        let(:previous_messages) { [] }
+
+        it "does not add any message" do
+          answerer.stream { |f| f }
+          expect(chat).not_to have_received(:add_message)
         end
       end
     end

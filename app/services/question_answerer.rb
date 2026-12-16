@@ -59,16 +59,7 @@ class QuestionAnswerer
   end
 
   def build_prompt
-    parts = [ "Context:\n#{build_context}" ]
-
-    unless @previous_messages.empty?
-      history = @previous_messages.map { |m| "#{m.role.capitalize}: #{history_content(m)}" }.join("\n\n")
-      parts << "Previous conversation:\n#{history}"
-    end
-
-    parts << "Question: #{@question}"
-    parts << language_instruction
-    parts.join("\n\n")
+    [ "Context:\n#{build_context}", "Question: #{@question}", language_instruction ].join("\n\n")
   end
 
   def language_instruction
@@ -128,6 +119,20 @@ class QuestionAnswerer
     RubyLLM.chat(model: LlmModels::ANSWER)
       .with_instructions(SYSTEM_PROMPT)
       .with_temperature(ANSWER_TEMPERATURE)
+      .tap { |chat| add_history(chat) }
+  end
+
+  def add_history(chat)
+    history_messages.each do |message|
+      chat.add_message(role: message.role.to_sym, content: history_content(message))
+    end
+  end
+
+  # Anthropic needs the first turn to be a user turn and rejects empty content.
+  def history_messages
+    @previous_messages
+      .drop_while { |message| message.role != "user" }
+      .reject { |message| history_content(message).blank? }
   end
 
   def empty_result
