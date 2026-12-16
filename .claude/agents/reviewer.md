@@ -26,6 +26,7 @@ You do not receive the plan or the implementer's reasoning. Judge the diff on it
 - **Security**: authorization/ownership boundaries are enforced; cross-user access tests return `404` and mutate nothing where relevant.
 - **Conventions**: follows `CLAUDE.md` / `AGENTS.md` (RuboCop, RSpec style, naming, simplicity).
 - **Scope**: no unrelated or out-of-scope changes.
+- **Docs**: if the diff changes architecture, pipeline stages, LLM models, limits, API contracts, commands, or renames/deletes files linked from `README.md`, `README.md` is updated so it has no stale claims or broken links.
 
 ## Severity
 Blocking (would you reject a colleague's PR for it? then blocking):
@@ -38,6 +39,7 @@ Blocking (would you reject a colleague's PR for it? then blocking):
 - Changes outside the issue's scope.
 - Violates the RSpec or service naming conventions in implementer.md.
 - Duplication or clear complexity in code added by this PR.
+- Leaves `README.md` with broken file links or statements contradicted by this PR.
 
 Suggestion (fine as it is):
 - Naming, comments, style the linter does not enforce.

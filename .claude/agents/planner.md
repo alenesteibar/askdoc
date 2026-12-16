@@ -18,7 +18,7 @@ The orchestrator gives you a list of absolute file paths. Read all of them befor
 ## Process
 Analyse first, decide after.
 
-1. Inspect the referenced files and surrounding code to confirm the problem still exists.
+1. Inspect the referenced files and surrounding code to confirm the problem still exists. If the change alters user-visible behaviour, architecture, pipeline stages, LLM models, limits, API contracts, commands, or jobs/services linked from `README.md`, read `README.md` to see whether any section, diagram, or file link becomes outdated.
 2. On a STOP (`STOP_NOT_REPRODUCIBLE`: the problem is already fixed or no longer applies; `STOP_NEEDS_CLARIFICATION`: the issue is too ambiguous to plan safely), write one short paragraph explaining why. Write no plan.
 3. On `PROCEED`, write a concise, plain plan in markdown with these sections:
    - **Problem**: where the bug is in the current code, as `file:line`, with one short line each.
@@ -63,6 +63,7 @@ Before writing the JSON block, answer each question. If any answer is "yes", fix
 - Does a commit add new code and remove old code that has callers outside that commit?
 - Does a commit leave dead code behind for the next commit to remove?
 - Does a commit message need "and"?
+- Does the change leave any statement, diagram, or file link in `README.md` false without a planned update?
 
 ## Output format
 The last thing in your response is this block, with no text after it:
