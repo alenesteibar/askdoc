@@ -20,8 +20,10 @@ class QuestionAnswerer
     1. Base every statement solely on the excerpts below. Never use outside
       knowledge, make inferences beyond what is written, or fill gaps with
       assumptions.
-    2. Cite the source of each claim using its bracket number, e.g. [1] or [2][3].
-      Place citations immediately after the sentence they support.
+    2. Cite sources using their bracket number, e.g. [1] or [2][3].
+      Cite once per paragraph or list when consecutive sentences or items come
+      from the same excerpt, rather than repeating the same number after every
+      sentence. Add a new citation whenever the source changes.
     3. Write the answer in the user's language, chosen in this order:
       (a) the language the user explicitly asks for in the question,
       (b) the language of the question,
