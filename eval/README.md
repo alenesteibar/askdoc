@@ -42,6 +42,21 @@ Results are written to `tmp/eval/` (git-ignored; survives branch switches).
 
 `forbidden` may be an empty list.
 
+A case may add an optional `history`: earlier turns of the conversation.
+
+```yaml
+  history:
+    - role: user
+      content: "What is the emergency number for the pool?"
+    - role: assistant
+      content: "It is 900 802 802."
+```
+
+The runner writes these turns straight into the DB (assistant turns as `complete`) and sends
+only the final `question` through the API. Seeded messages are backdated 25 hours (a few
+seconds apart, to keep their order), so they do not count towards `Message::DAILY_QUESTION_LIMIT`.
+`Runner::MAX_QUESTIONS` is 45 and must stay below that limit (50).
+
 ## Documents (`eval/documents/`)
 
 The dataset contains 8 PDF documents and 42 questions. The PDFs are generated from

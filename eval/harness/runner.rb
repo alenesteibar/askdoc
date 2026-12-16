@@ -141,10 +141,11 @@ class Runner
   end
 
   def ask_question(api, user, question, rep_num, chunk_stats)
-    conv = api.create_conversation
-    api.send_message(conversation_id: conv["id"], content: question["question"])
+    seeded = seed_history(user, question)
+    conversation_id = seeded ? seeded.conversation.id : api.create_conversation["id"]
+    api.send_message(conversation_id: conversation_id, content: question["question"])
 
-    message = wait_for_answer(api, conv, question)
+    message = wait_for_answer(api, conversation_id, question)
     recall, chunk_ids = @grader.recall_at_k(user, question["question"], expected: question["expected"])
 
     {
@@ -158,11 +159,18 @@ class Runner
     }
   end
 
+  # Cases with a `history` start from a seeded conversation; only the final question goes through the API.
+  def seed_history(user, question)
+    return if question["history"].blank?
+
+    HistorySeeder.new(user).call(question["history"])
+  end
+
   # Returns nil when the answer is not complete in time, so one slow answer
   # does not abort the whole run.
-  def wait_for_answer(api, conv, question)
+  def wait_for_answer(api, conversation_id, question)
     @answer_poller.poll(description: "answer for #{question["id"]}") do
-      last = api.get_messages(conv["id"]).last
+      last = api.get_messages(conversation_id).last
       next if last.nil?
       case last["status"]
       when "complete" then last
