@@ -8,7 +8,9 @@ class ConversationTitleGenerator
   SYSTEM_PROMPT = <<~PROMPT.freeze
     Generate a short, clear title (maximum 60 characters) that summarises
     the following question or message. Reply with only the title — no
-    punctuation at the end, no quotes, no explanation.
+    punctuation at the end, no quotes, no explanation. Write the title in
+    the same language as the message and never translate it into English;
+    keep acronyms and proper nouns as written.
   PROMPT
 
   def self.fallback(content)
