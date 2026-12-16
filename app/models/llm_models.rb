@@ -5,6 +5,7 @@
 module LlmModels
   ANSWER = "claude-haiku-4-5"
   CONTEXT = "claude-haiku-4-5"
+  REWRITE = "claude-haiku-4-5"
   EXTRACTION = "gemini-3.1-flash-lite"
   SUMMARY = "gpt-4.1-mini"
   TITLE = "gpt-5.4-nano"
