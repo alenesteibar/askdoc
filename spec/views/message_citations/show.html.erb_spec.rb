@@ -1,0 +1,44 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "message_citations/show.html.erb", type: :view do
+  subject(:rendered_html) { render template: "message_citations/show" }
+
+  let(:user) { create(:user) }
+  let(:conversation) { create(:conversation, user: user) }
+  let(:message) { create(:message, :complete, conversation: conversation) }
+  let(:document) { create(:document, user: user, status: :processed, title: "NBA Report 2026") }
+  let(:first_chunk) { create(:document_chunk, document: document, position: 0, content: "# Season Report") }
+  let(:first_citation) { create(:message_citation, message: message, document_chunk: first_chunk, position: 1) }
+  let(:citations) { [ first_citation ] }
+  let(:parsed_html) { Nokogiri::HTML.fragment(rendered_html) }
+
+  before do
+    assign(:citation, first_citation)
+    assign(:citations, citations)
+    owner = user
+    view.singleton_class.define_method(:current_user) { owner }
+  end
+
+  context "when there is a single citation" do
+    it "links the slide header title to the document and omits the carousel footer" do
+      header_link = parsed_html.at_css('[data-citation-slide] a[data-turbo-frame="_top"]')
+      expect(header_link["href"]).to eq(user_document_path(user, document))
+      expect(header_link.text.strip).to eq(document.title)
+      expect(parsed_html.css("[data-citation-nav-dot]")).to be_empty
+    end
+  end
+
+  context "when there are multiple citations" do
+    let(:second_chunk) { create(:document_chunk, document: document, position: 1, content: "Second chunk") }
+    let(:second_citation) { create(:message_citation, message: message, document_chunk: second_chunk, position: 2) }
+    let(:citations) { [ first_citation, second_citation ] }
+
+    it "renders mobile-only carousel navigation buttons without duplicating a footer document link" do
+      footer_dots = parsed_html.css(".md\\:hidden [data-citation-nav-dot]")
+      expect(footer_dots.map { |dot| dot.text.strip }).to eq(%w[1 2])
+      expect(parsed_html.at_css("[data-citation-doc-link]")).to be_nil
+    end
+  end
+end
