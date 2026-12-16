@@ -6,13 +6,10 @@
 class Grader
   CURRENCY_PATTERN = /€|\beuros?\b/i
 
-  # :not_found is checked before :correct because ANSWER_UNAVAILABLE may have
-  # a trailing explanation appended by the LLM.
-  def grade(answer, expected:, forbidden:)
-    return :not_found if answer.strip.start_with?(QuestionAnswerer::ANSWER_UNAVAILABLE)
-
-    text = normalize(answer)
-    return :correct if all_present?(text, expected) && none_present?(text, forbidden)
+  # A not-found answer is one with no citations, in any language.
+  def grade(answer, expected:, forbidden:, citations:)
+    return :correct if correct?(answer, expected, forbidden)
+    return :not_found if citations.empty?
 
     :wrong
   end
@@ -30,6 +27,11 @@ class Grader
   end
 
   private
+
+  def correct?(answer, expected, forbidden)
+    text = normalize(answer)
+    all_present?(text, expected) && none_present?(text, forbidden)
+  end
 
   def all_present?(text, strings)
     strings.all? { |s| text.include?(normalize(s)) }
