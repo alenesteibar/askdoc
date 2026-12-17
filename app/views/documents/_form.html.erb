@@ -11,6 +11,7 @@
     data: {
       controller: "document-upload",
       document_upload_require_file_value: !@document.file.attached?,
+      document_upload_require_title_value: editing,
       action: "submit->document-upload#validateSubmit"
     } do |f| %>
   <% if other_errors.any? %>
@@ -121,7 +122,7 @@
     <%= f.label :title, "Document title", class: "sr-only" %>
     <div class="relative">
       <%= f.text_field :title,
-          placeholder: "Document title (e.g. Rental Contract 2026)",
+          placeholder: editing ? "Document title (e.g. Rental Contract 2026)" : "Document title (optional - leave blank to auto-generate)",
           aria: { invalid: title_error.present? },
           data: {
             document_upload_target: "titleInput",

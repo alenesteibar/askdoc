@@ -8,7 +8,8 @@ const ACTIVE_CLASS = "dropzone-active"
 
 export default class extends Controller {
   static values = {
-    requireFile: { type: Boolean, default: true }
+    requireFile: { type: Boolean, default: true },
+    requireTitle: { type: Boolean, default: true }
   }
 
   static targets = [
@@ -34,7 +35,7 @@ export default class extends Controller {
 
   validateSubmit(event) {
     const missingFile = this.requireFileValue && !this.hasSelectedFile()
-    const missingTitle = this.hasTitleInputTarget && this.titleInputTarget.value.trim() === ""
+    const missingTitle = this.requireTitleValue && this.hasTitleInputTarget && this.titleInputTarget.value.trim() === ""
 
     if (!missingFile && !missingTitle) return
 
