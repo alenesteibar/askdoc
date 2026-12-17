@@ -7,6 +7,8 @@
       <% end %>
     </ul>
   <% end %>
+<% elsif document.failed? %>
+  <p class="text-sm text-gray-400 italic">No summary available.</p>
 <% else %>
   <p class="text-sm text-gray-400 italic">Generating summary…</p>
 <% end %>

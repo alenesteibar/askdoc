@@ -57,4 +57,22 @@ RSpec.describe "documents/show.html.erb", type: :view do
       end
     end
   end
+
+  context "when the document failed without a summary" do
+    let(:document) { build_stubbed(:document, status: "failed", failure_reason: "no_text") }
+    let(:expected_failure_text) { "No text could be extracted" }
+    let(:expected_fallback) { "No summary available." }
+
+    it "shows the failure reason" do
+      expect(parsed_html.text).to include(expected_failure_text)
+    end
+
+    it "does not show the placeholder" do
+      expect(parsed_html.text).not_to include(placeholder)
+    end
+
+    it "shows the fallback text" do
+      expect(parsed_html.text).to include(expected_fallback)
+    end
+  end
 end
