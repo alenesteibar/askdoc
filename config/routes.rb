@@ -27,6 +27,8 @@ Rails.application.routes.draw do
   resource :session, only: [ :new, :create, :destroy ]
 
   resources :users do
-    resources :documents
+    resources :documents do
+      member { post :generate_title }
+    end
   end
 end

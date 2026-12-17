@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 class DocumentsController < ApplicationController
+  TITLE_GENERATION_ERROR = "Could not generate a title. Please try again."
+  TITLE_NOT_READY_ERROR = "The document must be processed before generating a title."
+
   before_action :authenticate_user!
   before_action :set_user
-  before_action :set_document, only: [ :show, :edit, :update, :destroy ]
+  before_action :set_document, only: [ :show, :edit, :update, :destroy, :generate_title ]
 
   def index
     if params[:query].present?
@@ -52,7 +55,22 @@ class DocumentsController < ApplicationController
     redirect_to user_documents_path(@user), status: :see_other, notice: "Document was successfully deleted."
   end
 
+  def generate_title
+    return render_title_error(TITLE_NOT_READY_ERROR, :unprocessable_content) unless @document.processed?
+
+    title = DocumentTitleGenerator.new(@document).call
+    return render_title_error(TITLE_GENERATION_ERROR, :bad_gateway) if title.blank?
+
+    render json: { title: title }
+  rescue RubyLLM::Error
+    render_title_error(TITLE_GENERATION_ERROR, :bad_gateway)
+  end
+
   private
+
+  def render_title_error(message, status)
+    render json: { error: message }, status: status
+  end
 
   def set_user
     # Scoped to the logged-in user so other user_ids raise RecordNotFound (404)

@@ -414,6 +414,110 @@ RSpec.describe "Documents", type: :request do
     end
   end
 
+  describe "POST /users/:user_id/documents/:id/generate_title" do
+    let(:generator) { instance_double(DocumentTitleGenerator, call: generated_title) }
+    let(:generated_title) { "Generated Title" }
+    let(:error_message) { "Could not generate a title. Please try again." }
+    let(:not_ready_message) { "The document must be processed before generating a title." }
+    let(:processed_document) { create(:document, :summarized, user: user, status: "processed") }
+
+    before { allow(DocumentTitleGenerator).to receive(:new).and_return(generator) }
+
+    context "when the document is processed" do
+      before { post generate_title_user_document_path(user, processed_document) }
+
+      it "returns ok" do
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "returns the title" do
+        expect(response.parsed_body["title"]).to eq(generated_title)
+      end
+    end
+
+    context "when the document is pending" do
+      before { post generate_title_user_document_path(user, document) }
+
+      it "returns unprocessable content" do
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "returns the not ready error" do
+        expect(response.parsed_body["error"]).to eq(not_ready_message)
+      end
+    end
+
+    context "when the document failed" do
+      let(:failed_document) { create(:document, user: user, status: "failed") }
+
+      it "returns unprocessable content" do
+        post generate_title_user_document_path(user, failed_document)
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+
+    context "when the generator raises an LLM error" do
+      before do
+        allow(generator).to receive(:call).and_raise(RubyLLM::Error)
+        post generate_title_user_document_path(user, processed_document)
+      end
+
+      it "returns bad gateway" do
+        expect(response).to have_http_status(:bad_gateway)
+      end
+
+      it "returns the generation error" do
+        expect(response.parsed_body["error"]).to eq(error_message)
+      end
+    end
+
+    context "when the generator returns no title" do
+      let(:generated_title) { nil }
+
+      it "returns bad gateway" do
+        post generate_title_user_document_path(user, processed_document)
+        expect(response).to have_http_status(:bad_gateway)
+      end
+    end
+
+    context "when the document belongs to another user" do
+      let(:other_processed) { create(:document, user: other_user, status: "processed") }
+
+      it "returns not found" do
+        post generate_title_user_document_path(other_user, other_processed)
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    context "when the CSRF token is invalid" do
+      before do
+        ActionController::Base.allow_forgery_protection = true
+        post generate_title_user_document_path(user, processed_document)
+      end
+
+      after { ActionController::Base.allow_forgery_protection = false }
+
+      it "returns unprocessable content" do
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+
+    context "when unauthenticated" do
+      before do
+        delete session_path
+        post generate_title_user_document_path(user, processed_document)
+      end
+
+      it "redirects to the login page" do
+        expect(response).to redirect_to(new_session_path)
+      end
+
+      it "does not call the generator" do
+        expect(DocumentTitleGenerator).not_to have_received(:new)
+      end
+    end
+  end
+
   context "when user is not found" do
     it "returns not found" do
       get user_documents_path(user_id: 0)
