@@ -175,6 +175,80 @@ RSpec.describe ProcessDocumentJob, type: :job do
       it_behaves_like "a document without text"
     end
 
+    describe "document title" do
+      let(:document) { create(:document, :auto_title) }
+      let(:generated_title) { "Generated Title" }
+      let(:provisional_title) { "Sample" }
+      let(:own_title) { "My own title" }
+      let(:processed_status) { "processed" }
+      let(:summary_result) do
+        { summary: summary, key_points: key_points, document_type: document_type, entities: entities, title: generated_title }
+      end
+
+      context "when the document is flagged for auto-title" do
+        it "replaces the provisional title" do
+          expect { perform }.to change { document.reload.title }.from(provisional_title).to(generated_title)
+        end
+
+        it "clears the auto-title flag" do
+          expect { perform }.to change { document.reload.auto_title }.from(true).to(false)
+        end
+
+        it "still saves the summary" do
+          perform
+          expect(document.reload.summary).to eq(summary)
+        end
+      end
+
+      context "when the user provided the title" do
+        let(:document) { create(:document, title: own_title) }
+
+        it "keeps the title" do
+          perform
+          expect(document.reload.title).to eq(own_title)
+        end
+      end
+
+      context "when the returned title is blank" do
+        let(:generated_title) { nil }
+
+        it "keeps the provisional title" do
+          perform
+          expect(document.reload).to have_attributes(title: provisional_title, auto_title: true)
+        end
+      end
+
+      context "when the summarizer raises" do
+        before { allow(summarizer).to receive(:call).and_raise(StandardError, "llm down") }
+
+        it "keeps the provisional title" do
+          perform
+          expect(document.reload).to have_attributes(title: provisional_title, auto_title: true)
+        end
+
+        it "completes the job" do
+          perform
+          expect(document.reload.status).to eq(processed_status)
+        end
+      end
+
+      context "when the user edits the title while summarizing" do
+        let(:edited_title) { "Edited by user" }
+
+        before do
+          allow(summarizer).to receive(:call) do
+            document.update_columns(title: edited_title, auto_title: false)
+            summary_result
+          end
+        end
+
+        it "does not overwrite the user's title" do
+          perform
+          expect(document.reload.title).to eq(edited_title)
+        end
+      end
+    end
+
     context "when summarizing fails" do
       before { allow(summarizer).to receive(:call).and_raise(StandardError, "llm down") }
 

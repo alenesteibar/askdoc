@@ -75,8 +75,8 @@ class ProcessDocumentJob < ApplicationJob
 
   def summarize
     with_active_document do |document|
-      attributes = build_summary(document)
-      with_current_document_lock(document) { document.update!(attributes) }
+      result = build_summary(document)
+      with_current_document_lock(document) { document.update!(summary_attributes(document, result)) }
     end
   end
 
@@ -136,6 +136,14 @@ class ProcessDocumentJob < ApplicationJob
   rescue StandardError => error
     Rails.logger.warn(format(SUMMARY_FAILURE_LOG, error: error.class, id: document.id))
     unavailable_summary
+  end
+
+  # The AI title only replaces a provisional one; the lock reloads auto_title first.
+  def summary_attributes(document, result)
+    attributes = result.except(:title)
+    return attributes unless document.auto_title? && result[:title].present?
+
+    attributes.merge(title: result[:title], auto_title: false)
   end
 
   # A fresh copy, so ActiveRecord never receives the frozen constant's arrays.
