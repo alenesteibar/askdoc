@@ -32,7 +32,7 @@ A web application and REST API for asking questions about your own documents. Up
 - Google Gemini `gemini-embedding-001` (1536-dim embeddings)
 - Claude Haiku 4.5 — question answering, follow-up query rewriting and per-chunk context notes
 - OpenAI `gpt-4.1-mini` — structured document summarization, including the document title
-- OpenAI `gpt-5.4-nano` — conversation titles
+- OpenAI `gpt-5.4-nano` — conversation titles and the "Generate with AI" document title button
 - [RubyLLM](https://github.com/crmne/ruby_llm) for LLM client abstraction (models centralized in [`LlmModels`](app/models/llm_models.rb))
 
 **Frontend**
@@ -117,7 +117,7 @@ Retrieval always returns the top 5 chunks; there is no similarity threshold, bec
 
 **<ins>Model split: Gemini for embeddings; OpenAI for summaries & titles; Claude for Q&A and chunk context</ins>**
 
-All model names are centralized in [`app/models/llm_models.rb`](app/models/llm_models.rb). Embeddings use Google Gemini `gemini-embedding-001` at 1536 dimensions for strong multilingual and cross-lingual retrieval (see [`docs/experiments/embedding-model-comparison.md`](docs/experiments/embedding-model-comparison.md)); Q&A, follow-up query rewriting and per-chunk context generation use Claude Haiku 4.5 for latency and cost; structured document summaries use OpenAI `gpt-4.1-mini` over the Chat Completions protocol (because `ruby_llm`'s default Responses protocol sends a reasoning field that non-reasoning models reject); and conversation titles use OpenAI `gpt-5.4-nano`. All go through `ruby_llm`.
+All model names are centralized in [`app/models/llm_models.rb`](app/models/llm_models.rb). Embeddings use Google Gemini `gemini-embedding-001` at 1536 dimensions for strong multilingual and cross-lingual retrieval (see [`docs/experiments/embedding-model-comparison.md`](docs/experiments/embedding-model-comparison.md)); Q&A, follow-up query rewriting and per-chunk context generation use Claude Haiku 4.5 for latency and cost; structured document summaries (which also return the document title) use OpenAI `gpt-4.1-mini` over the Chat Completions protocol (because `ruby_llm`'s default Responses protocol sends a reasoning field that non-reasoning models reject); and conversation titles and the on-demand "Generate with AI" document titles use OpenAI `gpt-5.4-nano`. All go through `ruby_llm`.
 
 *Trade-off:* three vendors and four model profiles to manage, and changing the embedding model means re-embedding every chunk.
 

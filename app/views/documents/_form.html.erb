@@ -4,6 +4,8 @@
   title_error = @document.errors.full_messages_for(:title).first
   other_errors = @document.errors.reject { |error| %i[file title].include?(error.attribute) }
   attached_blob = @document.file.blob if editing && @document.file.attached?
+  can_generate_title = editing && @document.processed?
+  title_generator_data = can_generate_title ? { controller: "title-generator", title_generator_url_value: generate_title_user_document_path(@user, @document) } : {}
 %>
 
 <%= form_with model: [@user, @document],
@@ -118,7 +120,7 @@
     <% end %>
   </div>
 
-  <div class="mt-4">
+  <div class="mt-4" <%= tag.attributes(data: title_generator_data) %>>
     <%= f.label :title, "Document title", class: "sr-only" %>
     <div class="relative">
       <%= f.text_field :title,
@@ -126,8 +128,9 @@
           aria: { invalid: title_error.present? },
           data: {
             document_upload_target: "titleInput",
+            title_generator_target: ("input" if can_generate_title),
             action: "input->document-upload#clearTitleError"
-          },
+          }.compact,
           class: "w-full rounded-full border #{title_error.present? ? 'border-rose-300 focus:ring-rose-200' : 'border-gray-200 focus:ring-indigo-500'} bg-white pl-5 pr-10 py-3 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:border-transparent transition" %>
       <span data-document-upload-target="titleErrorIcon" class="<%= 'hidden ' unless title_error.present? %>absolute right-3.5 top-1/2 -translate-y-1/2 text-rose-500 pointer-events-none" aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
@@ -136,6 +139,15 @@
       </span>
     </div>
     <p data-document-upload-target="titleErrorText" class="<%= 'hidden ' unless title_error.present? %>mt-1.5 px-5 text-xs font-medium text-rose-600"><%= title_error %></p>
+    <% if can_generate_title %>
+      <div class="mt-2 px-2 flex items-center justify-end gap-3">
+        <p data-title-generator-target="error" role="alert" class="hidden text-xs font-medium text-rose-600"></p>
+        <button type="button"
+            data-title-generator-target="button"
+            data-action="click->title-generator#generate"
+            class="px-3.5 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-xs font-medium text-indigo-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-wait">Generate with AI</button>
+      </div>
+    <% end %>
   </div>
 
   <div class="mt-6 flex flex-col-reverse sm:flex-row items-center justify-center gap-2 sm:gap-3">

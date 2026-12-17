@@ -48,4 +48,32 @@ RSpec.describe "documents/_form.html.erb", type: :view do
       end
     end
   end
+
+  describe "Generate with AI button" do
+    subject(:button) { page.at_css("button[type=button][data-action='click->title-generator#generate']") }
+
+    let(:expected_label) { "Generate with AI" }
+
+    context "when the document is processed" do
+      let(:document) { build_stubbed(:document, user: user, status: "processed") }
+
+      it "renders a button with the label" do
+        expect(button.text).to eq(expected_label)
+      end
+    end
+
+    %w[pending processing failed].each do |status|
+      context "when the document is #{status}" do
+        let(:document) { build_stubbed(:document, user: user, status: status) }
+
+        it { is_expected.to be_nil }
+      end
+    end
+
+    context "when the document is new" do
+      let(:document) { Document.new(user: user) }
+
+      it { is_expected.to be_nil }
+    end
+  end
 end
