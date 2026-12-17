@@ -60,14 +60,11 @@ RSpec.describe "Documents API", type: :request do
                       required: %w[title file],
                       properties: {
                         title: { type: :string, description: "Document title" },
-                        description: { type: :string, description: "Optional description" },
                         file: { type: :string, format: :binary, description: "PDF file (application/pdf)" }
                       }
                     }
                   }
                 }
-      parameter name: "document[description]", in: :formData, required: false,
-                schema: { type: :string }, description: "Optional description"
       parameter name: "document[file]", in: :formData, required: true,
                 schema: { type: :string, format: :binary },
                 description: "File attachment (application/pdf)"
@@ -76,7 +73,6 @@ RSpec.describe "Documents API", type: :request do
         schema "$ref" => "#/components/schemas/Document"
 
         let(:"document[title]") { "My Document" }
-        let(:"document[description]") { "A helpful document" }
         let(:"document[file]") { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
 
         run_test!
@@ -166,8 +162,6 @@ RSpec.describe "Documents API", type: :request do
 
       parameter name: "document[title]", in: :formData, required: false,
                 schema: { type: :string }, description: "Document title"
-      parameter name: "document[description]", in: :formData, required: false,
-                schema: { type: :string }, description: "Optional description"
       parameter name: "document[file]", in: :formData, required: false,
                 schema: { type: :string, format: :binary },
                 description: "File attachment (application/pdf)"

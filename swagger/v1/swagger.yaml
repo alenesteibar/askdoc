@@ -58,10 +58,6 @@ components:
         title:
           type: string
           example: Q3 Refund Policy
-        description:
-          type: string
-          nullable: true
-          example: Optional description
         status:
           type: string
           enum:
@@ -423,9 +419,6 @@ paths:
                     title:
                       type: string
                       description: Document title
-                    description:
-                      type: string
-                      description: Optional description
                     file:
                       type: string
                       format: binary

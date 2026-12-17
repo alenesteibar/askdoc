@@ -9,7 +9,7 @@ RSpec.describe "Documents", type: :request do
   let(:other_user) { create(:user) }
   let(:other_document) { create(:document, user: other_user) }
   let(:valid_params) do
-    { document: { title: "My Doc", description: "Some text", file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } }
+    { document: { title: "My Doc", file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } }
   end
   let(:invalid_params) do
     { document: { title: "" } }

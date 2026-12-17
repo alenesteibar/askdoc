@@ -1,14 +1,20 @@
 <% content_for :title, "Edit Document" %>
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-  <div class="mb-6">
-    <%= link_to "← Back to documents", user_documents_path(@user), class: "text-sm text-gray-500 hover:text-gray-700" %>
-  </div>
+<div class="min-h-full flex flex-col">
+  <nav aria-label="Breadcrumb" class="px-5 sm:px-8 pt-5 sm:pt-6 flex items-center gap-2 text-xs">
+    <%= link_to "Documents", user_documents_path(@user),
+        class: "font-medium text-gray-500 hover:text-gray-900 transition" %>
+    <span class="text-gray-300" aria-hidden="true">/</span>
+    <span class="text-gray-400">Edit</span>
+  </nav>
 
-  <div class="max-w-lg">
-    <h1 class="text-2xl font-bold text-gray-900 mb-8">Edit document</h1>
+  <div class="flex-1 flex flex-col md:justify-center px-5 sm:px-8 py-7 md:pt-4 md:pb-24">
+    <div class="w-full max-w-md mx-auto">
+      <div class="text-center mb-6">
+        <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 tracking-tight">Edit document</h1>
+        <p class="mt-1.5 text-xs sm:text-sm text-gray-500">Update the title or replace the attached PDF.</p>
+      </div>
 
-    <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-8">
       <%= render "form" %>
     </div>
   </div>

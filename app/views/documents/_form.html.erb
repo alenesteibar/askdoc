@@ -1,37 +1,147 @@
-<%= form_with model: [@user, @document] do |f| %>
-  <% if @document.errors.any? %>
-    <div class="bg-red-50 border border-red-200 text-red-800 rounded-lg px-4 py-3 mb-5 text-sm">
-      <p class="font-medium mb-1"><%= pluralize(@document.errors.count, "error") %> prevented this from being saved:</p>
+<%
+  editing = @document.persisted?
+  file_error = @document.errors.full_messages_for(:file).first
+  title_error = @document.errors.full_messages_for(:title).first
+  other_errors = @document.errors.reject { |error| %i[file title].include?(error.attribute) }
+  attached_blob = @document.file.blob if editing && @document.file.attached?
+%>
+
+<%= form_with model: [@user, @document],
+    html: { novalidate: true },
+    data: {
+      controller: "document-upload",
+      document_upload_require_file_value: !@document.file.attached?,
+      action: "submit->document-upload#validateSubmit"
+    } do |f| %>
+  <% if other_errors.any? %>
+    <div class="mb-4 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800">
       <ul class="list-disc list-inside space-y-0.5">
-        <% @document.errors.full_messages.each do |message| %>
-          <li><%= message %></li>
+        <% other_errors.each do |error| %>
+          <li><%= error.full_message %></li>
         <% end %>
       </ul>
     </div>
   <% end %>
 
-  <div class="space-y-5">
-    <div>
-      <%= f.label :title, class: "block text-sm font-medium text-gray-700 mb-1" %>
+  <% if attached_blob %>
+    <div class="mb-4 flex justify-center">
+      <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-emerald-200 text-xs text-gray-600 max-w-full">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true"></span>
+        <span class="inline-flex items-center gap-1 min-w-0">
+          <span class="shrink-0">Attached:</span>
+          <strong class="font-medium text-gray-900 truncate max-w-[180px] sm:max-w-[240px]" title="<%= attached_blob.filename %>">
+            <%= attached_blob.filename %>
+          </strong>
+        </span>
+        <span class="text-gray-400 shrink-0">· <%= number_to_human_size(attached_blob.byte_size) %></span>
+      </span>
+    </div>
+  <% end %>
+
+  <div>
+    <%= f.file_field :file,
+        accept: ".pdf,application/pdf",
+        required: !@document.file.attached?,
+        class: "sr-only",
+        data: {
+          document_upload_target: "input",
+          action: "change->document-upload#fileChanged"
+        } %>
+
+    <%# Empty dropzone state %>
+    <div
+      tabindex="0"
+      role="button"
+      aria-label="<%= editing ? 'Upload a new PDF file to replace the current one' : 'Upload PDF file' %>"
+      data-document-upload-target="emptyZone"
+      data-action="click->document-upload#openPicker keydown->document-upload#keydown dragenter->document-upload#dragEnter dragover->document-upload#dragOver dragleave->document-upload#dragLeave drop->document-upload#drop"
+      class="<%= 'hidden ' if file_error.present? %>bg-white rounded-3xl border border-gray-200 hover:border-indigo-300 min-h-[196px] sm:min-h-[240px] flex flex-col items-center justify-center px-6 py-7 sm:py-8 text-center transition-all duration-200 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+    >
+      <div class="dz-icon w-10 h-10 sm:w-11 sm:h-11 mx-auto rounded-full bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 flex items-center justify-center mb-3 transition-all duration-200">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+      </div>
+      <p class="text-sm font-medium text-gray-900">
+        <%= editing ? "Drop a new PDF to replace it" : "Drop your PDF here" %>
+      </p>
+      <p class="text-xs text-gray-500 mt-1">PDF · Up to <%= Document::MAX_PAGES %> pages</p>
+      <span class="inline-block mt-4 px-4 py-1.5 rounded-full bg-gray-100 group-hover:bg-gray-200/80 text-xs font-medium text-gray-700 transition">Browse files</span>
+    </div>
+
+    <%# Selected PDF state (matches empty dropzone height for zero layout shift) %>
+    <div
+      data-document-upload-target="selectedZone"
+      class="hidden bg-white rounded-3xl border border-indigo-200 min-h-[196px] sm:min-h-[240px] flex flex-col items-center justify-center px-6 py-7 sm:py-8 text-center"
+    >
+      <div data-document-upload-target="sheet" class="relative w-12 h-14 sm:w-14 sm:h-[72px] rounded-xl bg-indigo-50 border border-indigo-200 flex flex-col items-center justify-center mb-3.5">
+        <span class="font-mono text-xs font-bold text-indigo-700">PDF</span>
+        <span data-document-upload-target="fileSize" class="font-mono text-[10px] text-indigo-500 mt-0.5"></span>
+        <span data-document-upload-target="check" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-white">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" />
+          </svg>
+        </span>
+      </div>
+      <div data-document-upload-target="meta" class="w-full">
+        <p data-document-upload-target="fileName" class="text-sm font-semibold text-gray-900 max-w-[230px] sm:max-w-xs mx-auto truncate"></p>
+        <p class="text-xs text-emerald-700 font-medium mt-0.5">Ready to upload</p>
+        <div class="mt-4 flex items-center justify-center gap-2">
+          <button type="button" data-action="click->document-upload#openPicker" class="px-3.5 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200/80 text-xs font-medium text-gray-700 transition cursor-pointer">Change</button>
+          <button type="button" data-action="click->document-upload#clearFile" class="px-3 py-1.5 rounded-full text-xs font-medium text-gray-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">Remove</button>
+        </div>
+      </div>
+    </div>
+
+    <%# Integrated error dropzone state (client & server file errors) %>
+    <div
+      tabindex="0"
+      role="button"
+      aria-label="Try another PDF file"
+      data-document-upload-target="errorZone"
+      data-action="click->document-upload#openPicker keydown->document-upload#keydown dragenter->document-upload#dragEnter dragover->document-upload#dragOver dragleave->document-upload#dragLeave drop->document-upload#drop"
+      class="<%= 'hidden ' unless file_error.present? %>bg-white rounded-3xl border border-rose-300 hover:border-rose-400 min-h-[196px] sm:min-h-[240px] flex flex-col items-center justify-center px-6 py-7 sm:py-8 text-center transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
+    >
+      <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mb-3">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+        </svg>
+      </div>
+      <p data-document-upload-target="errorTitle" class="text-sm font-semibold text-rose-700"><%= file_error %></p>
+      <p data-document-upload-target="errorSubtitle" class="text-xs text-gray-500 mt-1">PDF must be <%= Document::MAX_PAGES %> pages or fewer.</p>
+      <span class="inline-block mt-4 px-4 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-xs font-medium text-rose-700 transition">Try another PDF</span>
+    </div>
+
+    <% if editing %>
+      <p class="mt-2.5 text-xs text-gray-500 text-center">Uploading a new PDF will re-index the document and regenerate its summary.</p>
+    <% end %>
+  </div>
+
+  <div class="mt-4">
+    <%= f.label :title, "Document title", class: "sr-only" %>
+    <div class="relative">
       <%= f.text_field :title,
-          class: "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent" %>
+          placeholder: "Document title (e.g. Rental Contract 2026)",
+          aria: { invalid: title_error.present? },
+          data: {
+            document_upload_target: "titleInput",
+            action: "input->document-upload#clearTitleError"
+          },
+          class: "w-full rounded-full border #{title_error.present? ? 'border-rose-300 focus:ring-rose-200' : 'border-gray-200 focus:ring-indigo-500'} bg-white pl-5 pr-10 py-3 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:border-transparent transition" %>
+      <span data-document-upload-target="titleErrorIcon" class="<%= 'hidden ' unless title_error.present? %>absolute right-3.5 top-1/2 -translate-y-1/2 text-rose-500 pointer-events-none" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
+        </svg>
+      </span>
     </div>
+    <p data-document-upload-target="titleErrorText" class="<%= 'hidden ' unless title_error.present? %>mt-1.5 px-5 text-xs font-medium text-rose-600"><%= title_error %></p>
+  </div>
 
-    <div>
-      <%= f.label :description, class: "block text-sm font-medium text-gray-700 mb-1" %>
-      <%= f.text_area :description, rows: 4,
-          class: "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none" %>
-    </div>
-
-    <div>
-      <%= f.label :file, class: "block text-sm font-medium text-gray-700 mb-1" %>
-      <%= f.file_field :file,
-          accept: ".pdf",
-          required: !@document.file.attached?,
-          class: "w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" %>
-      <p class="mt-1 text-xs text-gray-500">Accepted formats: .pdf</p>
-    </div>
-
-    <%= f.submit class: "w-full bg-indigo-600 text-white py-2 px-4 rounded-lg text-sm font-semibold hover:bg-indigo-700 cursor-pointer" %>
+  <div class="mt-6 flex flex-col-reverse sm:flex-row items-center justify-center gap-2 sm:gap-3">
+    <%= link_to "Cancel", user_documents_path(@user),
+        class: "w-full sm:w-auto text-center px-5 py-2.5 rounded-full text-sm font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-200/60 transition" %>
+    <%= f.submit editing ? "Save changes" : "Upload document",
+        data: { turbo_submits_with: editing ? "Saving…" : "Uploading…" },
+        class: "w-full sm:w-auto px-7 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-xs transition cursor-pointer" %>
   </div>
 <% end %>
