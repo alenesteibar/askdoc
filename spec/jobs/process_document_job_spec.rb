@@ -474,6 +474,101 @@ RSpec.describe ProcessDocumentJob, type: :job do
     end
   end
 
+  describe "document broadcasts" do
+    let(:observed_statuses) { [] }
+    let(:events) { [] }
+
+    before do
+      allow(DocumentBroadcaster).to receive(:status) { observed_statuses << document.reload.status }
+      allow(DocumentBroadcaster).to receive(:summary) { events << :summary }
+      allow(contextualizer).to receive(:call) { events << :contextualize }
+    end
+
+    context "when the document is processed end to end" do
+      it "broadcasts processing then processed after each commit" do
+        perform
+        expect(observed_statuses).to eq(%w[processing processed])
+      end
+
+      it "broadcasts the summary before contextualizing" do
+        perform
+        expect(events).to eq(%i[summary contextualize])
+      end
+    end
+
+    context "when the extracted text is blank" do
+      let(:content) { "" }
+      let(:chunks) { [] }
+
+      it "broadcasts processing then failed" do
+        perform
+        expect(observed_statuses).to eq(%w[processing failed])
+      end
+
+      it "broadcasts the summary so the placeholder disappears" do
+        perform
+        expect(events).to eq(%i[summary])
+      end
+    end
+
+    context "when the document is not found" do
+      let(:document_id) { -1 }
+      let(:blob_id) { 0 }
+
+      it "does not broadcast" do
+        perform
+        expect(DocumentBroadcaster).not_to have_received(:status)
+      end
+    end
+
+    context "when the blob is stale" do
+      let(:blob_id) { document.file.blob.id + 1 }
+
+      it "does not broadcast" do
+        perform
+        expect(DocumentBroadcaster).not_to have_received(:status)
+      end
+    end
+
+    context "when the job is discarded after chunking" do
+      before { allow(contextualizer).to receive(:call).and_raise(StandardError, "context failed") }
+
+      it "broadcasts the document as processed" do
+        suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
+        expect(observed_statuses.last).to eq("processed")
+      end
+    end
+
+    context "when the job is discarded before chunking" do
+      before do
+        allow(RubyLLM).to receive(:embed).and_raise(StandardError, "embedding failed")
+        job.exception_executions = { standard_error_key => 2 }
+      end
+
+      it "broadcasts the document as failed" do
+        suppress(StandardError) { perform }
+        expect(observed_statuses.last).to eq("failed")
+      end
+
+      it "broadcasts the summary so the placeholder disappears" do
+        suppress(StandardError) { perform }
+        expect(events).to eq(%i[summary])
+      end
+    end
+
+    context "when markdown extraction falls back to plain text" do
+      before do
+        allow(extractor).to receive(:call).and_raise(StandardError, "LLM down")
+        job.exception_executions = { standard_error_key => 2 }
+      end
+
+      it "broadcasts nothing beyond the processing start" do
+        suppress(StandardError) { perform }
+        expect(observed_statuses).to eq(%w[processing])
+      end
+    end
+  end
+
   describe "concurrency limit" do
     it "limits concurrency to one job per document" do
       expect(described_class.concurrency_limit).to eq(1)
