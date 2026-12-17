@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe DocumentSerializer do
-  let(:document) { build(:document) }
+  let(:document) { create(:document) }
   let(:url_options) { { host: "example.com", protocol: "https" } }
 
   subject(:serializer) { described_class.new(document, url_options) }
@@ -29,7 +29,7 @@ RSpec.describe DocumentSerializer do
 
     context "when failure_reason is set" do
       let(:expected_failure_reason) { "no_text" }
-      let(:document) { build(:document, status: "failed", failure_reason: "no_text") }
+      let(:document) { create(:document, status: "failed", failure_reason: "no_text") }
 
       it "includes the failure_reason" do
         expect(serializer.as_json[:failure_reason]).to eq(expected_failure_reason)
@@ -37,6 +37,8 @@ RSpec.describe DocumentSerializer do
     end
 
     context "when no file is attached" do
+      let(:document) { build(:document, :without_file) }
+
       it "returns nil for file_url" do
         expect(serializer.as_json[:file_url]).to be_nil
       end

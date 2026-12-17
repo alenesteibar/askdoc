@@ -6,7 +6,7 @@
   attached_blob = @document.file.blob if editing && @document.file.attached?
 %>
 
-<%= form_with model: [@user, @document], data: { controller: "document-upload" } do |f| %>
+<%= form_with model: [@user, @document], html: { novalidate: true }, data: { controller: "document-upload" } do |f| %>
   <% if other_errors.any? %>
     <div class="mb-4 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800">
       <ul class="list-disc list-inside space-y-0.5">
@@ -35,6 +35,7 @@
   <div>
     <%= f.file_field :file,
         accept: ".pdf,application/pdf",
+        required: !@document.file.attached?,
         class: "sr-only",
         data: {
           document_upload_target: "input",
