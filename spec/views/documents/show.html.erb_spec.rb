@@ -75,4 +75,12 @@ RSpec.describe "documents/show.html.erb", type: :view do
       expect(parsed_html.text).to include(expected_fallback)
     end
   end
+
+  describe "live updates" do
+    let(:expected_stream_name) { Turbo::StreamsChannel.signed_stream_name("user_#{document.user.id}_documents") }
+
+    it "subscribes to the user documents stream" do
+      expect(parsed_html.at_css("turbo-cable-stream-source")["signed-stream-name"]).to eq(expected_stream_name)
+    end
+  end
 end
