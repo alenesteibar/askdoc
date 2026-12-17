@@ -7,8 +7,15 @@ const PDF_EXTENSION = ".pdf"
 const ACTIVE_CLASS = "dropzone-active"
 
 export default class extends Controller {
+  static values = {
+    requireFile: { type: Boolean, default: true }
+  }
+
   static targets = [
     "input",
+    "titleInput",
+    "titleErrorIcon",
+    "titleErrorText",
     "emptyZone",
     "selectedZone",
     "errorZone",
@@ -23,6 +30,34 @@ export default class extends Controller {
 
   connect() {
     this.dragCounter = 0
+  }
+
+  validateSubmit(event) {
+    const missingFile = this.requireFileValue && !this.hasSelectedFile()
+    const missingTitle = this.hasTitleInputTarget && this.titleInputTarget.value.trim() === ""
+
+    if (!missingFile && !missingTitle) return
+
+    event.preventDefault()
+
+    if (missingFile) {
+      this.showFileError("File can't be blank", "Please choose a PDF file to upload.")
+    }
+
+    if (missingTitle) {
+      this.showTitleError("Title can't be blank")
+      if (!missingFile) this.titleInputTarget.focus()
+    }
+  }
+
+  clearTitleError() {
+    if (!this.hasTitleInputTarget) return
+
+    this.titleInputTarget.classList.remove("border-rose-300", "focus:ring-rose-200")
+    this.titleInputTarget.classList.add("border-gray-200", "focus:ring-indigo-500")
+    this.titleInputTarget.setAttribute("aria-invalid", "false")
+    if (this.hasTitleErrorIconTarget) this.titleErrorIconTarget.classList.add("hidden")
+    if (this.hasTitleErrorTextTarget) this.titleErrorTextTarget.classList.add("hidden")
   }
 
   openPicker() {
@@ -81,6 +116,10 @@ export default class extends Controller {
     this.showZone("empty")
   }
 
+  hasSelectedFile() {
+    return this.inputTarget.files && this.inputTarget.files.length > 0
+  }
+
   applyFile(file) {
     if (!this.isPdf(file)) {
       this.showInvalidFileError(file)
@@ -106,9 +145,24 @@ export default class extends Controller {
 
   showInvalidFileError(file) {
     this.inputTarget.value = ""
-    this.errorTitleTarget.textContent = "Unsupported file type"
-    this.errorSubtitleTarget.textContent = `"${file.name}" is not a PDF file.`
+    this.showFileError("Unsupported file type", `"${file.name}" is not a PDF file.`)
+  }
+
+  showFileError(title, subtitle) {
+    this.errorTitleTarget.textContent = title
+    this.errorSubtitleTarget.textContent = subtitle
     this.showZone("error")
+  }
+
+  showTitleError(message) {
+    this.titleInputTarget.classList.remove("border-gray-200", "focus:ring-indigo-500")
+    this.titleInputTarget.classList.add("border-rose-300", "focus:ring-rose-200")
+    this.titleInputTarget.setAttribute("aria-invalid", "true")
+    if (this.hasTitleErrorIconTarget) this.titleErrorIconTarget.classList.remove("hidden")
+    if (this.hasTitleErrorTextTarget) {
+      this.titleErrorTextTarget.textContent = message
+      this.titleErrorTextTarget.classList.remove("hidden")
+    }
   }
 
   showZone(zone) {

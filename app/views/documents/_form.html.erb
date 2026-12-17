@@ -6,7 +6,13 @@
   attached_blob = @document.file.blob if editing && @document.file.attached?
 %>
 
-<%= form_with model: [@user, @document], html: { novalidate: true }, data: { controller: "document-upload" } do |f| %>
+<%= form_with model: [@user, @document],
+    html: { novalidate: true },
+    data: {
+      controller: "document-upload",
+      document_upload_require_file_value: !@document.file.attached?,
+      action: "submit->document-upload#validateSubmit"
+    } do |f| %>
   <% if other_errors.any? %>
     <div class="mb-4 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800">
       <ul class="list-disc list-inside space-y-0.5">
@@ -117,18 +123,18 @@
       <%= f.text_field :title,
           placeholder: "Document title (e.g. Rental Contract 2026)",
           aria: { invalid: title_error.present? },
+          data: {
+            document_upload_target: "titleInput",
+            action: "input->document-upload#clearTitleError"
+          },
           class: "w-full rounded-full border #{title_error.present? ? 'border-rose-300 focus:ring-rose-200' : 'border-gray-200 focus:ring-indigo-500'} bg-white pl-5 pr-10 py-3 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:border-transparent transition" %>
-      <% if title_error.present? %>
-        <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-rose-500 pointer-events-none" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-          </svg>
-        </span>
-      <% end %>
+      <span data-document-upload-target="titleErrorIcon" class="<%= 'hidden ' unless title_error.present? %>absolute right-3.5 top-1/2 -translate-y-1/2 text-rose-500 pointer-events-none" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
+        </svg>
+      </span>
     </div>
-    <% if title_error.present? %>
-      <p class="mt-1.5 px-5 text-xs font-medium text-rose-600"><%= title_error %></p>
-    <% end %>
+    <p data-document-upload-target="titleErrorText" class="<%= 'hidden ' unless title_error.present? %>mt-1.5 px-5 text-xs font-medium text-rose-600"><%= title_error %></p>
   </div>
 
   <div class="mt-6 flex flex-col-reverse sm:flex-row items-center justify-center gap-2 sm:gap-3">
