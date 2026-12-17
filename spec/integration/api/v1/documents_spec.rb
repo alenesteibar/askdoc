@@ -45,15 +45,30 @@ RSpec.describe "Documents API", type: :request do
       consumes "multipart/form-data"
       produces "application/json"
       security [ { bearerAuth: [] } ]
-      description "Upload a new document. Supported file types: application/pdf."
+      description "Upload a new document. A PDF file is required (application/pdf)."
 
       parameter name: :Authorization, in: :header, required: true,
                 schema: { type: :string }, description: "Bearer <token>"
+      # rswag documents only the first formData schema, so it describes the whole body.
       parameter name: "document[title]", in: :formData, required: true,
-                schema: { type: :string }, description: "Document title"
+                schema: {
+                  type: :object,
+                  required: %w[document],
+                  properties: {
+                    document: {
+                      type: :object,
+                      required: %w[title file],
+                      properties: {
+                        title: { type: :string, description: "Document title" },
+                        description: { type: :string, description: "Optional description" },
+                        file: { type: :string, format: :binary, description: "PDF file (application/pdf)" }
+                      }
+                    }
+                  }
+                }
       parameter name: "document[description]", in: :formData, required: false,
                 schema: { type: :string }, description: "Optional description"
-      parameter name: "document[file]", in: :formData, required: false,
+      parameter name: "document[file]", in: :formData, required: true,
                 schema: { type: :string, format: :binary },
                 description: "File attachment (application/pdf)"
 
@@ -71,6 +86,16 @@ RSpec.describe "Documents API", type: :request do
         schema "$ref" => "#/components/schemas/ValidationErrorResponse"
 
         let(:"document[title]") { "" }
+        let(:"document[file]") { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
+
+        run_test!
+      end
+
+      response "422", "validation failed" do
+        schema "$ref" => "#/components/schemas/ValidationErrorResponse"
+
+        let(:"document[title]") { "My Document" }
+        let(:"document[file]") { nil }
 
         run_test!
       end
@@ -80,6 +105,7 @@ RSpec.describe "Documents API", type: :request do
 
         let(:Authorization) { "Bearer invalid" }
         let(:"document[title]") { "My Document" }
+        let(:"document[file]") { nil }
 
         run_test!
       end
