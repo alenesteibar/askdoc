@@ -1,0 +1,82 @@
+<%# Animated hero demo. Every [data-in] element shows from that step until its data-out step.
+    Steps: 0 waiting · 1 picked up · 2 dragged in · 3 read · 4 summary · 5 question
+    6 searching · 7 found · 8 answer flies over · 9 cited answer · 10 click the citation · 11 source %>
+<% quote = capture do %>“…the employee is entitled to <mark>twenty-five (25) working days</mark> of paid holiday per year…”<% end %>
+<div class="demo" role="img"
+     aria-label="Demo: a contract is dropped into the library, a question is asked, and the answer's citation points back to the passage in the contract."
+     data-landing-demo-target="stage">
+  <span class="mover cursor keep" data-in="0" data-out="3" data-path="0:.spot;2:.slot" data-anchor="tip"><%= render "pages/icons/cursor" %></span>
+
+  <div class="spot"></div>
+  <div class="mover keep" data-in="-1" data-path="0:.spot;2:.slot" data-anchor="center">
+    <div class="rest keep" data-in="-1" data-out="1">
+      <div class="lift keep" data-in="1" data-out="3">
+        <div class="page-wrap">
+          <b class="pdf-badge">PDF</b>
+          <span class="ftag" data-in="-1" data-out="3">Employment contract.pdf</span>
+          <div class="page">
+            <span class="t"></span>
+            <% [ 92, 78, 88, 70, 84, 90, 62, 80, 74 ].each_with_index do |width, index| %>
+              <span class="l keep" data-in="3" style="width: <%= width %>%; transition-delay: <%= (index * 0.2).round(1) %>s">
+                <% if index == 4 %><i class="hit keep" data-in="7"></i><b class="pin" data-in="7">1</b><% end %>
+              </span>
+            <% end %>
+          </div>
+          <span class="beam keep" data-in="3" data-out="4"></span>
+          <span class="lens keep" data-in="6" data-out="9">
+            <i class="ring keep" data-in="7"></i>
+            <span class="mag keep" data-in="7" data-out="8">25 days<br>a year</span>
+          </span>
+          <i class="passage-pulse keep" data-in="11"></i>
+          <span class="callout" data-in="11"><small>Employment contract.pdf</small><%= quote %></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <span class="mover fly keep" data-in="8" data-out="9" data-path="0:.lens;8:.a .land" data-anchor="center">25 days a year</span>
+
+  <div class="library">
+    <div class="lib-head">
+      <span class="lib-title"><%= render "pages/icons/logo" %>Your library</span>
+      <span class="swap lib-count"><span data-in="-1" data-out="3">No documents yet</span><span data-in="3">1 document</span></span>
+    </div>
+    <div>
+      <div class="slot keep" data-in="2" data-out="3">
+        <span class="drop-hint" data-in="-1" data-out="3"><%= render "pages/icons/upload" %>Drop a PDF<br>here</span>
+      </div>
+      <div class="doc-name" data-in="3">Employment contract.pdf</div>
+    </div>
+    <div class="side-col">
+      <div class="swap">
+        <span class="status muted" data-in="-1" data-out="3">Waiting for a document</span>
+        <span class="status" data-in="3" data-out="4"><i class="dot"></i>Reading 9 pages</span>
+        <span class="status" data-in="4" data-out="11">Summary</span>
+        <span class="status" data-in="11">Source</span>
+      </div>
+      <div class="swap">
+        <span class="empty-hint" data-in="-1" data-out="3">Add a contract, a policy or a manual. AskDoc reads it and answers your questions from it.</span>
+        <div class="sum-list">
+          <span class="sum-li" data-in="4" data-out="11">Permanent contract as Product Designer</span>
+          <span class="sum-li" data-in="4" data-out="11" style="transition-delay: .35s">25 days of paid holiday a year</span>
+          <span class="sum-li" data-in="4" data-out="11" style="transition-delay: .7s">One month's notice to leave</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <span class="mover cursor keep" data-in="9" data-out="12" data-path="0:.q;10:.a .cite" data-anchor="tip"><%= render "pages/icons/cursor" %></span>
+
+  <div class="talk">
+    <div class="q" data-in="5">
+      <span class="typed"><span class="ghost">How many vacation days do I get?</span><span data-in="5" data-type="How many vacation days do I get?"></span></span>
+    </div>
+    <div class="a" data-in="6">
+      <span class="swap">
+        <span class="searching" data-in="6" data-out="9" data-fx="fade"><i></i>Searching the contract…</span>
+        <span data-in="9" data-fx="fade">25 working days a year.<span class="cite keep" data-in="9">1<i class="press-ring keep" data-in="10" data-out="12"></i></span></span>
+      </span>
+      <i class="land"></i>
+    </div>
+  </div>
+</div>

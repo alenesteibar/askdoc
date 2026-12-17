@@ -1,82 +1,105 @@
 <% content_for :suppress_layout_nav, true %>
-<% content_for :title, "AskDoc — Manage and query your documents with AI" %>
+<% content_for :title, "AskDoc · Ask your documents, check every answer" %>
+<% content_for :head do %>
+  <meta name="description" content="Upload your contracts, policies and manuals. Ask anything in plain language, and every answer shows you the passage it came from.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Inter:wght@800&display=swap">
+<% end %>
 
-<div class="min-h-screen bg-white flex flex-col">
+<div class="landing" data-controller="landing-demo reveal"
+     data-landing-demo-durations-value="[900, 500, 1200, 2600, 1800, 1700, 2500, 1200, 1000, 1500, 1100, 4200]"
+     data-landing-demo-words-value='{"1": "drop", "5": "ask", "10": "check"}'>
 
-  <%# Navbar %>
-  <nav class="border-b border-gray-100">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex justify-between h-16 items-center">
-        <span class="text-xl font-bold text-indigo-600">AskDoc</span>
-        <div class="flex items-center gap-3">
-          <%= link_to "Log in", new_session_path, class: "text-sm font-medium text-gray-600 hover:text-gray-900" %>
-          <%= link_to "Sign up", new_user_path, class: "text-sm font-medium bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700" %>
+  <header class="top" data-controller="dot-grid">
+    <canvas class="dot-grid" data-dot-grid-target="canvas" aria-hidden="true"></canvas>
+
+    <nav class="nav">
+      <%= link_to root_path, class: "logo" do %><%= render "pages/icons/logo" %>AskDoc<% end %>
+      <div class="nav-links">
+        <%= link_to "Log in", new_session_path, class: "login" %>
+        <%= link_to "Sign up", new_user_path, class: "btn-nav" %>
+      </div>
+    </nav>
+
+    <div class="hero">
+      <div class="copy" data-dot-grid-target="copy">
+        <h1 class="headline">
+          <span class="word" data-landing-demo-target="word" data-word="drop">Drop.</span>
+          <span class="word" data-landing-demo-target="word" data-word="ask">Ask.</span>
+          <span class="word" data-landing-demo-target="word" data-word="check">Check.</span>
+        </h1>
+        <p class="lede">Upload your contracts, policies and manuals. Ask anything in plain language, and every answer shows you the passage it came from.</p>
+        <div class="cta-row">
+          <%# Enabled once the demo user with sample documents exists. %>
+          <button type="button" class="btn btn-solid" disabled><%= render "pages/icons/play" %>Try the demo</button>
+          <span class="cta-note">Demo coming soon.<span class="long"> <%= link_to "Sign up", new_user_path, class: "note-link" %> to try it with your own documents.</span></span>
         </div>
       </div>
+      <%= render "pages/demo" %>
     </div>
-  </nav>
+  </header>
 
-  <%# Hero %>
-  <section class="flex-1 flex items-center justify-center px-4 py-24 bg-white">
-    <div class="max-w-3xl mx-auto text-center">
-      <h1 class="text-5xl font-bold text-gray-900 leading-tight mb-6">
-        Manage and query your<br>documents with AI
-      </h1>
-      <p class="text-xl text-gray-500 mb-10 max-w-xl mx-auto">
-        Upload your files, let AI process them automatically, and ask questions in plain language.
-      </p>
-      <div class="flex flex-col sm:flex-row justify-center gap-4">
-        <%= link_to "Get started", new_user_path, class: "bg-indigo-600 text-white px-8 py-3 rounded-lg text-base font-semibold hover:bg-indigo-700" %>
-        <%= link_to "Log in", new_session_path, class: "border border-gray-300 text-gray-700 px-8 py-3 rounded-lg text-base font-semibold hover:bg-gray-50" %>
-      </div>
+  <section class="sec how">
+    <span class="sec-k reveal" data-reveal-target="item">How it works</span>
+    <h2 class="sec-h reveal" data-reveal-target="item">As simple as it sounds.</h2>
+    <ol class="steps">
+      <li class="reveal" data-reveal-target="item" style="--d: .05s"><h3>Drop</h3><p>Drop in a PDF. AskDoc reads every page and keeps it in your library.</p></li>
+      <li class="reveal" data-reveal-target="item" style="--d: .17s"><h3>Ask</h3><p>Type your question the way you'd ask a colleague. No keywords, no search tricks.</p></li>
+      <li class="reveal" data-reveal-target="item" style="--d: .29s"><h3>Check</h3><p>Every answer cites the passage it came from. Click the number to read it.</p></li>
+    </ol>
+  </section>
+
+  <section class="sec trust">
+    <span class="sec-k reveal" data-reveal-target="item">Answers you can check</span>
+    <h2 class="sec-h reveal" data-reveal-target="item">It doesn't guess. It shows you.</h2>
+    <p class="sec-p reveal" data-reveal-target="item" style="--d: .1s">Four things AskDoc always does.<span class="hover-only"> Hover a card to see how.</span></p>
+    <div class="feats">
+      <% [
+        [ "only", "Your files, nothing else", "AskDoc reads what you upload. It doesn't search the internet or fill gaps from memory." ],
+        [ "cite", "Every answer has a source", "Each answer comes with a numbered citation. Click it to read the passage it's based on." ],
+        [ "honest", "Says when it doesn't know", "When your documents don't have the answer, it won't fill the gap with a guess." ],
+        [ "library", "Upload once, ask any time", "Your documents stay saved. Come back next week with a new question." ]
+      ].each_with_index do |(icon, title, text), index| %>
+        <div class="feat reveal" tabindex="0" style="--d: <%= index.odd? ? ".12s" : "0s" %>"
+             data-reveal-target="item" data-controller="flip-card" data-action="click->flip-card#toggle">
+          <div class="feat-in">
+            <div class="face front">
+              <span class="f-ico"><%= render "pages/icons/#{icon}" %></span>
+              <h3><%= title %></h3>
+              <p class="phone-text"><%= text %></p>
+            </div>
+            <div class="face back" aria-hidden="true">
+              <h3><%= title %></h3>
+              <p><%= text %></p>
+            </div>
+          </div>
+        </div>
+      <% end %>
     </div>
   </section>
 
-  <%# Features %>
-  <section class="bg-gray-50 py-24 px-4">
-    <div class="max-w-5xl mx-auto">
-      <h2 class="text-3xl font-bold text-center text-gray-900 mb-14">Everything you need</h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-
-        <div class="bg-white rounded-xl p-8 shadow-sm">
-          <div class="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center mb-5">
-            <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-            </svg>
-          </div>
-          <h3 class="text-lg font-semibold text-gray-900 mb-2">Upload documents</h3>
-          <p class="text-gray-500 text-sm leading-relaxed">Upload any PDF or Word file and have it ready for AI-powered queries in seconds.</p>
-        </div>
-
-        <div class="bg-white rounded-xl p-8 shadow-sm">
-          <div class="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center mb-5">
-            <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
-            </svg>
-          </div>
-          <h3 class="text-lg font-semibold text-gray-900 mb-2">AI Processing</h3>
-          <p class="text-gray-500 text-sm leading-relaxed">Documents are automatically processed in the background, extracting meaning and structure.</p>
-        </div>
-
-        <div class="bg-white rounded-xl p-8 shadow-sm">
-          <div class="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center mb-5">
-            <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-            </svg>
-          </div>
-          <h3 class="text-lg font-semibold text-gray-900 mb-2">Ask questions</h3>
-          <p class="text-gray-500 text-sm leading-relaxed">Query your documents using natural language and get precise, contextual answers.</p>
-        </div>
-
-      </div>
-    </div>
+  <section class="sec privacy">
+    <span class="sec-k reveal" data-reveal-target="item">Privacy</span>
+    <h2 class="sec-h reveal" data-reveal-target="item">Your documents stay yours.</h2>
+    <p class="sec-p reveal" data-reveal-target="item" style="--d: .1s">Contracts and policies often hold personal details. AskDoc treats them that way.</p>
+    <ul class="priv-list">
+      <li class="reveal" data-reveal-target="item"><i><%= render "pages/icons/lock" %></i><div><h3>Only you can see them</h3><p>Your documents are tied to your account. Every search and every answer looks only at your own library, never at anyone else's.</p></div></li>
+      <li class="reveal" data-reveal-target="item" style="--d: .12s"><i><%= render "pages/icons/trash" %></i><div><h3>Delete means delete</h3><p>Remove a document and its file, its text and its citations are deleted. Close your account and everything goes with it, chats included.</p></div></li>
+      <li class="reveal" data-reveal-target="item" style="--d: .24s"><i><%= render "pages/icons/shield" %></i><div><h3>Not used to train AI</h3><p>The AI that reads your documents is used through business APIs that don't train on what you send.</p></div></li>
+    </ul>
   </section>
 
-  <%# Footer %>
-  <footer class="bg-white border-t border-gray-100 py-8">
-    <div class="max-w-6xl mx-auto px-4 text-center text-sm text-gray-400">
-      &copy; <%= Date.current.year %> AskDoc. All rights reserved.
-    </div>
+  <section class="sec cta-band">
+    <h2 class="sec-h reveal" data-reveal-target="item">Your documents already have the answers.</h2>
+    <p class="sec-p reveal" data-reveal-target="item" style="--d: .1s">Try it with sample documents, no sign-up needed.</p>
+    <button type="button" class="btn btn-solid reveal" data-reveal-target="item" style="--d: .2s" disabled><%= render "pages/icons/play" %>Try the demo</button>
+    <span class="band-note reveal" data-reveal-target="item" style="--d: .3s">Demo coming soon. Or <%= link_to "sign up", new_user_path, class: "band-link" %> to use your own documents.</span>
+  </section>
+
+  <footer class="footer">
+    <span class="logo"><%= render "pages/icons/logo" %>AskDoc</span>
+    <span>&copy; <%= Date.current.year %> AskDoc</span>
+    <%= link_to "https://github.com/alenesteibar/askdoc", class: "github", target: "_blank", rel: "noopener" do %><%= render "pages/icons/github" %>GitHub<% end %>
   </footer>
-
 </div>
