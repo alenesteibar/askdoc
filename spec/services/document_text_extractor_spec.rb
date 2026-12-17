@@ -15,6 +15,8 @@ RSpec.describe DocumentTextExtractor do
 
   describe "#call" do
     context "when no file is attached" do
+      let(:document) { create(:document, :without_file) }
+
       it "returns an empty string" do
         expect(extractor.call).to eq("")
       end

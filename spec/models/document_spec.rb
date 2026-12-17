@@ -141,7 +141,7 @@ RSpec.describe Document, type: :model do
     end
 
     it "does not enqueue a job when no file is attached on create" do
-      expect { create(:document) }.not_to have_enqueued_job
+      expect { create(:document, :without_file) }.not_to have_enqueued_job
     end
 
     it "defaults key_points and entities to empty arrays" do
@@ -149,7 +149,7 @@ RSpec.describe Document, type: :model do
     end
 
     context "when a file is replaced on update" do
-      let(:document) { create(:document) }
+      let!(:document) { create(:document) }
       let(:new_file) { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
 
       it "resets status to pending" do
@@ -183,7 +183,7 @@ RSpec.describe Document, type: :model do
       end
 
       it "does not enqueue a job" do
-        expect { document.update!(file: new_file) }.not_to have_enqueued_job
+        expect { document.update!(file: new_file) }.not_to have_enqueued_job(ProcessDocumentJob)
       end
     end
 
@@ -221,7 +221,7 @@ RSpec.describe Document, type: :model do
     end
 
     context "when no file is attached" do
-      let(:document) { create(:document) }
+      let(:document) { create(:document, :without_file) }
 
       it "does not enqueue ProcessDocumentJob" do
         expect { enqueue_processing }.not_to have_enqueued_job(ProcessDocumentJob)
@@ -276,6 +276,8 @@ RSpec.describe Document, type: :model do
     end
 
     context "when no file is attached" do
+      subject(:document) { create(:document, :without_file) }
+
       it "is not attached" do
         expect(document.file).not_to be_attached
       end
