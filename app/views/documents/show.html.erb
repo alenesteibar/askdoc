@@ -8,12 +8,9 @@
   <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-8 max-w-2xl">
     <div class="flex items-start justify-between mb-6">
       <div>
-        <h1 class="text-2xl font-bold text-gray-900"><%= @document.title %></h1>
-        <div class="mt-2">
-          <%= render "status_badge", status: @document.status %>
-          <% if @document.failed? %>
-            <p class="mt-2 text-sm text-red-500"><%= document_failure_text(@document) %></p>
-          <% end %>
+        <h1 id="<%= dom_id(@document, :title) %>" class="text-2xl font-bold text-gray-900"><%= render "documents/title", document: @document %></h1>
+        <div id="<%= dom_id(@document, :status) %>" class="mt-2">
+          <%= render "documents/status", document: @document %>
         </div>
       </div>
       <div class="flex items-center gap-3 ml-4 shrink-0">
@@ -26,18 +23,9 @@
 
     <div class="pt-6 border-t border-gray-100">
       <h2 class="text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">Summary</h2>
-      <% if @document.summary.present? %>
-        <p class="text-sm text-gray-700 leading-relaxed"><%= @document.summary %></p>
-        <% if @document.key_points.present? %>
-          <ul class="mt-3 list-disc pl-5 space-y-1 text-sm text-gray-700">
-            <% @document.key_points.each do |point| %>
-              <li><%= point %></li>
-            <% end %>
-          </ul>
-        <% end %>
-      <% else %>
-        <p class="text-sm text-gray-400 italic">Generating summary…</p>
-      <% end %>
+      <div id="<%= dom_id(@document, :summary) %>">
+        <%= render "documents/summary", document: @document %>
+      </div>
     </div>
   </div>
 </div>

@@ -39,16 +39,15 @@
           <% @documents.each do |document| %>
             <tr class="hover:bg-gray-50">
               <td class="px-6 py-4 text-gray-900">
-                <p class="font-medium"><%= document.title %></p>
+                <p id="<%= dom_id(document, :title) %>" class="font-medium"><%= render "documents/title", document: document %></p>
                 <% if document.best_chunk %>
                   <p class="text-xs text-gray-400 mt-1"><%= document.best_chunk.content.truncate(150) %></p>
                 <% end %>
               </td>
               <td class="px-6 py-4">
-                <%= render "status_badge", status: document.status %>
-                <% if document.failed? %>
-                  <p class="text-xs text-red-400 mt-1"><%= document_failure_short_text(document) %></p>
-                <% end %>
+                <div id="<%= dom_id(document, :row_status) %>">
+                  <%= render "documents/row_status", document: document %>
+                </div>
               </td>
               <td class="px-4 py-4 text-right whitespace-nowrap">
                 <div class="flex justify-end items-center gap-2">

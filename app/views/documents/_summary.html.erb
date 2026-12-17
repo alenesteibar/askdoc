@@ -1,0 +1,12 @@
+<% if document.summary.present? %>
+  <p class="text-sm text-gray-700 leading-relaxed"><%= document.summary %></p>
+  <% if document.key_points.present? %>
+    <ul class="mt-3 list-disc pl-5 space-y-1 text-sm text-gray-700">
+      <% document.key_points.each do |point| %>
+        <li><%= point %></li>
+      <% end %>
+    </ul>
+  <% end %>
+<% else %>
+  <p class="text-sm text-gray-400 italic">Generating summary…</p>
+<% end %>

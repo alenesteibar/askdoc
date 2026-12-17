@@ -1,0 +1,4 @@
+<%= render "documents/status_badge", status: document.status %>
+<% if document.failed? %>
+  <p class="text-xs text-red-400 mt-1"><%= document_failure_short_text(document) %></p>
+<% end %>

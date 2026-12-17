@@ -49,4 +49,12 @@ RSpec.describe "documents/show.html.erb", type: :view do
       expect(parsed_html.text).to include(placeholder)
     end
   end
+
+  describe "stable DOM ids" do
+    %i[title status summary].each do |target|
+      it "renders the #{target} target" do
+        expect(parsed_html.at_css("##{ActionView::RecordIdentifier.dom_id(document, target)}")).to be_present
+      end
+    end
+  end
 end
