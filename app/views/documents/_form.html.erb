@@ -4,14 +4,22 @@
   title_error = @document.errors.full_messages_for(:title).first
   other_errors = @document.errors.reject { |error| %i[file title].include?(error.attribute) }
   attached_blob = @document.file.blob if editing && @document.file.attached?
+  form_controllers = "document-upload"
+  form_actions = "submit->document-upload#validateSubmit"
+  # Only new uploads get an AI title suggestion; edits keep the saved title.
+  unless editing
+    form_controllers += " title-suggestion"
+    form_actions += " document-upload:fileSelected->title-suggestion#suggest document-upload:fileCleared->title-suggestion#clear"
+  end
 %>
 
 <%= form_with model: [@user, @document],
     html: { novalidate: true },
     data: {
-      controller: "document-upload",
+      controller: form_controllers,
       document_upload_require_file_value: !@document.file.attached?,
-      action: "submit->document-upload#validateSubmit"
+      title_suggestion_url_value: (suggest_title_user_documents_path(@user) unless editing),
+      action: form_actions
     } do |f| %>
   <% if other_errors.any? %>
     <div class="mb-4 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800">
@@ -125,9 +133,10 @@
           aria: { invalid: title_error.present? },
           data: {
             document_upload_target: "titleInput",
+            title_suggestion_target: "title",
             action: "input->document-upload#clearTitleError"
           },
-          class: "w-full rounded-full border #{title_error.present? ? 'border-rose-300 focus:ring-rose-200' : 'border-gray-200 focus:ring-indigo-500'} bg-white pl-5 pr-10 py-3 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:border-transparent transition" %>
+          class: "w-full rounded-full border #{title_error.present? ? 'border-rose-300 focus:ring-rose-200' : 'border-gray-200 focus:ring-indigo-500'} bg-white pl-5 pr-10 py-3 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:border-transparent transition" %>
       <span data-document-upload-target="titleErrorIcon" class="<%= 'hidden ' unless title_error.present? %>absolute right-3.5 top-1/2 -translate-y-1/2 text-rose-500 pointer-events-none" aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
           <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />

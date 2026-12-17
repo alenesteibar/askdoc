@@ -331,6 +331,78 @@ RSpec.describe "Documents", type: :request do
     end
   end
 
+  describe "POST /users/:user_id/documents/suggest_title" do
+    let(:pdf) { fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") }
+    let(:suggested_title) { "Hello PDF" }
+    let(:suggester) { instance_double(DocumentTitleSuggester, call: suggested_title) }
+
+    before { allow(DocumentTitleSuggester).to receive(:new).and_return(suggester) }
+
+    context "when a title can be suggested" do
+      it "returns ok" do
+        post suggest_title_user_documents_path(user), params: { file: pdf }
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "returns the suggested title" do
+        post suggest_title_user_documents_path(user), params: { file: pdf }
+        expect(response.parsed_body).to include("title" => suggested_title)
+      end
+
+      it "does not create a document" do
+        expect { post suggest_title_user_documents_path(user), params: { file: pdf } }.not_to change(Document, :count)
+      end
+    end
+
+    context "when the PDF has no readable text" do
+      let(:suggested_title) { nil }
+
+      it "returns unprocessable content" do
+        post suggest_title_user_documents_path(user), params: { file: pdf }
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+
+    context "when the model call fails" do
+      before { allow(suggester).to receive(:call).and_raise(RubyLLM::Error) }
+
+      it "returns bad gateway" do
+        post suggest_title_user_documents_path(user), params: { file: pdf }
+        expect(response).to have_http_status(:bad_gateway)
+      end
+    end
+
+    context "when no file is sent" do
+      it "returns bad request" do
+        post suggest_title_user_documents_path(user)
+        expect(response).to have_http_status(:bad_request)
+      end
+    end
+
+    context "when the file param is not an upload" do
+      it "returns bad request" do
+        post suggest_title_user_documents_path(user), params: { file: "not-a-file" }
+        expect(response).to have_http_status(:bad_request)
+      end
+    end
+
+    context "when the user id belongs to another user" do
+      it "returns not found" do
+        post suggest_title_user_documents_path(other_user), params: { file: pdf }
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    context "when not logged in" do
+      before { delete session_path }
+
+      it "redirects to sign in" do
+        post suggest_title_user_documents_path(user), params: { file: pdf }
+        expect(response).to redirect_to(new_session_path)
+      end
+    end
+  end
+
   describe "DELETE /users/:user_id/documents/:id" do
     it "destroys the document" do
       document
