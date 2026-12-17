@@ -12,7 +12,7 @@ RSpec.describe "Api::V1::Documents", type: :request do
     JWT.encode(payload, Rails.application.secret_key_base, Api::V1::BaseController::JWT_ALGORITHM)
   end
   let(:headers) { { "Authorization" => "Bearer #{token}" } }
-  let(:valid_params) { { document: { title: "My Doc", description: "Some text" } } }
+  let(:valid_params) { { document: { title: "My Doc", description: "Some text", file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } } }
   let(:invalid_params) { { document: { title: "" } } }
 
   describe "GET /api/v1/documents" do
@@ -97,10 +97,25 @@ RSpec.describe "Api::V1::Documents", type: :request do
           post api_v1_documents_path, params: valid_params, headers: headers
           expect(response).to have_http_status(:created)
         end
+      end
 
-        it "does not enqueue ProcessDocumentJob" do
-          expect { post api_v1_documents_path, params: valid_params, headers: headers }
-            .not_to have_enqueued_job(ProcessDocumentJob)
+      context "when no file is attached" do
+        let(:no_file_params) { { document: { title: "No file" } } }
+        let(:expected_error) { "File can't be blank" }
+
+        it "does not create a document" do
+          expect { post api_v1_documents_path, params: no_file_params, headers: headers }
+            .not_to change(Document, :count)
+        end
+
+        it "returns unprocessable entity" do
+          post api_v1_documents_path, params: no_file_params, headers: headers
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+
+        it "includes the file error in the details" do
+          post api_v1_documents_path, params: no_file_params, headers: headers
+          expect(response.parsed_body["error"]["details"]).to include(expected_error)
         end
       end
 
@@ -264,11 +279,14 @@ RSpec.describe "Api::V1::Documents", type: :request do
       end
 
       context "when the file is removed" do
-        before { document.file.attach(fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf")) }
+        before { patch api_v1_document_path(document), params: { document: { file: "" } }, headers: headers }
 
-        it "returns ok" do
-          patch api_v1_document_path(document), params: { document: { file: "" } }, headers: headers
-          expect(response).to have_http_status(:ok)
+        it "returns unprocessable entity" do
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+
+        it "keeps the file attached" do
+          expect(document.reload.file).to be_attached
         end
       end
 

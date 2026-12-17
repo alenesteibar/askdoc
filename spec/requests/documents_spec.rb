@@ -9,7 +9,7 @@ RSpec.describe "Documents", type: :request do
   let(:other_user) { create(:user) }
   let(:other_document) { create(:document, user: other_user) }
   let(:valid_params) do
-    { document: { title: "My Doc", description: "Some text" } }
+    { document: { title: "My Doc", description: "Some text", file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } }
   end
   let(:invalid_params) do
     { document: { title: "" } }
@@ -161,9 +161,18 @@ RSpec.describe "Documents", type: :request do
         post user_documents_path(user), params: valid_params
         expect(response).to redirect_to(user_document_path(user, Document.last))
       end
+    end
 
-      it "does not enqueue ProcessDocumentJob without a file" do
-        expect { post user_documents_path(user), params: valid_params }.not_to have_enqueued_job(ProcessDocumentJob)
+    context "when no file is attached" do
+      let(:no_file_params) { { document: { title: "No file" } } }
+
+      it "does not create a document" do
+        expect { post user_documents_path(user), params: no_file_params }.not_to change(Document, :count)
+      end
+
+      it "renders unprocessable entity" do
+        post user_documents_path(user), params: no_file_params
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
 

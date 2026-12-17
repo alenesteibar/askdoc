@@ -379,7 +379,7 @@ paths:
       - Documents
       security:
       - bearerAuth: []
-      description: 'Upload a new document. Supported file types: application/pdf.'
+      description: Upload a new document. A PDF file is required (application/pdf).
       parameters:
       - name: Authorization
         in: header
@@ -410,9 +410,27 @@ paths:
         content:
           multipart/form-data:
             schema:
-              type: string
+              type: object
+              required:
+              - document
+              properties:
+                document:
+                  type: object
+                  required:
+                  - title
+                  - file
+                  properties:
+                    title:
+                      type: string
+                      description: Document title
+                    description:
+                      type: string
+                      description: Optional description
+                    file:
+                      type: string
+                      format: binary
+                      description: PDF file (application/pdf)
         required: true
-        description: Document title
   "/api/v1/documents/{id}":
     parameters:
     - name: id

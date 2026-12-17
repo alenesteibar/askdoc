@@ -5,6 +5,11 @@ FactoryBot.define do
     title  { Faker::Lorem.sentence }
     status { "pending" }
     user
+    file { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
+
+    trait :without_file do
+      file { nil }
+    end
 
     trait :summarized do
       summary { "A short overview." }
