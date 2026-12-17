@@ -13,10 +13,12 @@ class Document < ApplicationRecord
 
   enum :status, { pending: "pending", processing: "processing", processed: "processed", failed: "failed" }
 
+  before_validation :clear_auto_title_on_title_edit, on: :update, if: :title_changed?
+  before_create :assign_provisional_title
   before_save :reset_processing_state_on_file_change
   before_save :clear_failure_reason_on_non_failure
 
-  validates :title, presence: true
+  validates :title, presence: true, on: :update
   validates :status, presence: true
   validates :file, presence: true
   validate :accepted_content_type
@@ -33,6 +35,18 @@ class Document < ApplicationRecord
   end
 
   private
+
+  def clear_auto_title_on_title_edit
+    self.auto_title = false
+  end
+
+  # Runs only after validations pass, so a failed create keeps the title blank.
+  def assign_provisional_title
+    return unless title.blank?
+
+    self.title = FilenameTitleBuilder.new(file.filename.to_s).call
+    self.auto_title = true
+  end
 
   def reset_processing_state_on_file_change
     return unless persisted? && attachment_changes.key?("file")

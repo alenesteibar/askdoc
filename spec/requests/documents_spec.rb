@@ -163,6 +163,23 @@ RSpec.describe "Documents", type: :request do
       end
     end
 
+    context "when the title is blank" do
+      let(:filename_title) { "Sample" }
+      let(:blank_title_params) do
+        { document: { title: "", file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } }
+      end
+
+      it "redirects to the new document" do
+        post user_documents_path(user), params: blank_title_params
+        expect(response).to redirect_to(user_document_path(user, Document.last))
+      end
+
+      it "stores the filename title and flags it for replacement" do
+        post user_documents_path(user), params: blank_title_params
+        expect(Document.last).to have_attributes(title: filename_title, auto_title: true)
+      end
+    end
+
     context "when no file is attached" do
       let(:no_file_params) { { document: { title: "No file" } } }
 

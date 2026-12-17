@@ -11,6 +11,10 @@ FactoryBot.define do
       file { nil }
     end
 
+    trait :auto_title do
+      title { "" }
+    end
+
     trait :summarized do
       summary { "A short overview." }
       key_points { [ "First point", "Second point" ] }

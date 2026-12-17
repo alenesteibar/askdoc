@@ -11,14 +11,91 @@ RSpec.describe Document, type: :model do
     subject(:document) { build(:document, title: title) }
 
     let(:title) { "My Document" }
+    let(:filename_title) { "Sample" }
 
-    context "when absent" do
-      let(:title) { nil }
-      let(:expected_error) { "can't be blank" }
+    describe "on create" do
+      context "when blank with a valid file" do
+        let(:title) { "" }
 
-      it "includes a blank error" do
-        document.valid?
-        expect(document.errors[:title]).to include(expected_error)
+        it "gets the filename title and the auto_title flag" do
+          document.save!
+          expect(document).to have_attributes(title: filename_title, auto_title: true)
+        end
+      end
+
+      context "when whitespace only" do
+        let(:title) { "   " }
+
+        it "is treated as blank" do
+          document.save!
+          expect(document).to have_attributes(title: filename_title, auto_title: true)
+        end
+      end
+
+      context "when explicit" do
+        it "is kept and auto_title stays false" do
+          document.save!
+          expect(document).to have_attributes(title: title, auto_title: false)
+        end
+      end
+
+      context "when blank and the create is invalid" do
+        subject(:document) { build(:document, :without_file, title: "") }
+
+        before { document.save }
+
+        it "is invalid" do
+          expect(document).not_to be_valid
+        end
+
+        it "keeps the title blank" do
+          expect(document.title).to be_blank
+        end
+
+        it "keeps auto_title false" do
+          expect(document.auto_title).to be(false)
+        end
+      end
+    end
+
+    describe "on update" do
+      subject(:document) { create(:document, :auto_title) }
+
+      it "defaults auto_title to true after a blank create" do
+        expect(document.auto_title).to be(true)
+      end
+
+      context "when blank" do
+        let(:expected_error) { "can't be blank" }
+
+        before { document.title = "" }
+
+        it "is invalid" do
+          document.valid?
+          expect(document.errors[:title]).to include(expected_error)
+        end
+      end
+
+      context "when the title changes" do
+        let(:new_title) { "My own title" }
+
+        it "clears auto_title" do
+          document.update!(title: new_title)
+          expect(document.auto_title).to be(false)
+        end
+      end
+
+      context "when the title is unchanged" do
+        it "keeps auto_title" do
+          document.update!(status: :processing)
+          expect(document.auto_title).to be(true)
+        end
+      end
+    end
+
+    describe "auto_title default" do
+      it "is false" do
+        expect(Document.new.auto_title).to be(false)
       end
     end
   end

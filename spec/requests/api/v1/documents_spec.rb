@@ -99,6 +99,23 @@ RSpec.describe "Api::V1::Documents", type: :request do
         end
       end
 
+      context "when the title is blank" do
+        let(:filename_title) { "Sample" }
+        let(:blank_title_params) do
+          { document: { title: "", file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf") } }
+        end
+
+        it "returns created" do
+          post api_v1_documents_path, params: blank_title_params, headers: headers
+          expect(response).to have_http_status(:created)
+        end
+
+        it "stores the filename title and flags it for replacement" do
+          post api_v1_documents_path, params: blank_title_params, headers: headers
+          expect(Document.last).to have_attributes(title: filename_title, auto_title: true)
+        end
+      end
+
       context "when no file is attached" do
         let(:no_file_params) { { document: { title: "No file" } } }
         let(:expected_error) { "File can't be blank" }

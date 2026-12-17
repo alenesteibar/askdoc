@@ -197,7 +197,7 @@ All errors use `{ "error": { "code": "...", "message": "..." } }`; validation er
 | Step | Call | Notes |
 |------|------|-------|
 | Authenticate | `POST /api/v1/auth/token` | Returns a JWT |
-| Upload document | `POST /api/v1/documents` | file required, application/pdf (max 100 pages); poll `GET /documents/:id` until `status: "processed"` |
+| Upload document | `POST /api/v1/documents` | file required, application/pdf (max 100 pages); `title` optional (blank means a filename-derived title, replaced by an AI title once processed); poll `GET /documents/:id` until `status: "processed"` |
 | Create conversation | `POST /api/v1/conversations` | No request body |
 | Send question | `POST /api/v1/conversations/:id/messages` | Returns `202 Accepted` immediately; see the Asynchronous answers entry in [Design decisions](#design-decisions) |
 | Poll for answer | `GET /api/v1/conversations/:id/messages` | Returns a bare array; filter by message id; poll every 1–2 s |

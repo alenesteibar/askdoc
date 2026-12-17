@@ -50,16 +50,16 @@ RSpec.describe "Documents API", type: :request do
       parameter name: :Authorization, in: :header, required: true,
                 schema: { type: :string }, description: "Bearer <token>"
       # rswag documents only the first formData schema, so it describes the whole body.
-      parameter name: "document[title]", in: :formData, required: true,
+      parameter name: "document[title]", in: :formData, required: false,
                 schema: {
                   type: :object,
                   required: %w[document],
                   properties: {
                     document: {
                       type: :object,
-                      required: %w[title file],
+                      required: %w[file],
                       properties: {
-                        title: { type: :string, description: "Document title" },
+                        title: { type: :string, description: "Document title. Optional: when blank, a title derived from the filename is used and replaced by an AI title once the document is processed." },
                         file: { type: :string, format: :binary, description: "PDF file (application/pdf)" }
                       }
                     }
@@ -78,8 +78,8 @@ RSpec.describe "Documents API", type: :request do
         run_test!
       end
 
-      response "422", "validation failed" do
-        schema "$ref" => "#/components/schemas/ValidationErrorResponse"
+      response "201", "document created with a filename-derived title" do
+        schema "$ref" => "#/components/schemas/Document"
 
         let(:"document[title]") { "" }
         let(:"document[file]") { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }

@@ -385,7 +385,7 @@ paths:
         description: Bearer <token>
       responses:
         '201':
-          description: document created
+          description: document created with a filename-derived title
           content:
             application/json:
               schema:
@@ -413,17 +413,17 @@ paths:
                 document:
                   type: object
                   required:
-                  - title
                   - file
                   properties:
                     title:
                       type: string
-                      description: Document title
+                      description: 'Document title. Optional: when blank, a title
+                        derived from the filename is used and replaced by an AI title
+                        once the document is processed.'
                     file:
                       type: string
                       format: binary
                       description: PDF file (application/pdf)
-        required: true
   "/api/v1/documents/{id}":
     parameters:
     - name: id
