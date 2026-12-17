@@ -10,6 +10,7 @@ class ApplicationController < ActionController::Base
   stale_when_importmap_changes
 
   rescue_from StandardError, with: :render_internal_server_error
+  rescue_from ActionController::InvalidAuthenticityToken, with: :render_unprocessable_content
   rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
 
   before_action :load_conversations, if: :logged_in?
@@ -22,6 +23,10 @@ class ApplicationController < ActionController::Base
 
   def render_not_found
     render file: Rails.public_path.join("404.html"), status: :not_found, layout: false
+  end
+
+  def render_unprocessable_content
+    render file: Rails.public_path.join("422.html"), status: :unprocessable_content, layout: false
   end
 
   def render_internal_server_error(exception)

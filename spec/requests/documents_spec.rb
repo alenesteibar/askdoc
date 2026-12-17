@@ -411,6 +411,23 @@ RSpec.describe "Documents", type: :request do
     end
   end
 
+  context "when the CSRF token is invalid" do
+    let(:new_title) { "Forged title" }
+
+    before { ActionController::Base.allow_forgery_protection = true }
+    after { ActionController::Base.allow_forgery_protection = false }
+
+    it "returns unprocessable content" do
+      patch user_document_path(user, document), params: { document: { title: new_title } }
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "does not update the document" do
+      expect { patch user_document_path(user, document), params: { document: { title: new_title } } }
+        .not_to change { document.reload.title }
+    end
+  end
+
   context "when an unexpected error occurs" do
     before { allow_any_instance_of(DocumentsController).to receive(:index).and_raise(StandardError) }
 
