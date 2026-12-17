@@ -106,16 +106,20 @@ Write `<run dir>/01-planner-1/input/issue.md` (title and body) and invoke `plann
 - Decision `STOP_NOT_REPRODUCIBLE` or `STOP_NEEDS_CLARIFICATION`: report `output.reason` from `01-planner-1/output.json` to the user and stop. Open no PR.
 
 ## 2b. Review the plan
-Write `<run dir>/02-plan-review-1/input/issue.md` and `<run dir>/02-plan-review-1/input/plan.md` (copied from `01-planner-1/output.md`). Invoke a fresh `plan-reviewer` with only those absolute paths.
-Save the output to `<run dir>/02-plan-review-1/output.md` and validate it with kind `plan_review` (writes `02-plan-review-1/output.json`).
-
-If the decision is `CHANGES_REQUESTED`, revise ONCE:
-- Write `<run dir>/01-planner-2/input/issue.md`, `<run dir>/01-planner-2/input/previous-plan.md` (copied from `01-planner-1/output.md`), and `<run dir>/01-planner-2/input/blocking-issues.json` (only the issues in `02-plan-review-1/output.json` with `"severity": "blocking"`). Invoke a fresh `planner` with only those three absolute paths.
-- Save the revised plan to `<run dir>/01-planner-2/output.md` and validate it again (writes `01-planner-2/output.json`; apply the STOP rule above again).
-- Write `<run dir>/02-plan-review-2/input/issue.md` and `<run dir>/02-plan-review-2/input/plan.md` (copied from `01-planner-2/output.md`). Invoke a fresh `plan-reviewer` with only those absolute paths. Save to `<run dir>/02-plan-review-2/output.md` and validate it (writes `02-plan-review-2/output.json`).
-- If the decision is still `CHANGES_REQUESTED`, stop and report the blocking issues to the user. Open no PR.
+For round `<n>` (starting at `1`), write `<run dir>/02-plan-review-<n>/input/issue.md` and `<run dir>/02-plan-review-<n>/input/plan.md` (copied from `01-planner-<n>/output.md`). Invoke a fresh `plan-reviewer` with only those absolute paths.
+Save the output to `<run dir>/02-plan-review-<n>/output.md` and validate it with kind `plan_review` (writes `02-plan-review-<n>/output.json`).
 
 If the decision is `APPROVED`, continue to step 3.
+
+If the decision is `CHANGES_REQUESTED`, **stop and report** the blocking issues to the user (open no PR) if any of these happen:
+- The same blocking issue repeats after a revision attempt.
+- A previously fixed blocking issue reappears.
+- Round `3` (`02-plan-review-3`) still returns `CHANGES_REQUESTED` (at most 3 plan/plan-review rounds in total: 1 initial plus up to 2 revisions).
+
+Otherwise, revise the plan in round `<n+1>`:
+- Write `<run dir>/01-planner-<n+1>/input/issue.md`, `<run dir>/01-planner-<n+1>/input/previous-plan.md` (copied from `01-planner-<n>/output.md`), and `<run dir>/01-planner-<n+1>/input/blocking-issues.json` (only the issues in `02-plan-review-<n>/output.json` with `"severity": "blocking"`). Invoke a fresh `planner` with only those three absolute paths.
+- Save the revised plan to `<run dir>/01-planner-<n+1>/output.md` and validate it again (writes `01-planner-<n+1>/output.json`; apply the STOP rule from step 2 again).
+- Repeat step 2b for round `<n+1>`.
 
 ## 3. Implement
 Write `<run dir>/03-implementer-<n>/input/` before invoking a fresh `implementer`:
@@ -134,7 +138,7 @@ docker compose exec -T web factory/bin/check-paths <run dir> > <run dir>/03-impl
 - Exit `0` (none) or `1` (allowed by `factory:allow-protected`): continue to step 4.
 - Exit `2`: **stop and report** the files in `protected-paths.txt` (or the error) to the user. Open no PR.
 
-**Global cap:** Across the entire run, invoke `implementer` at most **6 times in total** (initial implementation plus all CI, review, and QA fixes combined). If a 7th invocation would be needed, **stop and report** to the user. Open no PR.
+**Global cap:** Across the entire run, invoke `implementer` at most **5 times in total** (initial implementation plus all CI, review, and QA fixes combined). If a 6th invocation would be needed, **stop and report** to the user. Open no PR.
 
 ## 4. Verify with CI
 Every `bin/ci` run gets its own folder `<run dir>/04-ci-<n>/`, numbering CI runs across the whole run (including the re-runs after review and QA fixes). Run it and record the result with commands, never by hand:
@@ -160,7 +164,7 @@ If the decision is `CHANGES_REQUESTED`, go back to step 3 with only the issues i
 **Stop and report** to the user if any of these happen:
 - The same blocking issue repeats after a fix attempt.
 - A previously fixed blocking issue reappears.
-- The global cap of 6 `implementer` invocations is reached.
+- The global cap of 5 `implementer` invocations is reached.
 
 ## 6. QA
 When the review decision is `APPROVED`, decide the QA mode:
@@ -222,7 +226,7 @@ If the decision is `FAIL`, go back to step 3 with the checks in `06-qa-<n>/outpu
 **Stop and report** to the user if any of these happen:
 - The same failing check repeats after a fix attempt.
 - A previously fixed check reappears.
-- The global cap of 6 `implementer` invocations is reached.
+- The global cap of 5 `implementer` invocations is reached.
 
 ## 7. Push and open PR
 When the QA decision is `PASS`, or QA mode is `none`:
@@ -245,7 +249,7 @@ When the QA decision is `PASS`, or QA mode is `none`:
    ```bash
    docker compose exec -T web factory/bin/pr-body <run dir> "$(cat <run dir>/base-sha)"
    ```
-   If it fails, **stop and report** the error to the user. Open no PR.
+   If it fails due to missing required sections or unknown sections, resume `pr-writer` **once** with the exact error from `pr-body`, overwrite `<run dir>/07-pr/output.md` with its revised response, and re-run `pr-body`. On any other error, or if the retry still fails, **stop and report** the error to the user. Open no PR.
 5. Push the branch to `origin`.
 6. Open the pull request with `gh pr create --body-file <run dir>/07-pr/pr-body.md` (the guard blocks the word `gh` anywhere else in the command, so never pass the body inline).
 7. Never write or edit `pr-body.md` yourself, and **NEVER** merge the PR.
