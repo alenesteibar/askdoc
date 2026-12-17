@@ -54,7 +54,6 @@ RSpec.configure do |config|
             properties: {
               id: { type: :integer, example: 1 },
               title: { type: :string, example: "Q3 Refund Policy" },
-              description: { type: :string, nullable: true, example: "Optional description" },
               status: { type: :string, enum: %w[pending processing processed failed], example: "pending" },
               failure_reason: {
                 type: :string,

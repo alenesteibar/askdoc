@@ -51,8 +51,6 @@ RSpec.describe "Documents API", type: :request do
                 schema: { type: :string }, description: "Bearer <token>"
       parameter name: "document[title]", in: :formData, required: true,
                 schema: { type: :string }, description: "Document title"
-      parameter name: "document[description]", in: :formData, required: false,
-                schema: { type: :string }, description: "Optional description"
       parameter name: "document[file]", in: :formData, required: false,
                 schema: { type: :string, format: :binary },
                 description: "File attachment (application/pdf)"
@@ -61,7 +59,6 @@ RSpec.describe "Documents API", type: :request do
         schema "$ref" => "#/components/schemas/Document"
 
         let(:"document[title]") { "My Document" }
-        let(:"document[description]") { "A helpful document" }
 
         run_test!
       end
@@ -139,8 +136,6 @@ RSpec.describe "Documents API", type: :request do
 
       parameter name: "document[title]", in: :formData, required: false,
                 schema: { type: :string }, description: "Document title"
-      parameter name: "document[description]", in: :formData, required: false,
-                schema: { type: :string }, description: "Optional description"
       parameter name: "document[file]", in: :formData, required: false,
                 schema: { type: :string, format: :binary },
                 description: "File attachment (application/pdf)"

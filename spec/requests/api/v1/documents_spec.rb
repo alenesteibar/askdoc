@@ -12,7 +12,7 @@ RSpec.describe "Api::V1::Documents", type: :request do
     JWT.encode(payload, Rails.application.secret_key_base, Api::V1::BaseController::JWT_ALGORITHM)
   end
   let(:headers) { { "Authorization" => "Bearer #{token}" } }
-  let(:valid_params) { { document: { title: "My Doc", description: "Some text" } } }
+  let(:valid_params) { { document: { title: "My Doc" } } }
   let(:invalid_params) { { document: { title: "" } } }
 
   describe "GET /api/v1/documents" do
