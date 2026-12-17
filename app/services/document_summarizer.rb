@@ -3,7 +3,10 @@
 class DocumentSummarizer
   SUMMARY_TEMPERATURE = 0.2
   SUMMARY_UNAVAILABLE = "Could not generate summary"
-  UNAVAILABLE_RESULT = { summary: SUMMARY_UNAVAILABLE, key_points: [].freeze, document_type: nil, entities: [].freeze }.freeze
+  MAX_TITLE_LENGTH = 100
+  UNAVAILABLE_RESULT = {
+    summary: SUMMARY_UNAVAILABLE, key_points: [].freeze, document_type: nil, entities: [].freeze, title: nil
+  }.freeze
 
   SCHEMA = {
     type: "object",
@@ -11,9 +14,10 @@ class DocumentSummarizer
       summary: { type: "string" },
       key_points: { type: "array", items: { type: "string" } },
       document_type: { type: "string" },
-      entities: { type: "array", items: { type: "string" } }
+      entities: { type: "array", items: { type: "string" } },
+      title: { type: "string" }
     },
-    required: %w[summary key_points document_type entities],
+    required: %w[summary key_points document_type entities title],
     additionalProperties: false
   }.freeze
 
@@ -31,9 +35,13 @@ class DocumentSummarizer
       contract, technical manual, quarterly report).
     - entities: the exact names of key organizations, products, projects,
       people, versions or periods mentioned in the document.
+    - title: a concise title of at most 80 characters, without quotes or
+      trailing punctuation. Write it in the same language as the document
+      text itself (an English document gets an English title, a Spanish
+      document a Spanish title) and never translate it.
     If the document is empty or unreadable, set summary to exactly
-    "#{SUMMARY_UNAVAILABLE}", document_type to an empty string and leave
-    key_points and entities empty.
+    "#{SUMMARY_UNAVAILABLE}", document_type and title to an empty string
+    and leave key_points and entities empty.
   PROMPT
 
   def initialize(content)
@@ -72,7 +80,8 @@ class DocumentSummarizer
       summary: parsed["summary"].strip,
       key_points: string_list(parsed["key_points"]),
       document_type: parsed["document_type"].presence,
-      entities: string_list(parsed["entities"])
+      entities: string_list(parsed["entities"]),
+      title: parsed["title"].to_s.strip.truncate(MAX_TITLE_LENGTH, omission: "").presence
     }
   end
 

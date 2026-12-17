@@ -11,7 +11,8 @@ RSpec.describe DocumentSummarizer do
       "summary" => "A concise summary.",
       "key_points" => [ "First point", "Second point" ],
       "document_type" => "technical manual",
-      "entities" => [ "Rails 8" ]
+      "entities" => [ "Rails 8" ],
+      "title" => "Rails Guide"
     }
   end
   let(:chat) { instance_double(RubyLLM::Chat) }
@@ -19,10 +20,10 @@ RSpec.describe DocumentSummarizer do
   let(:expected_model) { "gpt-4.1-mini" }
   let(:expected_protocol) { :chat_completions }
   let(:expected_temperature) { 0.2 }
-  let(:unavailable_result) { { summary: "Could not generate summary", key_points: [], document_type: nil, entities: [] } }
-  let(:expected_required) { %w[summary key_points document_type entities] }
+  let(:unavailable_result) { { summary: "Could not generate summary", key_points: [], document_type: nil, entities: [], title: nil } }
+  let(:expected_required) { %w[summary key_points document_type entities title] }
   let(:expected_result) do
-    { summary: "A concise summary.", key_points: [ "First point", "Second point" ], document_type: "technical manual", entities: [ "Rails 8" ] }
+    { summary: "A concise summary.", key_points: [ "First point", "Second point" ], document_type: "technical manual", entities: [ "Rails 8" ], title: "Rails Guide" }
   end
 
   before do
@@ -62,7 +63,7 @@ RSpec.describe DocumentSummarizer do
       expect(chat).to have_received(:with_temperature).with(expected_temperature)
     end
 
-    it "requires the four fields in the schema" do
+    it "requires all fields in the schema" do
       expect(chat).to have_received(:with_schema).with(hash_including(required: expected_required))
     end
 
@@ -74,7 +75,7 @@ RSpec.describe DocumentSummarizer do
       expect(chat).to have_received(:ask).with(content)
     end
 
-    it "returns the four fields" do
+    it "returns all fields" do
       expect(result).to eq(expected_result)
     end
 
@@ -135,6 +136,39 @@ RSpec.describe DocumentSummarizer do
 
       it "normalizes entities to an empty array" do
         expect(result[:entities]).to eq([])
+      end
+    end
+
+    context "when the title has surrounding whitespace" do
+      let(:parsed) { { "summary" => "A summary.", "title" => "  Padded Title  " } }
+
+      it "strips the title" do
+        expect(result[:title]).to eq("Padded Title")
+      end
+    end
+
+    context "when the title is too long" do
+      let(:parsed) { { "summary" => "A summary.", "title" => "a" * 150 } }
+      let(:expected_length) { 100 }
+
+      it "truncates the title" do
+        expect(result[:title].length).to eq(expected_length)
+      end
+    end
+
+    context "when the title is missing" do
+      let(:parsed) { { "summary" => "A summary." } }
+
+      it "returns a nil title" do
+        expect(result[:title]).to be_nil
+      end
+    end
+
+    context "when the title is blank" do
+      let(:parsed) { { "summary" => "A summary.", "title" => "  " } }
+
+      it "returns a nil title" do
+        expect(result[:title]).to be_nil
       end
     end
 

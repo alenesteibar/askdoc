@@ -14,7 +14,7 @@ A web application and REST API for asking questions about your own documents. Up
 * Answers are drawn only from your documents, with numbered citations to the source excerpts; the model is instructed to say so when the excerpts are not enough
 * Streaming answers in the web UI (WebSocket); REST API with JWT authentication, OpenAPI docs at `/api-docs`, and polling for the completed answer
 * Semantic document search in the web UI (user-scoped)
-* Automatic structured document summaries (overview, key points, document type, entities) and conversation titles in the user's language
+* Automatic structured document summaries (overview, key points, document type, entities), document titles and conversation titles in the user's language
 * Rate limiting on the API, login and sign-up, plus a per-user daily question limit
 
 ---
@@ -31,7 +31,7 @@ A web application and REST API for asking questions about your own documents. Up
 **Data & AI**
 - Google Gemini `gemini-embedding-001` (1536-dim embeddings)
 - Claude Haiku 4.5 — question answering, follow-up query rewriting and per-chunk context notes
-- OpenAI `gpt-4.1-mini` — structured document summarization
+- OpenAI `gpt-4.1-mini` — structured document summarization, including the document title
 - OpenAI `gpt-5.4-nano` — conversation titles
 - [RubyLLM](https://github.com/crmne/ruby_llm) for LLM client abstraction (models centralized in [`LlmModels`](app/models/llm_models.rb))
 
@@ -57,8 +57,8 @@ flowchart LR
     D --> E[TextChunker\n1000 chars · paragraph-based]
     E --> F[Gemini embed\ngemini-embedding-001]
     F --> G[pgvector\ndocument_chunks]
-    G --> I[OpenAI gpt-4.1-mini\nstructured summary]
-    I --> J[documents\nsummary & metadata saved]
+    G --> I[OpenAI gpt-4.1-mini\nstructured summary & title]
+    I --> J[documents\nsummary, title & metadata saved]
     J --> L[Claude Haiku 4.5\nparallel 8-chunk windows\n≤ 20-word context note]
     L --> M[re-embed & persist per window\nupdate document_chunks]
     M --> P[document processed\nsearchable]
