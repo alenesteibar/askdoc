@@ -140,10 +140,6 @@ RSpec.describe Document, type: :model do
       expect { create(:document, file: file) }.not_to have_enqueued_job
     end
 
-    it "does not enqueue a job when no file is attached on create" do
-      expect { create(:document, :without_file) }.not_to have_enqueued_job
-    end
-
     it "defaults key_points and entities to empty arrays" do
       expect(create(:document)).to have_attributes(key_points: [], entities: [])
     end
@@ -221,7 +217,7 @@ RSpec.describe Document, type: :model do
     end
 
     context "when no file is attached" do
-      let(:document) { create(:document, :without_file) }
+      let(:document) { build(:document, :without_file) }
 
       it "does not enqueue ProcessDocumentJob" do
         expect { enqueue_processing }.not_to have_enqueued_job(ProcessDocumentJob)
@@ -257,6 +253,8 @@ RSpec.describe Document, type: :model do
   describe "#file" do
     subject(:document) { create(:document) }
 
+    let(:expected_error) { "can't be blank" }
+
     it "responds to file" do
       expect(document).to respond_to(:file)
     end
@@ -276,10 +274,22 @@ RSpec.describe Document, type: :model do
     end
 
     context "when no file is attached" do
-      subject(:document) { create(:document, :without_file) }
+      subject(:document) { build(:document, :without_file) }
 
       it "is not attached" do
         expect(document.file).not_to be_attached
+      end
+
+      it { is_expected.not_to be_valid }
+
+      it "includes a blank error on file" do
+        document.valid?
+        expect(document.errors[:file]).to include(expected_error)
+      end
+
+      it "adds only one error on file" do
+        document.valid?
+        expect(document.errors[:file].size).to eq(1)
       end
     end
 
@@ -331,9 +341,9 @@ RSpec.describe Document, type: :model do
       end
 
       context "when no file is attached" do
-        subject(:document) { build(:document) }
+        subject(:document) { build(:document, :without_file) }
 
-        it { is_expected.to be_valid }
+        it { is_expected.not_to be_valid }
       end
 
       context "when a stored file is replaced with too many pages" do
@@ -349,9 +359,15 @@ RSpec.describe Document, type: :model do
       context "when the file is removed on update" do
         subject(:document) { create(:document, file: fixture_file_upload("spec/fixtures/files/sample.pdf", "application/pdf")) }
 
-        it "updates without a page count error" do
+        let(:expected_error) { "can't be blank" }
+
+        it "does not save the update" do
+          expect(document.update(file: nil)).to be(false)
+        end
+
+        it "includes a blank error on file" do
           document.update(file: nil)
-          expect(document.errors[:file]).to be_empty
+          expect(document.errors[:file]).to include(expected_error)
         end
       end
 

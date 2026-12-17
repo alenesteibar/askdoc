@@ -18,6 +18,7 @@ class Document < ApplicationRecord
 
   validates :title, presence: true
   validates :status, presence: true
+  validates :file, presence: true
   validate :accepted_content_type
   validate :page_count_within_limit
 

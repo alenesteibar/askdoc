@@ -62,6 +62,7 @@ RSpec.describe "Documents API", type: :request do
 
         let(:"document[title]") { "My Document" }
         let(:"document[description]") { "A helpful document" }
+        let(:"document[file]") { Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/sample.pdf"), "application/pdf") }
 
         run_test!
       end
