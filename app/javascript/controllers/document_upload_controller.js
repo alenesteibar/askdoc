@@ -34,7 +34,8 @@ export default class extends Controller {
 
   validateSubmit(event) {
     const missingFile = this.requireFileValue && !this.hasSelectedFile()
-    const missingTitle = this.hasTitleInputTarget && this.titleInputTarget.value.trim() === ""
+    // A locked title means no file yet: the file error says what to do first.
+    const missingTitle = this.hasTitleInputTarget && !this.titleInputTarget.disabled && this.titleInputTarget.value.trim() === ""
 
     if (!missingFile && !missingTitle) return
 
@@ -114,6 +115,7 @@ export default class extends Controller {
   clearFile() {
     this.inputTarget.value = ""
     this.showZone("empty")
+    this.dispatch("fileCleared")
   }
 
   hasSelectedFile() {
@@ -141,11 +143,13 @@ export default class extends Controller {
     this.fileSizeTarget.textContent = this.formatBytes(file.size)
     this.showZone("selected")
     this.replayAnimations()
+    this.dispatch("fileSelected", { detail: { file } })
   }
 
   showInvalidFileError(file) {
     this.inputTarget.value = ""
     this.showFileError("Unsupported file type", `"${file.name}" is not a PDF file.`)
+    this.dispatch("fileCleared")
   }
 
   showFileError(title, subtitle) {
