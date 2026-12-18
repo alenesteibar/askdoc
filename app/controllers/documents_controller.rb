@@ -17,11 +17,11 @@ class DocumentsController < ApplicationController
       @query = params[:query]
       @documents = DocumentSearcher.new(current_user, @query).call
     else
-      @documents = current_user.documents
+      @documents = current_user.documents.with_attached_file.order(created_at: :desc)
     end
   rescue RubyLLM::Error
     @query = nil
-    @documents = current_user.documents
+    @documents = current_user.documents.with_attached_file.order(created_at: :desc)
     flash.now[:alert] = "Search is temporarily unavailable. Showing all documents."
   end
 
