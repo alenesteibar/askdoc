@@ -28,8 +28,8 @@
     </button>
   </div>
 
-  <div class="flex-1 min-h-0 overflow-y-auto md:contents">
-    <div class="p-5 md:p-7 flex flex-col gap-5 md:min-h-0 md:overflow-y-auto min-w-0">
+  <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain md:contents">
+    <div class="p-5 md:p-7 flex flex-col gap-5 md:min-h-0 md:overflow-y-auto md:overscroll-contain min-w-0">
       <div>
         <div class="hidden md:flex items-center gap-2 mb-2.5">
           <span class="h-7 w-7 rounded-lg <%= document.failed? ? 'bg-red-50 text-red-500' : 'bg-indigo-50 text-indigo-600' %> flex items-center justify-center shrink-0">
@@ -121,7 +121,7 @@
     </aside>
   </div>
 
-  <div class="flex md:hidden items-center justify-between gap-2.5 px-4 py-3 bg-white border-t border-gray-200 shrink-0">
+  <div class="flex md:hidden items-center justify-between gap-2.5 px-4 py-3 bg-white border-t border-gray-200 shrink-0 touch-none">
     <%= button_to user_document_path(user, document), method: :delete,
         form: { data: { turbo_frame: "_top" } },
         data: { turbo_confirm: "Delete #{document.title}?" },

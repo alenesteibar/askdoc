@@ -21,6 +21,17 @@ RSpec.describe "documents/show.html.erb", type: :view do
     expect(parsed_html.at_css("turbo-frame#document_modal [role='dialog']")).to be_present
   end
 
+  describe "scroll containment" do
+    it "prevents overscroll chaining on the dialog and touch scrolling on the scrim" do
+      expect(parsed_html.at_css("[role='dialog'].overscroll-none")).to be_present
+      expect(parsed_html.at_css("[data-document-modal-target='scrim'].touch-none")).to be_present
+    end
+
+    it "contains overscroll within the modal's scrollable body" do
+      expect(parsed_html.at_css("[data-document-modal-target='sheet'] .overflow-y-auto.overscroll-contain")).to be_present
+    end
+  end
+
   describe "live update targets" do
     let(:status_target) { "#detail_status_document_#{document.id}" }
     let(:summary_target) { "#detail_summary_document_#{document.id}" }
