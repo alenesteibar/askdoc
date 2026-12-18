@@ -1,18 +1,24 @@
-<% content_for :title, "Create account" %>
+<% content_for :title, "Sign up" %>
 <% content_for :suppress_layout_nav, true %>
 
 <% footer = capture do %>
-  <p class="text-xs text-gray-500">
+  <p>
     Already have an account?
-    <%= link_to "Sign in", new_session_path, class: "font-semibold text-indigo-600 hover:text-indigo-700 transition ml-0.5" %>
+    <%= link_to "Log in", new_session_path, class: "auth-link ml-0.5" %>
   </p>
-  <p class="text-[11px] text-gray-400">Your files stay private and are never used to train AI.</p>
+  <p class="auth-privacy">
+    <%= render "pages/icons/lock" %>
+    <span>Your files stay private and are never used to train AI.</span>
+  </p>
 <% end %>
 
 <%= render layout: "shared/auth_shell",
     locals: {
-      title: "Create your account",
+      title: "Create your account.",
       subtitle: "Upload PDFs and get answers with cited passages.",
+      nav_prompt: "Have an account?",
+      nav_link_label: "Log in",
+      nav_link_path: new_session_path,
       footer: footer
     } do %>
   <%= render "form", user: @user %>

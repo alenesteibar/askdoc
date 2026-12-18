@@ -1,0 +1,222 @@
+/* Auth pages (sessions#new, users#new). Every rule is scoped to .auth-page so it never leaks into the app. */
+.auth-page {
+  --navy: #0A1A4F;
+  --blue: #1E4FFF;
+  --blue-hover: #1641E0;
+  --muted: #4A5A86;
+  --pale: #EEF3FC;
+  --line: #DCE6FA;
+  --gutter: max(clamp(18px, 3.8vw, 52px), calc((100vw - 1176px) / 2));
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  background: #fff;
+  color: var(--navy);
+  font-family: "Hanken Grotesk", system-ui, sans-serif;
+}
+
+.auth-page .dot-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+
+.auth-page .nav {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px var(--gutter);
+}
+
+.auth-page .logo {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--navy);
+  text-decoration: none;
+}
+
+.auth-page .logo svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.auth-page .nav-alt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.auth-page .btn-nav {
+  display: inline-block;
+  background: var(--navy);
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 13.5px;
+  text-decoration: none;
+  transition: translate 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+@media (hover: hover) {
+  .auth-page .btn-nav:hover {
+    translate: 0 -1px;
+    background-color: var(--blue);
+    box-shadow: 0 8px 18px -8px rgba(30, 79, 255, 0.7);
+  }
+}
+
+.auth-page .btn-nav:active {
+  translate: 0 0;
+  transition-duration: 0.08s;
+}
+
+.auth-page .auth-center {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 12px 20px 44px;
+}
+
+.auth-page .card {
+  width: 100%;
+  max-width: 430px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 32px 30px 28px;
+  box-shadow: 0 2px 4px rgba(10, 26, 79, 0.03), 0 28px 56px -32px rgba(10, 26, 79, 0.35);
+  position: relative;
+}
+
+.auth-page .card::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 30px;
+  width: 48px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--blue);
+}
+
+.auth-page .auth-title {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 28px;
+  letter-spacing: -0.04em;
+  line-height: 1.06;
+  color: var(--navy);
+  margin: 0;
+}
+
+.auth-page .auth-sub {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.auth-page .auth-foot {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.auth-page .auth-link {
+  color: var(--blue);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-page .auth-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-page .auth-privacy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #6B7BA6;
+  margin-top: 8px;
+}
+
+.auth-page .auth-privacy svg {
+  width: 13px;
+  height: 13px;
+  color: var(--blue);
+  flex: none;
+}
+
+.auth-page .auth-submit {
+  box-shadow: 0 10px 24px -10px rgba(30, 79, 255, 0.65);
+  transition: translate 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+@media (hover: hover) {
+  .auth-page .auth-submit:hover {
+    translate: 0 -1px;
+    background-color: var(--blue-hover);
+    box-shadow: 0 16px 30px -12px rgba(30, 79, 255, 0.78);
+  }
+}
+
+.auth-page .auth-submit:active {
+  translate: 0 0;
+  transition-duration: 0.08s;
+}
+
+@media (max-width: 639px) {
+  .auth-page .nav {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+
+  .auth-page .nav-alt-text {
+    display: none;
+  }
+
+  .auth-page .auth-center {
+    padding: 8px 16px 28px;
+    justify-content: flex-start;
+  }
+
+  .auth-page .card {
+    padding: 24px 20px 22px;
+    border-radius: 20px;
+    box-shadow: 0 18px 40px -28px rgba(10, 26, 79, 0.3);
+  }
+
+  .auth-page .card::before {
+    left: 20px;
+  }
+
+  .auth-page .auth-title {
+    font-size: 24px;
+  }
+}
