@@ -99,4 +99,48 @@ RSpec.describe DocumentChunk, type: :model do
       expect(document.document_chunks.map(&:position)).to eq(expected_positions)
     end
   end
+
+  describe "#search_vector" do
+    let!(:chunk) { create(:document_chunk, chunk_context: "alpha", content: "beta") }
+    let(:matches) { DocumentChunk.where("search_vector @@ to_tsquery('simple', ?)", term) }
+
+    context "when the term is in chunk_context" do
+      let(:term) { "alpha" }
+
+      it { expect(matches).to include(chunk) }
+    end
+
+    context "when the term is in content" do
+      let(:term) { "beta" }
+
+      it { expect(matches).to include(chunk) }
+    end
+
+    context "when the term is in neither" do
+      let(:term) { "gamma" }
+
+      it { expect(matches).to be_empty }
+    end
+
+    context "when content has a hyphenated numeric code" do
+      let!(:code_chunk) { create(:document_chunk, content: "Alarma ALM-114: fallo") }
+      let(:term) { "alm <-> 114" }
+
+      it { expect(matches).to include(code_chunk) }
+    end
+
+    context "when ranking chunk_context against content" do
+      let!(:content_chunk) { create(:document_chunk, chunk_context: "other", content: "parking") }
+      let!(:context_chunk) { create(:document_chunk, chunk_context: "parking", content: "other") }
+      let(:ranked) do
+        DocumentChunk
+          .where("search_vector @@ to_tsquery('simple', ?)", "parking")
+          .reorder(Arel.sql("ts_rank(search_vector, to_tsquery('simple', 'parking')) DESC"))
+      end
+
+      it "ranks a chunk_context match above a content match" do
+        expect(ranked.to_a).to eq([ context_chunk, content_chunk ])
+      end
+    end
+  end
 end

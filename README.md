@@ -72,7 +72,7 @@ flowchart LR
     A -.->|first message only| T[GenerateConversationTitleJob]
     T --> U[OpenAI gpt-5.4-nano\ntitle generation]
     U --> V[conversations\ntitle saved]
-    B --> C[pgvector cosine search\nuser-scoped · top 5]
+    B --> C[Hybrid search\npgvector + full-text · RRF\nuser-scoped · top 5]
     H[Conversation history\nup to 10 messages] --> D
     H -.->|follow-ups only| R[Claude Haiku 4.5\nstandalone query rewrite] --> B
     C --> D[Claude Haiku 4.5\nstrict RAG prompt]
@@ -88,7 +88,7 @@ flowchart LR
 | **Chunk** | Split at blank lines into paragraphs.<br>Long paragraphs are cut into sentences; short ones are merged up to 1000 characters (`CHUNK_SIZE`). | [text_chunker.rb](app/services/text_chunker.rb) |
 | **Contextualise** | After chunking and summarizing, chunks are processed in parallel windows of 8 (up to 4 threads, with 2 preceding chunks of overlap). Each chunk gets a single concise sentence (Claude Haiku 4.5, max 20 words) situating it within the document using the structured document context (type, entities, summary, key points) and surrounding text. The note is prepended before re-embedding so the vector captures the chunk's role, not just its text. | [chunk_context_generator.rb](app/services/chunk_context_generator.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [process_document_job.rb](app/jobs/process_document_job.rb) |
 | **Embed** | Each chunk is first embedded as plain text during the chunking step. As each contextualization window completes, its chunks are re-embedded and saved together as `"context note\n\nchunk text"`, replacing the plain vectors (if a window fails, the plain vectors stay). Queries are embedded as-is at request time. Both use Google Gemini `gemini-embedding-001` truncated to 1536 dimensions. | [process_document_job.rb](app/jobs/process_document_job.rb) · [document_contextualizer.rb](app/services/document_contextualizer.rb) · [chunk_retriever.rb](app/services/chunk_retriever.rb) |
-| **Retrieve** | The 5 nearest chunks by cosine similarity are fetched from pgvector, restricted to the current user's documents. Follow-up questions are first rewritten into a standalone query (using the recent user and assistant turns) before embedding; the first question is used as is. | [chunk_retriever.rb](app/services/chunk_retriever.rb) · [follow_up_query_rewriter.rb](app/services/follow_up_query_rewriter.rb) · [conversation_context_builder.rb](app/services/conversation_context_builder.rb) |
+| **Retrieve** | The top 20 chunks by cosine similarity (pgvector) and the top 20 by Postgres full-text rank (`OR` query over a weighted `tsvector`) are merged with Reciprocal Rank Fusion (k = 60), and the best 5 are kept, restricted to the current user's documents. Exact keywords such as annex names or error codes boost the matching chunk; when nothing matches lexically, the vector order is used. Follow-up questions are first rewritten into a standalone query (using the recent user and assistant turns) before embedding; the first question is used as is. | [chunk_retriever.rb](app/services/chunk_retriever.rb) · [follow_up_query_rewriter.rb](app/services/follow_up_query_rewriter.rb) · [conversation_context_builder.rb](app/services/conversation_context_builder.rb) |
 | **Prompt** | Chunks are numbered and sent to the model. When a chunk has a context note, it is prepended before the chunk text. The system prompt forbids the model from using any knowledge outside the provided excerpts. | [question_answerer.rb](app/services/question_answerer.rb) |
 | **Cite** | The model cites sources as `[1]`, `[2]`, etc. These are parsed, deduplicated, renumbered, and stored as `MessageCitation` records linked to the original `DocumentChunk`. | [citation_builder.rb](app/services/citation_builder.rb) |
 | **Fallback** | No similarity threshold is used; the model decides when the retrieved excerpts are not enough — see [Strict RAG](#design-decisions). | [question_answerer.rb](app/services/question_answerer.rb) |
@@ -101,7 +101,7 @@ flowchart LR
 
 Chunk embeddings are stored in a `vector(1536)` column on `document_chunks` and queried by cosine distance through the `neighbor` gem. Keeping vectors next to the relational data makes per-user isolation a plain SQL `WHERE`, avoids syncing a second store, and keeps one backup.
 
-*Trade-off:* searches are exact scans (no HNSW/IVFFlat index yet), and a dedicated engine such as Pinecone or Qdrant would scale further and offer hybrid search.
+*Trade-off:* searches are exact scans (no HNSW/IVFFlat index yet), and a dedicated engine such as Pinecone or Qdrant would scale further.
 
 **<ins>Strict RAG: the model decides when there is no answer</ins>**
 
@@ -305,7 +305,7 @@ Alternatives considered and rejected:
 
 ## Limitations & possible improvements
 
-- **Retrieval is fixed at top-5** — No re-ranking, MMR, or hybrid search. Relevant sections from different parts of a long document can be crowded out by more similar but less useful chunks.
+- **Retrieval is fixed at top-5** — Retrieval is hybrid (vector + full-text, fused with RRF), but there is no re-ranking or MMR. Relevant sections from different parts of a long document can be crowded out by more similar but less useful chunks.
 - **No vector index** — Retrieval is an exact scan; add an HNSW index once the number of chunks makes search slow.
 - **Retrieval is not scoped to a single document** — Questions are always answered across all of the user's documents; there is no way to target a specific one.
 - **No streaming in the REST API** — REST consumers must poll `GET messages`; a Server-Sent Events endpoint would give real-time delivery without a WebSocket connection.
