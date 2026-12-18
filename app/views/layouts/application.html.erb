@@ -70,6 +70,8 @@
       </div>
     </main>
 
+    <%= turbo_frame_tag "document_modal" if logged_in? %>
+
     <dialog id="turbo-confirm"
             class="turbo-confirm-dialog m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-0 shadow-2xl border border-slate-200/90 backdrop:bg-slate-900/30 backdrop:backdrop-blur-[2px]">
       <form method="dialog">

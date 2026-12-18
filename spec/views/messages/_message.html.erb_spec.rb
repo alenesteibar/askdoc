@@ -58,11 +58,13 @@ RSpec.describe "messages/_message.html.erb", type: :view do
           [ "2", message_citation_path(second_citation) ]
         ])
         expect(groups[0].at_css("a:not([data-citation-id])")["href"]).to eq(user_document_path(user, first_document))
+        expect(groups[0].at_css("a:not([data-citation-id])")["data-turbo-frame"]).to eq("document_modal")
         expect(groups[0].at_css("a:not([data-citation-id])").text.strip).to eq(first_document.title)
 
         second_group_nums = groups[1].css("a[data-citation-id]").map { |a| [ a.text.strip, a["href"] ] }
         expect(second_group_nums).to eq([ [ "3", message_citation_path(third_citation) ] ])
         expect(groups[1].at_css("a:not([data-citation-id])")["href"]).to eq(user_document_path(user, second_document))
+        expect(groups[1].at_css("a:not([data-citation-id])")["data-turbo-frame"]).to eq("document_modal")
       end
     end
   end
