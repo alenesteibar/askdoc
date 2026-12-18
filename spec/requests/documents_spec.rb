@@ -138,9 +138,9 @@ RSpec.describe "Documents", type: :request do
   end
 
   describe "GET /users/:user_id/documents/:id" do
-    it "returns ok" do
+    it "redirects to the documents index" do
       get user_document_path(user, document)
-      expect(response).to have_http_status(:ok)
+      expect(response).to redirect_to(user_documents_path(user))
     end
 
     context "when requested inside the document_modal turbo frame" do
@@ -186,9 +186,9 @@ RSpec.describe "Documents", type: :request do
         expect { post user_documents_path(user), params: valid_params }.to change(Document, :count).by(1)
       end
 
-      it "redirects to the new document" do
+      it "redirects to the documents index" do
         post user_documents_path(user), params: valid_params
-        expect(response).to redirect_to(user_document_path(user, Document.last))
+        expect(response).to redirect_to(user_documents_path(user))
       end
     end
 
@@ -236,9 +236,9 @@ RSpec.describe "Documents", type: :request do
     context "when the PDF has exactly the maximum pages" do
       let(:max_params) { { document: { title: "Max", file: fixture_file_upload("spec/fixtures/files/pages_100.pdf", "application/pdf") } } }
 
-      it "redirects to the new document" do
+      it "redirects to the documents index" do
         post user_documents_path(user), params: max_params
-        expect(response).to redirect_to(user_document_path(user, Document.last))
+        expect(response).to redirect_to(user_documents_path(user))
       end
     end
 
@@ -296,8 +296,8 @@ RSpec.describe "Documents", type: :request do
         expect(document.reload.title).to eq("Updated Title")
       end
 
-      it "redirects to the document" do
-        expect(response).to redirect_to(user_document_path(user, document))
+      it "redirects to the documents index" do
+        expect(response).to redirect_to(user_documents_path(user))
       end
     end
 

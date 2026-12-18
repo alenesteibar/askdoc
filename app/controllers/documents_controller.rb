@@ -26,6 +26,7 @@ class DocumentsController < ApplicationController
   end
 
   def show
+    redirect_to user_documents_path(@user) unless turbo_frame_request?
   end
 
   def new
@@ -36,7 +37,7 @@ class DocumentsController < ApplicationController
     @document = @user.documents.build(document_params)
     if @document.save
       @document.enqueue_processing
-      redirect_to user_document_path(@user, @document), notice: "Document was successfully created."
+      redirect_to user_documents_path(@user), notice: "Document was successfully created."
     else
       render :new, status: :unprocessable_entity
     end
@@ -50,7 +51,7 @@ class DocumentsController < ApplicationController
       @document.enqueue_processing if document_params[:file].present?
       return render :update, formats: :turbo_stream if inline_update?
 
-      redirect_to user_document_path(@user, @document), notice: "Document was successfully updated."
+      redirect_to user_documents_path(@user), notice: "Document was successfully updated."
     else
       return render :update, formats: :turbo_stream, status: :unprocessable_entity if inline_update?
 

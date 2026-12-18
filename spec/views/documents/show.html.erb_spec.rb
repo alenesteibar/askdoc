@@ -17,6 +17,10 @@ RSpec.describe "documents/show.html.erb", type: :view do
     assign(:document, document)
   end
 
+  it "renders inside the document_modal turbo frame as a dialog" do
+    expect(parsed_html.at_css("turbo-frame#document_modal [role='dialog']")).to be_present
+  end
+
   context "when the document has a summary, key points, and entities" do
     it "renders the summary" do
       expect(parsed_html.text).to include(expected_summary)
