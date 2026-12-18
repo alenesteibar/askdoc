@@ -1,5 +1,5 @@
 <% if notice.present? || alert.present? %>
-  <div class="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-5 sm:right-5 z-50 flex flex-col items-center sm:items-end gap-2 pointer-events-none">
+  <div class="fixed top-4 inset-x-4 sm:inset-x-auto sm:top-auto sm:bottom-5 sm:right-5 z-50 flex flex-col items-center sm:items-end gap-2 pointer-events-none">
     <% if notice.present? %>
       <div data-controller="flash"
            data-flash-delay-value="4000"
