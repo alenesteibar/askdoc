@@ -7,6 +7,7 @@ class ChunkRetriever
   CANDIDATE_LIMIT = 20
   RRF_K = 60
   LEXICAL_NORMALIZATION = 32
+  TS_CONFIG = "simple"
 
   def initialize(user, question)
     @user = user
@@ -14,8 +15,7 @@ class ChunkRetriever
   end
 
   def call
-    vector_chunks = vector_candidates
-    fuse(vector_chunks, lexical_candidates)
+    fuse(vector_candidates, lexical_candidates)
   end
 
   private
@@ -37,7 +37,7 @@ class ChunkRetriever
     return [] if tsquery.nil?
 
     base_scope
-      .where("search_vector @@ to_tsquery('simple', ?)", tsquery)
+      .where("search_vector @@ to_tsquery(?, ?)", TS_CONFIG, tsquery)
       .reorder(Arel.sql(rank_order(tsquery)))
       .limit(CANDIDATE_LIMIT)
       .to_a
@@ -45,7 +45,7 @@ class ChunkRetriever
 
   def rank_order(tsquery)
     DocumentChunk.sanitize_sql_array([
-      "ts_rank(search_vector, to_tsquery('simple', ?), #{LEXICAL_NORMALIZATION}) DESC", tsquery
+      "ts_rank(search_vector, to_tsquery(?, ?), ?) DESC, id ASC", TS_CONFIG, tsquery, LEXICAL_NORMALIZATION
     ])
   end
 

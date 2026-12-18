@@ -121,5 +121,19 @@ RSpec.describe DocumentChunk, type: :model do
 
       it { expect(matches).to be_empty }
     end
+
+    context "when ranking chunk_context against content" do
+      let!(:content_chunk) { create(:document_chunk, chunk_context: "other", content: "parking") }
+      let!(:context_chunk) { create(:document_chunk, chunk_context: "parking", content: "other") }
+      let(:ranked) do
+        DocumentChunk
+          .where("search_vector @@ to_tsquery('simple', ?)", "parking")
+          .reorder(Arel.sql("ts_rank(search_vector, to_tsquery('simple', 'parking')) DESC"))
+      end
+
+      it "ranks a chunk_context match above a content match" do
+        expect(ranked.to_a).to eq([ context_chunk, content_chunk ])
+      end
+    end
   end
 end

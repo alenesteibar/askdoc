@@ -5,8 +5,8 @@ class LexicalQueryBuilder
   TOKEN_PATTERN = /[[:alnum:]]+/
   OPERATOR = " | "
   STOPWORDS = %w[
-    a an and are as at be by do does for from how in is it of on or that the this to was what when where which who why with
-    al como cómo con cual cuál cuales cuáles cuando cuándo de del donde dónde el ella ellos en es esta este esto la las lo los me mi para por que qué quien quién se si su sus un una y
+    a an and are as at be by d do does for from how i in is it ll m of on or re s t that the this to ve was what when where which who why with
+    al como cómo con cual cuál cuales cuáles cuando cuándo de del donde dónde e el ella ellos en es esta este esto la las lo los me mi o para por que qué quien quién se si su sus u un una y
   ].to_set.freeze
 
   def initialize(question)

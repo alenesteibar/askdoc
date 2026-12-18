@@ -54,6 +54,19 @@ RSpec.describe LexicalQueryBuilder do
     it { is_expected.to be_nil }
   end
 
+  context "when the question has contractions or possessives" do
+    let(:question) { "What's the user's parking policy?" }
+    let(:expected_query) { "user | parking | policy" }
+
+    it { is_expected.to eq(expected_query) }
+  end
+
+  context "when the question is blank" do
+    let(:question) { nil }
+
+    it { is_expected.to be_nil }
+  end
+
   context "when the question is stopwords only" do
     let(:question) { "what is the" }
 
