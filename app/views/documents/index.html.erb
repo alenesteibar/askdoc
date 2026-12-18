@@ -1,8 +1,16 @@
 <% content_for :title, "Documents" %>
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-  <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-7">
-    <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 tracking-tight">Documents</h1>
+<div class="min-h-full bg-[#f3f5fa]">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-7">
+      <div class="flex items-baseline gap-2.5">
+        <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 tracking-tight">Documents</h1>
+        <% if @documents.any? %>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-indigo-600 bg-indigo-50 border border-indigo-100">
+            <%= @documents.size %>
+          </span>
+        <% end %>
+      </div>
 
     <div class="flex flex-1 md:max-w-xl items-center gap-2.5 md:justify-end">
       <%= form_with url: user_documents_path(@user), method: :get,
@@ -87,4 +95,5 @@
       </div>
     <% end %>
   <% end %>
+  </div>
 </div>
