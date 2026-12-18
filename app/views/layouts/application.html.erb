@@ -34,7 +34,7 @@
     <main class="flex-1 flex flex-col h-dvh overflow-hidden min-w-0">
       <% if logged_in? %>
         <%= turbo_stream_from "user_#{current_user.id}_conversations" %>
-        <%= turbo_stream_from DocumentBroadcaster.stream_name(current_user) %>
+        <%= turbo_stream_from DocumentBroadcaster.stream_name(current_user), data: { documents_stream: true } %>
       <% end %>
 
       <% unless content_for?(:suppress_layout_nav) %>
