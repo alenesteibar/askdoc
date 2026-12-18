@@ -66,6 +66,7 @@ class ProcessDocumentJob < ApplicationJob
     return if document.nil?
 
     document.processing!
+    DocumentBroadcaster.status(document)
     chunks = extract_chunks(document)
     return mark_no_text(document) if chunks.empty?
 
@@ -77,6 +78,7 @@ class ProcessDocumentJob < ApplicationJob
     with_active_document do |document|
       attributes = build_summary(document)
       with_current_document_lock(document) { document.update!(attributes) }
+      DocumentBroadcaster.summary(document)
     end
   end
 
@@ -87,6 +89,7 @@ class ProcessDocumentJob < ApplicationJob
   def finish
     with_active_document do |document|
       with_current_document_lock(document) { document.processed! }
+      DocumentBroadcaster.status(document)
     end
   end
 
@@ -112,6 +115,7 @@ class ProcessDocumentJob < ApplicationJob
 
   def mark_no_text(document)
     with_current_document_lock(document) { document.mark_failed!(:no_text) }
+    DocumentBroadcaster.status(document)
   end
 
   def save_chunks(document, chunks, embeddings)
@@ -200,12 +204,14 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def complete_document_after_discard(document)
-    with_current_document_lock(document) { document.processed! if document.processing? }
+    completed = with_current_document_lock(document) { document.processing? && document.processed! }
+    DocumentBroadcaster.status(document) if completed
   rescue StaleDocumentError
     nil
   end
 
   def fail_document(document)
     document.mark_failed!(:processing_error)
+    DocumentBroadcaster.status(document)
   end
 end
