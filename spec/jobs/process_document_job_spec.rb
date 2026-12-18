@@ -474,6 +474,77 @@ RSpec.describe ProcessDocumentJob, type: :job do
     end
   end
 
+  describe "document broadcasts" do
+    let(:observed_statuses) { [] }
+    let(:events) { [] }
+
+    before do
+      allow(DocumentBroadcaster).to receive(:status) { observed_statuses << document.reload.status }
+      allow(DocumentBroadcaster).to receive(:summary) { events << :summary }
+      allow(contextualizer).to receive(:call) { events << :contextualize }
+    end
+
+    context "when the document is processed end to end" do
+      it "broadcasts processing and processed statuses" do
+        perform
+        expect(observed_statuses).to eq(%w[processing processed])
+      end
+
+      it "broadcasts summary before contextualizing" do
+        perform
+        expect(events).to eq(%i[summary contextualize])
+      end
+    end
+
+    context "when no text can be extracted" do
+      before { allow(extractor).to receive(:call).and_return("") }
+
+      it "broadcasts processing and failed statuses" do
+        perform
+        expect(observed_statuses).to eq(%w[processing failed])
+      end
+    end
+
+    context "when discarded after chunking completes" do
+      before { allow(contextualizer).to receive(:call).and_raise(StandardError, "LLM down") }
+
+      it "broadcasts processed status on completion" do
+        suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
+        expect(observed_statuses).to eq(%w[processing processed])
+      end
+    end
+
+    context "when discarded after chunking and the document is already processed" do
+      before do
+        allow(contextualizer).to receive(:call) do
+          document.processed!
+          raise StandardError, "LLM down"
+        end
+      end
+
+      it "does not broadcast processed again" do
+        suppress(Minitest::UnexpectedError) { perform_enqueued_jobs { perform } }
+        expect(observed_statuses).to eq(%w[processing])
+      end
+    end
+
+    context "when discarded before chunking on plain-text fallback" do
+      let(:job) { described_class.new(document_id, blob_id, extraction: described_class::PLAIN_TEXT_EXTRACTION) }
+      let(:plain_text_extractor) { instance_double(PdfPlainTextExtractor) }
+
+      before do
+        allow(PdfPlainTextExtractor).to receive(:new).and_return(plain_text_extractor)
+        allow(plain_text_extractor).to receive(:call).and_raise(StandardError, "PDF broken")
+        job.exception_executions = { standard_error_key => 2 }
+      end
+
+      it "broadcasts processing and failed statuses" do
+        suppress(StandardError) { perform }
+        expect(observed_statuses).to eq(%w[processing failed])
+      end
+    end
+  end
+
   describe "concurrency limit" do
     it "limits concurrency to one job per document" do
       expect(described_class.concurrency_limit).to eq(1)

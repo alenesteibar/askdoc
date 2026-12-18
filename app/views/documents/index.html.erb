@@ -58,7 +58,8 @@
     </div>
   </div>
 
-  <%= turbo_frame_tag "documents_results" do %>
+  <%= tag.div(data: (@documents.any? { |d| d.pending? || d.processing? } ? { controller: "document-sync" } : {})) do %>
+  <%= turbo_frame_tag "documents_results", data: { document_sync_target: "frame" } do %>
     <% if @documents.empty? %>
       <div class="bg-white rounded-2xl border border-dashed border-gray-200 py-16 px-6 text-center">
         <div class="mx-auto h-11 w-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
@@ -95,7 +96,6 @@
       </div>
     <% end %>
   <% end %>
+  <% end %>
   </div>
 </div>
-
-<%= turbo_frame_tag "document_modal" %>

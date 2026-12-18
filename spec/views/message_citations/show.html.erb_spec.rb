@@ -22,8 +22,8 @@ RSpec.describe "message_citations/show.html.erb", type: :view do
   end
 
   context "when there is a single citation" do
-    it "links the slide header title to the document and omits the carousel footer" do
-      header_link = parsed_html.at_css('[data-citation-slide] a[data-turbo-frame="_top"]')
+    it "links the slide header title to the document modal and omits the carousel footer" do
+      header_link = parsed_html.at_css('[data-citation-slide] a[data-turbo-frame="document_modal"]')
       expect(header_link["href"]).to eq(user_document_path(user, document))
       expect(header_link.text.strip).to eq(document.title)
       expect(parsed_html.css("[data-citation-nav-dot]")).to be_empty

@@ -1,28 +1,14 @@
-<% content_for :title, @document.title %>
+<%= turbo_frame_tag "document_modal" do %>
+  <div data-controller="document-modal"
+       data-action="keydown.esc@window->document-modal#close"
+       role="dialog"
+       aria-modal="true"
+       aria-label="<%= @document.title %>"
+       class="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-6">
+    <div data-document-modal-target="scrim"
+         data-action="click->document-modal#close"
+         class="document-modal-scrim fixed inset-0 bg-slate-900/25 backdrop-blur-[2px]"></div>
 
-<% if turbo_frame_request? %>
-  <%= turbo_frame_tag "document_modal" do %>
-    <div data-controller="document-modal"
-         data-action="keydown.esc@window->document-modal#close"
-         role="dialog"
-         aria-modal="true"
-         aria-label="<%= @document.title %>"
-         class="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-6">
-      <div data-document-modal-target="scrim"
-           data-action="click->document-modal#close"
-           class="document-modal-scrim fixed inset-0 bg-slate-900/25 backdrop-blur-[2px]"></div>
-
-      <%= render "documents/detail_card", document: @document, user: @user, modal: true %>
-    </div>
-  <% end %>
-<% else %>
-  <div class="min-h-full bg-[#f3f5fa]">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-      <div class="max-w-[710px] mx-auto mb-5">
-        <%= link_to "← Back to documents", user_documents_path(@user), class: "text-sm text-gray-500 hover:text-gray-700 transition" %>
-      </div>
-
-      <%= render "documents/detail_card", document: @document, user: @user, modal: false %>
-    </div>
+    <%= render "documents/detail_card", document: @document, user: @user %>
   </div>
 <% end %>
