@@ -1,4 +1,5 @@
 <%= link_to user_document_path(user, document),
+    data: { turbo_frame: "_top" },
     class: "group bg-white rounded-xl border #{document.failed? ? 'border-red-200/80 hover:border-red-300' : 'border-gray-200/80 hover:border-indigo-300'} shadow-2xs hover:shadow-md transition-all p-5 flex flex-col justify-between" do %>
   <div>
     <div class="flex items-center justify-between gap-2 mb-3">
