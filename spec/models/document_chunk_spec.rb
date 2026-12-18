@@ -99,4 +99,27 @@ RSpec.describe DocumentChunk, type: :model do
       expect(document.document_chunks.map(&:position)).to eq(expected_positions)
     end
   end
+
+  describe "#search_vector" do
+    let!(:chunk) { create(:document_chunk, chunk_context: "alpha", content: "beta") }
+    let(:matches) { DocumentChunk.where("search_vector @@ to_tsquery('simple', ?)", term) }
+
+    context "when the term is in chunk_context" do
+      let(:term) { "alpha" }
+
+      it { expect(matches).to include(chunk) }
+    end
+
+    context "when the term is in content" do
+      let(:term) { "beta" }
+
+      it { expect(matches).to include(chunk) }
+    end
+
+    context "when the term is in neither" do
+      let(:term) { "gamma" }
+
+      it { expect(matches).to be_empty }
+    end
+  end
 end

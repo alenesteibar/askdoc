@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_170500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -59,7 +59,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_170500) do
     t.integer "position", null: false
     t.datetime "updated_at", null: false
     t.text "chunk_context"
+    t.virtual "search_vector", type: :tsvector, as: "(setweight(to_tsvector('simple'::regconfig, COALESCE(chunk_context, ''::text)), 'A'::\"char\") || setweight(to_tsvector('simple'::regconfig, content), 'B'::\"char\"))", stored: true
     t.index ["document_id"], name: "index_document_chunks_on_document_id"
+    t.index ["search_vector"], name: "index_document_chunks_on_search_vector", using: :gin
   end
 
   create_table "documents", force: :cascade do |t|
