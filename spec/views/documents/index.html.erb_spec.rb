@@ -35,6 +35,7 @@ RSpec.describe "documents/index.html.erb", type: :view do
     it "renders each card as a link targeting the document modal turbo frame" do
       card = page.at_css("a[href='#{document_path}']")
       expect(card).to be_present
+      expect(card["id"]).to eq("card_document_#{document.id}")
       expect(card["data-turbo-frame"]).to eq("document_modal")
     end
 
