@@ -59,7 +59,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_000000) do
     t.integer "position", null: false
     t.datetime "updated_at", null: false
     t.text "chunk_context"
-    t.virtual "search_vector", type: :tsvector, as: "(setweight(to_tsvector('simple'::regconfig, COALESCE(chunk_context, ''::text)), 'A'::\"char\") || setweight(to_tsvector('simple'::regconfig, content), 'B'::\"char\"))", stored: true
+    t.virtual "search_vector", type: :tsvector, as: "(setweight(to_tsvector('simple'::regconfig, translate(COALESCE(chunk_context, ''::text), '-'::text, ' '::text)), 'A'::\"char\") || setweight(to_tsvector('simple'::regconfig, translate(content, '-'::text, ' '::text)), 'B'::\"char\"))", stored: true
     t.index ["document_id"], name: "index_document_chunks_on_document_id"
     t.index ["search_vector"], name: "index_document_chunks_on_search_vector", using: :gin
   end
@@ -75,6 +75,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_000000) do
     t.text "key_points", default: [], null: false, array: true
     t.text "entities", default: [], null: false, array: true
     t.string "document_type"
+    t.boolean "auto_title", default: false, null: false
     t.index ["user_id"], name: "index_documents_on_user_id"
   end
 

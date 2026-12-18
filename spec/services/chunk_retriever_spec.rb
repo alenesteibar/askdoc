@@ -130,6 +130,20 @@ RSpec.describe ChunkRetriever do
         end
       end
 
+      context "when multiple chunks share a hyphenated code prefix" do
+        let(:question) { "ALM-114" }
+        let!(:other_alarms) do
+          (101..106).map do |num|
+            create(:document_chunk, document: document, embedding: near_vector, content: "Alarma ALM-#{num}: otro fallo")
+          end
+        end
+        let!(:target_alarm) { create(:document_chunk, document: document, embedding: far_vector, content: "Alarma ALM-114: tiempo excedido") }
+
+        it "ranks the exact hyphenated code first" do
+          expect(retriever.call.first).to eq(target_alarm)
+        end
+      end
+
       context "when a chunk is only found by the lexical branch" do
         let(:question) { "parking" }
         let!(:vector_chunks) do

@@ -2,8 +2,8 @@
 
 class AddSearchVectorToDocumentChunks < ActiveRecord::Migration[8.1]
   SEARCH_VECTOR_SQL = <<~SQL.squish
-    setweight(to_tsvector('simple', coalesce(chunk_context, '')), 'A') ||
-    setweight(to_tsvector('simple', content), 'B')
+    setweight(to_tsvector('simple', translate(coalesce(chunk_context, ''), '-', ' ')), 'A') ||
+    setweight(to_tsvector('simple', translate(content, '-', ' ')), 'B')
   SQL
 
   def change

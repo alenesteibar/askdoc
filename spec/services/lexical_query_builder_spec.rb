@@ -34,6 +34,13 @@ RSpec.describe LexicalQueryBuilder do
     it { is_expected.to eq(expected_query) }
   end
 
+  context "when the question has hyphenated codes" do
+    let(:question) { "Check ALM-114 and S-22" }
+    let(:expected_query) { "check | alm <-> 114 | s <-> 22" }
+
+    it { is_expected.to eq(expected_query) }
+  end
+
   context "when the question has tsquery metacharacters" do
     let(:question) { "parking:* & !(pool) 'x'" }
     let(:expected_query) { "parking | pool | x" }

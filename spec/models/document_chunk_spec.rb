@@ -122,6 +122,13 @@ RSpec.describe DocumentChunk, type: :model do
       it { expect(matches).to be_empty }
     end
 
+    context "when content has a hyphenated numeric code" do
+      let!(:code_chunk) { create(:document_chunk, content: "Alarma ALM-114: fallo") }
+      let(:term) { "alm <-> 114" }
+
+      it { expect(matches).to include(code_chunk) }
+    end
+
     context "when ranking chunk_context against content" do
       let!(:content_chunk) { create(:document_chunk, chunk_context: "other", content: "parking") }
       let!(:context_chunk) { create(:document_chunk, chunk_context: "parking", content: "other") }
