@@ -1,53 +1,56 @@
-<% content_for :title, "Sign in" %>
+<% content_for :title, "Log in" %>
 <% content_for :suppress_layout_nav, true %>
 
 <% footer = capture do %>
-  <p class="text-xs text-gray-500">
-    New to AskDoc?
-    <%= link_to "Create an account", new_user_path, class: "font-semibold text-indigo-600 hover:text-indigo-700 transition ml-0.5" %>
+  <p>
+    Don't have an account?
+    <%= link_to "Sign up", new_user_path, class: "auth-link ml-0.5" %>
   </p>
 <% end %>
 
 <%= render layout: "shared/auth_shell",
     locals: {
-      title: "Welcome back",
-      subtitle: "Sign in to access your documents and chats.",
+      title: "Welcome back.",
+      subtitle: "Log in to access your documents and chats.",
+      nav_prompt: "New here?",
+      nav_link_label: "Sign up",
+      nav_link_path: new_user_path,
       footer: footer
     } do %>
   <%= form_with url: session_path, method: :post do |f| %>
     <div class="space-y-4">
       <div>
-        <%= f.label :email, "Email", class: "block text-xs font-medium text-gray-600 mb-1.5 pl-3" %>
+        <%= f.label :email, "Email", class: "block text-[13px] font-semibold text-[#0A1A4F] mb-1.5" %>
         <%= f.email_field :email,
             value: params[:email],
             required: true,
             autofocus: true,
             autocomplete: "email",
             placeholder: "you@example.com",
-            class: "w-full rounded-full border border-gray-200 bg-white px-4 py-2.5 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition" %>
+            class: "w-full rounded-xl border-[1.5px] border-[#DCE6FA] bg-white px-3.5 py-2.5 text-base sm:text-[14.5px] text-[#0A1A4F] placeholder:text-[#8D9CC0] focus:outline-none focus:border-[#1E4FFF] focus:ring-[3.5px] focus:ring-[#1E4FFF]/15 transition" %>
       </div>
 
       <div>
-        <%= f.label :password, "Password", class: "block text-xs font-medium text-gray-600 mb-1.5 pl-3" %>
+        <%= f.label :password, "Password", class: "block text-[13px] font-semibold text-[#0A1A4F] mb-1.5" %>
         <div class="relative" data-controller="password-visibility">
           <%= f.password_field :password,
               required: true,
               autocomplete: "current-password",
               placeholder: "Enter your password",
               data: { password_visibility_target: "input" },
-              class: "w-full rounded-full border border-gray-200 bg-white pl-4 pr-10 py-2.5 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition" %>
+              class: "w-full rounded-xl border-[1.5px] border-[#DCE6FA] bg-white pl-3.5 pr-10 py-2.5 text-base sm:text-[14.5px] text-[#0A1A4F] placeholder:text-[#8D9CC0] focus:outline-none focus:border-[#1E4FFF] focus:ring-[3.5px] focus:ring-[#1E4FFF]/15 transition" %>
           <%= render "shared/password_visibility_toggle" %>
         </div>
       </div>
 
-      <div class="flex items-center pl-2 pt-0.5">
-        <%= f.check_box :remember_me, { class: "h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 cursor-pointer" }, "1", "0" %>
-        <%= f.label :remember_me, "Remember me for 30 days", class: "ml-2 block text-xs text-gray-600 cursor-pointer" %>
+      <div class="flex items-center pt-0.5">
+        <%= f.check_box :remember_me, { class: "h-4 w-4 accent-[#1E4FFF] rounded border-[#DCE6FA] cursor-pointer" }, "1", "0" %>
+        <%= f.label :remember_me, "Remember me for 30 days", class: "ml-2 block text-[13.5px] text-[#4A5A86] cursor-pointer select-none" %>
       </div>
 
-      <%= f.submit "Sign in",
-          data: { turbo_submits_with: "Signing in…" },
-          class: "w-full mt-1 py-2.5 px-6 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-xs transition cursor-pointer" %>
+      <%= f.submit "Log in",
+          data: { turbo_submits_with: "Logging in…" },
+          class: "auth-submit w-full mt-1 py-3 px-6 rounded-full bg-[#1E4FFF] text-white text-[15px] font-bold cursor-pointer" %>
     </div>
   <% end %>
 <% end %>
