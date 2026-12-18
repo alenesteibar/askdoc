@@ -122,6 +122,47 @@
     opacity: 0;
     animation: fadeSlideUp 260ms ease 90ms forwards;
   }
+  .document-modal-scrim {
+    animation: scrimFadeIn 200ms ease;
+  }
+  .document-modal-sheet {
+    will-change: transform;
+    animation: sheetSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (min-width: 768px) {
+    .document-modal-sheet {
+      animation: modalPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+  .document-modal-sheet.no-enter-anim {
+    animation: none;
+  }
+  .document-modal-sheet.is-dragging {
+    animation: none;
+    transition: none !important;
+    user-select: none;
+  }
+  .turbo-confirm-dialog[open] {
+    animation: modalPopIn 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .turbo-confirm-dialog[open]::backdrop {
+    animation: scrimFadeIn 160ms ease;
+  }
+}
+
+@keyframes scrimFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheetSlideUp {
+  from { opacity: 0; transform: translate3d(0, 28px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes modalPopIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.975); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @keyframes pdfSheetEnter {
@@ -143,7 +184,11 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet-in,
   .animate-check-pop,
-  .animate-meta-in {
+  .animate-meta-in,
+  .document-modal-scrim,
+  .document-modal-sheet,
+  .turbo-confirm-dialog[open],
+  .turbo-confirm-dialog[open]::backdrop {
     animation: none;
     opacity: 1;
     transform: none;

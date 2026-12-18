@@ -5,18 +5,19 @@ require "rails_helper"
 RSpec.describe "documents/show.html.erb", type: :view do
   subject(:rendered_html) { render }
 
-  let(:document) { build_stubbed(:document, :summarized) }
+  let(:document) { build_stubbed(:document, :summarized, status: :processed) }
   let(:parsed_html) { Nokogiri::HTML.fragment(rendered_html) }
   let(:expected_summary) { "A short overview." }
   let(:expected_points) { [ "First point", "Second point" ] }
-  let(:placeholder) { "Generating summary…" }
+  let(:pending_placeholder) { "Waiting in processing queue…" }
+  let(:processing_placeholder) { "Extracting text and generating summary…" }
 
   before do
     assign(:user, document.user)
     assign(:document, document)
   end
 
-  context "when the document has a summary and key points" do
+  context "when the document has a summary, key points, and entities" do
     it "renders the summary" do
       expect(parsed_html.text).to include(expected_summary)
     end
@@ -25,28 +26,47 @@ RSpec.describe "documents/show.html.erb", type: :view do
       expect(parsed_html.css("ul li").map { |li| li.text.strip }).to eq(expected_points)
     end
 
-    it "does not render the document type" do
-      expect(parsed_html.text).not_to include(document.document_type)
+    it "renders the capitalized document type" do
+      expect(parsed_html.text).to include(document.document_type.capitalize)
     end
 
-    it "does not render the entities" do
-      expect(parsed_html.text).not_to include(document.entities.first)
+    it "renders the entities" do
+      expect(parsed_html.text).to include(*document.entities)
     end
   end
 
   context "when the document has no key points" do
-    let(:document) { build_stubbed(:document, :summarized, key_points: []) }
+    let(:document) { build_stubbed(:document, :summarized, status: :processed, key_points: []) }
 
     it "renders no list" do
       expect(parsed_html.at_css("ul")).to be_nil
     end
   end
 
-  context "when the document has no summary" do
-    let(:document) { build_stubbed(:document) }
+  context "when the document is pending with no summary" do
+    let(:document) { build_stubbed(:document, status: :pending) }
 
-    it "shows the placeholder" do
-      expect(parsed_html.text).to include(placeholder)
+    it "shows the pending placeholder" do
+      expect(parsed_html.text).to include(pending_placeholder)
+    end
+  end
+
+  context "when the document is processing with no summary" do
+    let(:document) { build_stubbed(:document, status: :processing) }
+
+    it "shows the processing placeholder" do
+      expect(parsed_html.text).to include(processing_placeholder)
+    end
+  end
+
+  context "when the document has failed" do
+    let(:document) do
+      build_stubbed(:document, status: :failed, failure_reason: Document::FAILURE_REASONS[:no_text])
+    end
+    let(:expected_error) { FailureReasonsHelper::DOCUMENT_TEXTS[Document::FAILURE_REASONS[:no_text]] }
+
+    it "shows the failure explanation" do
+      expect(parsed_html.text).to include(expected_error)
     end
   end
 end

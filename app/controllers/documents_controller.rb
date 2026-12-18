@@ -48,8 +48,12 @@ class DocumentsController < ApplicationController
   def update
     if @document.update(document_params)
       @document.enqueue_processing if document_params[:file].present?
+      return render :update, formats: :turbo_stream if inline_update?
+
       redirect_to user_document_path(@user, @document), notice: "Document was successfully updated."
     else
+      return render :update, formats: :turbo_stream, status: :unprocessable_entity if inline_update?
+
       render :edit, status: :unprocessable_entity
     end
   end
@@ -91,6 +95,10 @@ class DocumentsController < ApplicationController
 
   def set_document
     @document = @user.documents.find(params[:id])
+  end
+
+  def inline_update?
+    params[:inline].present? && request.format.turbo_stream?
   end
 
   def document_params

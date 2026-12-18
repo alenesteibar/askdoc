@@ -1,5 +1,5 @@
 <%= link_to user_document_path(user, document),
-    data: { turbo_frame: "_top" },
+    data: { turbo_frame: "document_modal" },
     class: "group bg-white rounded-xl border #{document.failed? ? 'border-red-200/80 hover:border-red-300 shadow-xs hover:shadow-md' : 'border-slate-300/75 hover:border-indigo-400 hover:-translate-y-0.5 shadow-xs hover:shadow-lg hover:shadow-indigo-950/5'} transition-all p-5 flex flex-col justify-between" do %>
   <div>
     <div class="flex items-center justify-between gap-2 mb-3">
@@ -24,7 +24,7 @@
       </div>
     </div>
 
-    <h2 data-document-title class="text-[15px] font-semibold text-gray-900 group-hover:text-indigo-600 transition tracking-tight line-clamp-2">
+    <h2 id="<%= dom_id(document, :card_title) %>" data-document-title class="text-[15px] font-semibold text-gray-900 group-hover:text-indigo-600 transition tracking-tight line-clamp-2">
       <%= document.title %>
     </h2>
 

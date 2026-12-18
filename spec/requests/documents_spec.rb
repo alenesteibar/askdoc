@@ -142,6 +142,35 @@ RSpec.describe "Documents", type: :request do
       get user_document_path(user, document)
       expect(response).to have_http_status(:ok)
     end
+
+    context "when requested inside the document_modal turbo frame" do
+      let(:turbo_headers) { { "Turbo-Frame" => "document_modal" } }
+
+      it "returns ok" do
+        get user_document_path(user, document), headers: turbo_headers
+        expect(response).to have_http_status(:ok)
+      end
+
+      context "when the document is processed with summary, key points, and entities" do
+        let(:processed_document) do
+          create(:document, :processed, user: user, summary: "Summary text", key_points: [ "Point 1" ], entities: [ "Entity 1" ], document_type: "contract")
+        end
+
+        it "returns ok" do
+          get user_document_path(user, processed_document), headers: turbo_headers
+          expect(response).to have_http_status(:ok)
+        end
+      end
+
+      context "when the document has failed" do
+        let(:failed_document) { create(:document, :failed, user: user) }
+
+        it "returns ok" do
+          get user_document_path(user, failed_document), headers: turbo_headers
+          expect(response).to have_http_status(:ok)
+        end
+      end
+    end
   end
 
   describe "GET /users/:user_id/documents/new" do
@@ -281,6 +310,42 @@ RSpec.describe "Documents", type: :request do
       it "renders edit with unprocessable entity status" do
         patch user_document_path(user, document), params: invalid_params
         expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+
+    context "when updating inline via turbo stream" do
+      let(:turbo_stream_headers) { { "Accept" => "text/vnd.turbo-stream.html" } }
+
+      context "when params are valid" do
+        let(:new_title) { "Renamed Inline" }
+
+        before do
+          patch user_document_path(user, document),
+            params: { inline: "1", document: { title: new_title } },
+            headers: turbo_stream_headers
+        end
+
+        it "updates the document title" do
+          expect(document.reload.title).to eq(new_title)
+        end
+
+        it "returns ok with turbo stream media type" do
+          expect(response).to have_http_status(:ok)
+          expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+        end
+      end
+
+      context "when params are invalid" do
+        before do
+          patch user_document_path(user, document),
+            params: { inline: "1", document: { title: "" } },
+            headers: turbo_stream_headers
+        end
+
+        it "returns unprocessable content with turbo stream media type" do
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+        end
       end
     end
 

@@ -1,0 +1,11 @@
+<% if @document.errors.any? %>
+  <%= turbo_stream.replace dom_id(@document, :modal_title) do %>
+    <%= render "documents/inline_title", document: @document, user: @user, editing: true %>
+  <% end %>
+<% else %>
+  <%= turbo_stream.replace dom_id(@document, :modal_title) do %>
+    <%= render "documents/inline_title", document: @document, user: @user %>
+  <% end %>
+
+  <%= turbo_stream.update dom_id(@document, :card_title), @document.title %>
+<% end %>
