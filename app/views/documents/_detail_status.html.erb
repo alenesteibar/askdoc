@@ -1,0 +1,8 @@
+<% if document.processed? %>
+  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium text-emerald-700 bg-emerald-50">
+    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+    Ready
+  </span>
+<% else %>
+  <%= render "documents/status_badge", status: document.status %>
+<% end %>

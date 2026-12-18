@@ -35,6 +35,7 @@ RSpec.describe "documents/index.html.erb", type: :view do
     it "renders each card as a link targeting the document modal turbo frame" do
       card = page.at_css("a[href='#{document_path}']")
       expect(card).to be_present
+      expect(card["id"]).to eq("card_document_#{document.id}")
       expect(card["data-turbo-frame"]).to eq("document_modal")
     end
 
@@ -51,6 +52,18 @@ RSpec.describe "documents/index.html.erb", type: :view do
 
     it "renders the capitalized document type and ready status" do
       expect(rendered).to include(expected_type, expected_status)
+    end
+
+    it "does not attach the document-sync controller when no documents are in flight" do
+      expect(page.at_css('[data-controller="document-sync"]')).to be_nil
+    end
+  end
+
+  context "when a document is pending" do
+    let(:document) { build_stubbed(:document, user: user, status: :pending) }
+
+    it "attaches the document-sync controller to resync once the stream connects" do
+      expect(page.at_css('[data-controller="document-sync"] turbo-frame#documents_results')).to be_present
     end
   end
 

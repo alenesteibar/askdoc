@@ -21,6 +21,18 @@ RSpec.describe "documents/show.html.erb", type: :view do
     expect(parsed_html.at_css("turbo-frame#document_modal [role='dialog']")).to be_present
   end
 
+  describe "live update targets" do
+    let(:status_target) { "#detail_status_document_#{document.id}" }
+    let(:summary_target) { "#detail_summary_document_#{document.id}" }
+    let(:entities_target) { "#detail_entities_document_#{document.id}" }
+
+    it "renders stable DOM ids for status, summary, and entities" do
+      expect(parsed_html.at_css(status_target)).to be_present
+      expect(parsed_html.at_css(summary_target)).to be_present
+      expect(parsed_html.at_css(entities_target)).to be_present
+    end
+  end
+
   context "when the document has a summary, key points, and entities" do
     it "renders the summary" do
       expect(parsed_html.text).to include(expected_summary)
