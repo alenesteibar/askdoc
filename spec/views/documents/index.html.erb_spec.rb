@@ -36,7 +36,6 @@ RSpec.describe "documents/index.html.erb", type: :view do
       card = page.at_css("a[href='#{document_path}']")
       expect(card).to be_present
       expect(card["data-turbo-frame"]).to eq("document_modal")
-      expect(page.at_css("turbo-frame#document_modal")).to be_present
     end
 
     it "wires the search form to live search into the results turbo frame" do

@@ -34,6 +34,7 @@
                 </span>
                 <%= link_to document.title,
                       user_document_path(document.user_id, document),
+                      data: { turbo_frame: "document_modal" },
                       class: "truncate max-w-[200px] hover:text-indigo-700 hover:underline transition" %>
               </div>
             <% end %>
