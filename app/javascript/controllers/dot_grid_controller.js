@@ -9,6 +9,7 @@ const RIPPLE_LIFE = 1100
 // a click sends a ripple. Desktop only: phones have no pointer and the demo already moves.
 export default class extends Controller {
   static targets = ["canvas", "copy"]
+  static values = { calmClicks: { type: Boolean, default: false } }
 
   connect() {
     this.canvas = this.canvasTarget.getContext("2d")
@@ -30,7 +31,11 @@ export default class extends Controller {
 
   bindPointer() {
     this.onMove = (event) => this.enter(this.localPoint(event))
-    this.onDown = (event) => { this.enter(this.localPoint(event)); this.ripples.push({ x: this.target[0], y: this.target[1], t: performance.now() }) }
+    this.onDown = (event) => {
+      if (this.calmClicksValue && this.hasCopyTarget && this.copyTarget.contains(event.target)) return
+      this.enter(this.localPoint(event))
+      this.ripples.push({ x: this.target[0], y: this.target[1], t: performance.now() })
+    }
     this.onLeave = () => { this.inside = false }
     this.element.addEventListener("pointermove", this.onMove)
     this.element.addEventListener("pointerdown", this.onDown)
@@ -90,7 +95,7 @@ export default class extends Controller {
     this.canvasTarget.width = Math.round(this.width * this.ratio)
     this.canvasTarget.height = Math.round(this.height * this.ratio)
     this.canvasTarget.hidden = this.width < PHONE_WIDTH
-    this.copyBox = this.boxOf(this.copyTarget, 20)
+    this.copyBox = this.hasCopyTarget ? this.boxOf(this.copyTarget, 20) : null
     this.drawnIdle = false
   }
 
@@ -129,6 +134,7 @@ export default class extends Controller {
   // Softer behind the headline and text, so they stay easy to read.
   calmness(x, y) {
     const box = this.copyBox
+    if (!box) return 1
     return x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1 ? 0.4 : 1
   }
 
