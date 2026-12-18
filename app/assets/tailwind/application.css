@@ -122,6 +122,12 @@
     opacity: 0;
     animation: fadeSlideUp 260ms ease 90ms forwards;
   }
+  html:has(#document_modal [role="dialog"]),
+  body:has(#document_modal [role="dialog"]),
+  body:has(#document_modal [role="dialog"]) [data-scroll-lock-target] {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
   .document-modal-scrim {
     animation: scrimFadeIn 200ms ease;
   }

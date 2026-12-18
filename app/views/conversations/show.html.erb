@@ -11,7 +11,7 @@
     </h1>
   </div>
 
-  <div class="flex-1 min-h-0 overflow-y-auto" id="messages-scroll">
+  <div class="flex-1 min-h-0 overflow-y-auto" id="messages-scroll" data-scroll-lock-target>
     <div class="max-w-3xl mx-auto px-4 py-8">
       <div class="space-y-6" id="messages" data-controller="conversation">
         <% @messages.each do |message| %>
