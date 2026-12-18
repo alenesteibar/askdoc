@@ -93,7 +93,7 @@ RSpec.describe "Documents", type: :request do
 
         it "returns results ordered by cosine distance ascending" do
           get user_documents_path(user), params: { query: query }
-          titles = Nokogiri::HTML(response.body).css("tbody tr td:first-child p:first-child").map { |td| td.text.strip }
+          titles = Nokogiri::HTML(response.body).css("[data-document-title]").map { |el| el.text.strip }
           expect(titles.index(closer.title)).to be < titles.index(farther.title)
         end
       end
@@ -113,7 +113,7 @@ RSpec.describe "Documents", type: :request do
 
         it "still includes the other document in results" do
           get user_documents_path(user), params: { query: query }
-          titles = Nokogiri::HTML(response.body).css("tbody tr td:first-child p:first-child").map { |td| td.text.strip }
+          titles = Nokogiri::HTML(response.body).css("[data-document-title]").map { |el| el.text.strip }
           expect(titles).to include(other_doc.title)
         end
       end
