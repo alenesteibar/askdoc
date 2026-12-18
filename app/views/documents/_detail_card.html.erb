@@ -1,0 +1,204 @@
+<% filename = document.file.attached? ? document.file.filename.to_s : nil %>
+<% ext = filename ? File.extname(filename) : "" %>
+<% base_name = filename && ext.present? ? filename.delete_suffix(ext) : filename %>
+
+<div <%= 'data-document-modal-target="sheet"'.html_safe if modal %>
+     class="<%= modal ? 'document-modal-sheet relative z-10 w-full md:max-w-[710px] md:h-[580px] max-h-[88dvh] md:max-h-[85dvh] rounded-t-2xl md:rounded-2xl shadow-2xl' : 'w-full max-w-[710px] md:h-[580px] md:max-h-[85dvh] mx-auto rounded-2xl shadow-sm' %> bg-white border border-slate-200/90 flex flex-col md:grid md:grid-cols-[1fr_226px] overflow-hidden">
+
+  <% if modal %>
+    <div data-action="pointerdown->document-modal#startDrag"
+         class="md:hidden pt-2.5 pb-1.5 flex justify-center shrink-0 cursor-grab active:cursor-grabbing touch-none">
+      <div class="w-9 h-1 rounded-full bg-gray-300"></div>
+    </div>
+
+    <div data-action="pointerdown->document-modal#startDrag"
+         class="md:hidden px-4 pb-2.5 pt-1 border-b border-gray-100 flex items-center justify-between shrink-0 cursor-grab active:cursor-grabbing touch-none">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="h-7 w-7 rounded-lg <%= document.failed? ? 'bg-red-50 text-red-500' : 'bg-indigo-50 text-indigo-600' %> flex items-center justify-center shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </span>
+        <span class="text-xs font-medium text-gray-500 truncate"><%= document.document_type.presence&.capitalize || "PDF" %></span>
+      </div>
+      <button type="button" data-action="click->document-modal#close" aria-label="Close"
+              class="h-7 w-7 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center transition cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  <% end %>
+
+  <div class="flex-1 min-h-0 overflow-y-auto md:contents">
+    <div class="p-5 md:p-7 flex flex-col gap-5 md:min-h-0 md:overflow-y-auto min-w-0">
+      <div>
+        <div class="<%= modal ? 'hidden md:flex' : 'flex' %> items-center gap-2 mb-2.5">
+          <span class="h-7 w-7 rounded-lg <%= document.failed? ? 'bg-red-50 text-red-500' : 'bg-indigo-50 text-indigo-600' %> flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </span>
+          <span class="text-xs font-medium text-gray-500 truncate"><%= document.document_type.presence&.capitalize || "PDF" %></span>
+        </div>
+
+        <%= render "documents/inline_title", document: document, user: user %>
+      </div>
+
+      <div>
+        <h2 class="text-[10.5px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Summary</h2>
+        <% if document.failed? %>
+          <div class="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-xs sm:text-[13px] flex items-start gap-2 leading-relaxed">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <span><%= document_failure_text(document) %></span>
+          </div>
+        <% elsif document.summary.present? %>
+          <p class="text-[13.5px] text-gray-700 leading-relaxed"><%= document.summary %></p>
+        <% elsif document.processing? %>
+          <div class="bg-blue-50 border border-blue-100 text-blue-800 rounded-lg p-3 text-xs sm:text-[13px] flex items-center gap-2.5">
+            <svg class="h-3.5 w-3.5 animate-spin shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+            </svg>
+            <span>Extracting text and generating summary…</span>
+          </div>
+        <% elsif document.pending? %>
+          <div class="bg-gray-50 border border-gray-200 text-gray-500 rounded-lg p-3 text-xs sm:text-[13px]">
+            Waiting in processing queue…
+          </div>
+        <% else %>
+          <p class="text-[13.5px] text-gray-400 italic">Generating summary…</p>
+        <% end %>
+      </div>
+
+      <% if document.key_points.present? %>
+        <div>
+          <h2 class="text-[10.5px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Key points</h2>
+          <ul class="space-y-2">
+            <% document.key_points.each do |point| %>
+              <li class="relative pl-4 text-[13px] text-gray-700 leading-relaxed">
+                <span class="absolute left-0 top-2 h-1.5 w-1.5 rounded-full bg-indigo-400" aria-hidden="true"></span>
+                <%= point %>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+    </div>
+
+    <aside class="bg-[#f7f8fc] border-t md:border-t-0 md:border-l border-gray-100 p-5 md:py-5 md:px-[18px] flex flex-col justify-between gap-4 min-w-0 md:min-h-0">
+      <div class="flex flex-col gap-3.5 min-w-0 md:flex-1 md:min-h-0">
+        <div class="flex items-center justify-between shrink-0">
+          <h2 class="text-[10.5px] font-semibold text-gray-400 uppercase tracking-wider">Details</h2>
+          <% if modal %>
+            <button type="button" data-action="click->document-modal#close" aria-label="Close"
+                    class="hidden md:inline-flex h-7 w-7 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 items-center justify-center transition cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          <% end %>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-1 gap-3.5 min-w-0 shrink-0">
+          <div>
+            <span class="block text-[10.5px] font-medium text-gray-400 mb-0.5">Status</span>
+            <div class="mt-0.5">
+              <% if document.processed? %>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium text-emerald-700 bg-emerald-50">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                  Ready
+                </span>
+              <% else %>
+                <%= render "documents/status_badge", status: document.status %>
+              <% end %>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-[10.5px] font-medium text-gray-400 mb-0.5">Uploaded</span>
+            <div class="text-xs font-medium text-gray-800"><%= "#{time_ago_in_words(document.created_at)} ago" %></div>
+          </div>
+
+          <% if filename.present? %>
+            <div class="col-span-2 md:col-span-1 min-w-0">
+              <span class="block text-[10.5px] font-medium text-gray-400 mb-0.5">File</span>
+              <div class="group relative max-w-full" tabindex="0">
+                <div class="flex items-baseline min-w-0 text-xs font-medium text-gray-800 cursor-default">
+                  <span class="truncate min-w-0"><%= base_name %></span>
+                  <% if ext.present? %>
+                    <span class="shrink-0 text-gray-500"><%= ext %></span>
+                  <% end %>
+                </div>
+                <div role="tooltip"
+                     class="pointer-events-none opacity-0 translate-y-0.5 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 transition duration-120 absolute right-0 bottom-full mb-1.5 z-30 bg-gray-900 text-gray-50 text-[11.5px] font-medium px-2.5 py-1.5 rounded-lg shadow-lg whitespace-nowrap">
+                  <%= filename %>
+                </div>
+              </div>
+              <div class="text-[11.5px] text-gray-400 mt-0.5"><%= number_to_human_size(document.file.blob.byte_size) %></div>
+            </div>
+          <% end %>
+        </div>
+
+        <% if document.entities.present? %>
+          <div class="flex flex-col md:flex-1 md:min-h-0">
+            <span class="block text-[10.5px] font-medium text-gray-400 mb-1 shrink-0">Mentioned</span>
+            <div class="flex flex-wrap content-start gap-1.5 max-h-36 md:max-h-none md:flex-1 md:min-h-0 overflow-y-auto pr-1">
+              <% document.entities.each do |entity| %>
+                <span class="px-2 py-0.5 rounded-md text-[11.5px] text-indigo-700 bg-indigo-50/70 border border-indigo-100">
+                  <%= entity %>
+                </span>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+      </div>
+
+      <div class="hidden md:flex flex-col gap-2 pt-3.5 border-t border-gray-200 shrink-0">
+        <%= link_to edit_user_document_path(user, document),
+            data: { turbo_frame: "_top" },
+            class: "w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium text-white bg-indigo-600 hover:bg-indigo-700 shadow-2xs transition" do %>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          Replace PDF
+        <% end %>
+
+        <%= button_to user_document_path(user, document), method: :delete,
+            form: { data: { turbo_frame: "_top" } },
+            data: { turbo_confirm: "Delete #{document.title}?" },
+            class: "w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium text-red-600 hover:bg-red-50 hover:text-red-700 bg-transparent border-0 cursor-pointer transition" do %>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          Delete
+        <% end %>
+      </div>
+    </aside>
+  </div>
+
+  <div class="flex md:hidden items-center justify-between gap-2.5 px-4 py-3 bg-white border-t border-gray-200 shrink-0">
+    <%= button_to user_document_path(user, document), method: :delete,
+        form: { data: { turbo_frame: "_top" } },
+        data: { turbo_confirm: "Delete #{document.title}?" },
+        class: "inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-red-600 hover:bg-red-50 hover:text-red-700 bg-transparent border-0 cursor-pointer transition" do %>
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+      </svg>
+      Delete
+    <% end %>
+
+    <%= link_to edit_user_document_path(user, document),
+        data: { turbo_frame: "_top" },
+        class: "inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium text-white bg-indigo-600 hover:bg-indigo-700 shadow-2xs transition" do %>
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+      </svg>
+      Replace PDF
+    <% end %>
+  </div>
+</div>

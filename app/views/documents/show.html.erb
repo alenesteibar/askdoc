@@ -1,43 +1,28 @@
 <% content_for :title, @document.title %>
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-  <div class="mb-6">
-    <%= link_to "← Back to documents", user_documents_path(@user), class: "text-sm text-gray-500 hover:text-gray-700" %>
-  </div>
+<% if turbo_frame_request? %>
+  <%= turbo_frame_tag "document_modal" do %>
+    <div data-controller="document-modal"
+         data-action="keydown.esc@window->document-modal#close"
+         role="dialog"
+         aria-modal="true"
+         aria-label="<%= @document.title %>"
+         class="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-6">
+      <div data-document-modal-target="scrim"
+           data-action="click->document-modal#close"
+           class="document-modal-scrim fixed inset-0 bg-slate-900/25 backdrop-blur-[2px]"></div>
 
-  <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-8 max-w-2xl">
-    <div class="flex items-start justify-between mb-6">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900"><%= @document.title %></h1>
-        <div class="mt-2">
-          <%= render "status_badge", status: @document.status %>
-          <% if @document.failed? %>
-            <p class="mt-2 text-sm text-red-500"><%= document_failure_text(@document) %></p>
-          <% end %>
-        </div>
-      </div>
-      <div class="flex items-center gap-3 ml-4 shrink-0">
-        <%= link_to "Edit", edit_user_document_path(@user, @document), class: "text-sm font-medium text-gray-500 hover:text-gray-700" %>
-        <%= button_to "Delete", user_document_path(@user, @document), method: :delete,
-            data: { turbo_confirm: "Delete #{@document.title}?" },
-            class: "text-sm font-medium text-red-500 hover:text-red-700 bg-transparent border-0 cursor-pointer p-0" %>
-      </div>
+      <%= render "documents/detail_card", document: @document, user: @user, modal: true %>
     </div>
+  <% end %>
+<% else %>
+  <div class="min-h-full bg-[#f3f5fa]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <div class="max-w-[710px] mx-auto mb-5">
+        <%= link_to "← Back to documents", user_documents_path(@user), class: "text-sm text-gray-500 hover:text-gray-700 transition" %>
+      </div>
 
-    <div class="pt-6 border-t border-gray-100">
-      <h2 class="text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">Summary</h2>
-      <% if @document.summary.present? %>
-        <p class="text-sm text-gray-700 leading-relaxed"><%= @document.summary %></p>
-        <% if @document.key_points.present? %>
-          <ul class="mt-3 list-disc pl-5 space-y-1 text-sm text-gray-700">
-            <% @document.key_points.each do |point| %>
-              <li><%= point %></li>
-            <% end %>
-          </ul>
-        <% end %>
-      <% else %>
-        <p class="text-sm text-gray-400 italic">Generating summary…</p>
-      <% end %>
+      <%= render "documents/detail_card", document: @document, user: @user, modal: false %>
     </div>
   </div>
-</div>
+<% end %>
