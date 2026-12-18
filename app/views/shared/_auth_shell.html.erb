@@ -1,0 +1,39 @@
+<div class="min-h-full bg-[#f3f5fa] flex flex-col">
+  <nav aria-label="Back navigation" class="px-5 sm:px-8 pt-5 sm:pt-6">
+    <%= link_to root_path,
+        class: "inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 transition" do %>
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+      </svg>
+      <span>Back to AskDoc</span>
+    <% end %>
+  </nav>
+
+  <div class="flex-1 flex flex-col justify-center px-4 sm:px-6 py-6 sm:py-10">
+    <div class="w-full max-w-[420px] mx-auto">
+      <div class="text-center mb-5 sm:mb-6">
+        <%= link_to root_path,
+            aria: { label: "AskDoc home" },
+            class: "mx-auto w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-center mb-3.5 sm:mb-4 hover:border-indigo-200 transition" do %>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 2h9l6 6v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#4f46e5" />
+            <circle cx="12" cy="14" r="3.4" fill="none" stroke="#fff" stroke-width="2" />
+            <path d="M14.4 16.4l2.4 2.4" stroke="#fff" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        <% end %>
+        <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 tracking-tight"><%= title %></h1>
+        <p class="mt-1.5 text-xs sm:text-sm text-gray-500"><%= subtitle %></p>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-7">
+        <%= yield %>
+      </div>
+
+      <% if local_assigns[:footer].present? %>
+        <div class="mt-5 text-center space-y-2">
+          <%= footer %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>
