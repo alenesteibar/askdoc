@@ -16,7 +16,7 @@ class DocumentSearcher
 
     return [] if document_ids.empty?
 
-    documents = @user.documents.where(id: document_ids).in_order_of(:id, document_ids)
+    documents = @user.documents.with_attached_file.where(id: document_ids).in_order_of(:id, document_ids)
 
     attach_best_chunks(documents, best_chunks)
 
