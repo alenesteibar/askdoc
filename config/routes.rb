@@ -22,13 +22,13 @@ Rails.application.routes.draw do
     resources :messages, only: [ :create ]
   end
 
+  resources :documents do
+    post :suggest_title, on: :collection
+  end
+
   resources :message_citations, only: [ :show ]
 
   resource :session, only: [ :new, :create, :destroy ]
 
-  resources :users do
-    resources :documents do
-      post :suggest_title, on: :collection
-    end
-  end
+  resources :users
 end

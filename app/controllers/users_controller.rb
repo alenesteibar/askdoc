@@ -5,7 +5,7 @@ class UsersController < ApplicationController
   before_action :set_user, only: [ :show, :edit, :update, :destroy ]
 
   def index
-    redirect_to logged_in? ? user_documents_path(current_user) : new_session_path
+    redirect_to logged_in? ? documents_path : new_session_path
   end
 
   def show
@@ -19,7 +19,7 @@ class UsersController < ApplicationController
     @user = User.new(user_params)
     if @user.save
       session[:user_id] = @user.id
-      redirect_to user_documents_path(@user), notice: "Welcome to AskDoc!"
+      redirect_to documents_path, notice: "Welcome to AskDoc!"
     else
       render :new, status: :unprocessable_entity
     end

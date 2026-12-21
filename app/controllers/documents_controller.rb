@@ -8,7 +8,6 @@ class DocumentsController < ApplicationController
   TITLE_SUGGESTION_ERROR = "Could not suggest a title. Please type one."
 
   before_action :authenticate_user!
-  before_action :set_user
   before_action :set_document, only: [ :show, :edit, :update, :destroy ]
   rate_limit to: TITLE_SUGGESTION_LIMIT, within: TITLE_SUGGESTION_PERIOD, only: :suggest_title
 
@@ -26,18 +25,18 @@ class DocumentsController < ApplicationController
   end
 
   def show
-    redirect_to user_documents_path(@user) unless turbo_frame_request?
+    redirect_to documents_path unless turbo_frame_request?
   end
 
   def new
-    @document = @user.documents.build
+    @document = current_user.documents.build
   end
 
   def create
-    @document = @user.documents.build(document_params)
+    @document = current_user.documents.build(document_params)
     if @document.save
       @document.enqueue_processing
-      redirect_to user_documents_path(@user), notice: "Document was successfully created."
+      redirect_to documents_path, notice: "Document was successfully created."
     else
       render :new, status: :unprocessable_entity
     end
@@ -51,7 +50,7 @@ class DocumentsController < ApplicationController
       @document.enqueue_processing if document_params[:file].present?
       return render :update, formats: :turbo_stream if inline_update?
 
-      redirect_to user_documents_path(@user), notice: "Document was successfully updated."
+      redirect_to documents_path, notice: "Document was successfully updated."
     else
       return render :update, formats: :turbo_stream, status: :unprocessable_entity if inline_update?
 
@@ -61,7 +60,7 @@ class DocumentsController < ApplicationController
 
   def destroy
     @document.destroy
-    redirect_to user_documents_path(@user), status: :see_other, notice: "Document was successfully deleted."
+    redirect_to documents_path, status: :see_other, notice: "Document was successfully deleted."
   end
 
   # Each call reaches the LLM, hence the rate limit above.
@@ -89,13 +88,8 @@ class DocumentsController < ApplicationController
     render json: { error: message }, status: status
   end
 
-  def set_user
-    # Scoped to the logged-in user so other user_ids raise RecordNotFound (404)
-    @user = User.where(id: current_user.id).find(params[:user_id])
-  end
-
   def set_document
-    @document = @user.documents.find(params[:id])
+    @document = current_user.documents.find(params[:id])
   end
 
   def inline_update?
