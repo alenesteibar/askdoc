@@ -94,7 +94,7 @@ RSpec.describe "documents/index.html.erb", type: :view do
     let(:document) do
       build_stubbed(:document, user: user, status: :failed, failure_reason: Document::FAILURE_REASONS[:no_text])
     end
-    let(:expected_error) { FailureReasonsHelper::DOCUMENT_SHORT_TEXTS[Document::FAILURE_REASONS[:no_text]] }
+    let(:expected_error) { "No text found" }
 
     it "renders the short failure reason" do
       expect(rendered).to include(expected_error)
