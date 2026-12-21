@@ -432,4 +432,44 @@ RSpec.describe Document, type: :model do
       end
     end
   end
+
+  describe "#parsed_key_points" do
+    subject(:parsed_key_points) { document.parsed_key_points }
+
+    let(:document) { build(:document, key_points: key_points) }
+
+    context "when a point starts with a short label followed by a colon" do
+      let(:key_points) { [ "Current occupants: Alice and Bob." ] }
+      let(:expected_label) { "Current occupants:" }
+      let(:expected_body) { "Alice and Bob." }
+
+      it "splits the label and body" do
+        expect(parsed_key_points).to contain_exactly(have_attributes(label: expected_label, body: expected_body))
+      end
+    end
+
+    context "when a point has no label prefix" do
+      let(:key_points) { [ "Plain key point without a colon." ] }
+
+      it "returns a nil label and the full text as body" do
+        expect(parsed_key_points).to contain_exactly(have_attributes(label: nil, body: key_points.first))
+      end
+    end
+
+    context "when a colon appears inside a time without a trailing space" do
+      let(:key_points) { [ "Flight departs at 12:30 from terminal 1." ] }
+
+      it "leaves the label nil" do
+        expect(parsed_key_points).to contain_exactly(have_attributes(label: nil, body: key_points.first))
+      end
+    end
+
+    context "when a colon appears in a second sentence" do
+      let(:key_points) { [ "First sentence. Note: second sentence." ] }
+
+      it "does not split across sentence boundaries" do
+        expect(parsed_key_points).to contain_exactly(have_attributes(label: nil, body: key_points.first))
+      end
+    end
+  end
 end
