@@ -96,7 +96,7 @@
   <div class="px-3 py-2.5 border-t border-[#DCE6FA] bg-[#FAFBFD] flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0" title="<%= current_user.email %>">
       <span class="w-[26px] h-[26px] rounded-full bg-[#EEF3FC] border border-[#DCE6FA] text-[#1E4FFF] text-[11px] font-bold inline-flex items-center justify-center shrink-0" aria-hidden="true">
-        <%= user_initials(current_user) %>
+        <%= current_user.initials %>
       </span>
       <span class="text-[13px] font-semibold text-[#0A1A4F] truncate">
         <%= current_user.name %>
