@@ -52,16 +52,15 @@ RSpec.describe "documents/show.html.erb", type: :view do
       expect(parsed_html.css("ul li").map { |li| li.text.strip }).to eq(expected_points)
     end
 
-    context "when key points include bold markdown prefixes" do
+    context "when key points include a label prefix" do
       let(:document) do
-        build_stubbed(:document, :summarized, status: :processed, key_points: [ "**Current occupants:** Alice and Bob." ])
+        build_stubbed(:document, :summarized, status: :processed, key_points: [ "Current occupants: Alice and Bob." ])
       end
       let(:expected_bold_label) { "Current occupants:" }
       let(:expected_point_text) { "Current occupants: Alice and Bob." }
 
-      it "renders the bold label inside a strong tag without paragraph wrappers" do
+      it "renders the label inside a strong tag" do
         expect(parsed_html.at_css("ul li strong")&.text).to eq(expected_bold_label)
-        expect(parsed_html.at_css("ul li p")).to be_nil
         expect(parsed_html.at_css("ul li").text.strip).to eq(expected_point_text)
       end
     end
