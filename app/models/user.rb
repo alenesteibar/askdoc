@@ -15,6 +15,14 @@ class User < ApplicationRecord
 
   before_save { email.downcase! }
 
+  def initials
+    parts = name.to_s.strip.split(/\s+/)
+    return "#{parts.first[0]}#{parts.last[0]}".upcase if parts.length >= 2
+    return parts.first[0, 2].upcase if parts.length == 1
+
+    email.to_s[0]&.upcase || "?"
+  end
+
   def daily_question_count
     Message.joins(:conversation)
            .where(conversations: { user_id: id }, "messages.role": "user")

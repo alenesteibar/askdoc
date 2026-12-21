@@ -93,6 +93,38 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "#initials" do
+    subject(:initials) { build(:user, name: name, email: email).initials }
+
+    let(:name) { "Alen Esteibar" }
+    let(:email) { "alen@askdoc.app" }
+    let(:expected_initials) { "AE" }
+
+    it { is_expected.to eq(expected_initials) }
+
+    context "when the user has a single-word name" do
+      let(:name) { "Alen" }
+      let(:expected_initials) { "AL" }
+
+      it { is_expected.to eq(expected_initials) }
+    end
+
+    context "when the user name is blank" do
+      let(:name) { "   " }
+      let(:expected_initials) { "A" }
+
+      it { is_expected.to eq(expected_initials) }
+    end
+
+    context "when the user name and email are blank" do
+      let(:name) { "" }
+      let(:email) { "" }
+      let(:expected_initials) { "?" }
+
+      it { is_expected.to eq(expected_initials) }
+    end
+  end
+
   describe "#daily_question_count" do
     subject(:user) { create(:user) }
 
