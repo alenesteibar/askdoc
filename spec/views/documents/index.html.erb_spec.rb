@@ -20,20 +20,19 @@ RSpec.describe "documents/index.html.erb", type: :view do
   end
 
   before do
-    assign(:user, user)
     assign(:documents, documents)
     assign(:query, query)
     render template: "documents/index"
   end
 
   context "when documents are present" do
-    let(:document_path) { user_document_path(user, document) }
+    let(:expected_document_path) { document_path(document) }
     let(:expected_type) { "Report" }
     let(:expected_status) { "Ready" }
     let(:search_controller) { "document-search" }
 
     it "renders each card as a link targeting the document modal turbo frame" do
-      card = page.at_css("a[href='#{document_path}']")
+      card = page.at_css("a[href='#{expected_document_path}']")
       expect(card).to be_present
       expect(card["id"]).to eq("card_document_#{document.id}")
       expect(card["data-turbo-frame"]).to eq("document_modal")
@@ -108,7 +107,7 @@ RSpec.describe "documents/index.html.erb", type: :view do
 
     it "renders the empty state with an upload link" do
       expect(rendered).to include(empty_heading)
-      expect(page.at_css("a[href='#{new_user_document_path(user)}']")).to be_present
+      expect(page.at_css("a[href='#{new_document_path}']")).to be_present
     end
   end
 
@@ -119,7 +118,7 @@ RSpec.describe "documents/index.html.erb", type: :view do
 
     it "renders the search empty state with a clear link" do
       expect(rendered).to include(empty_heading)
-      expect(page.at_css("a[href='#{user_documents_path(user)}']")).to be_present
+      expect(page.at_css("a[href='#{documents_path}']")).to be_present
     end
   end
 end

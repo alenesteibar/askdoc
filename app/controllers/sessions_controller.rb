@@ -11,7 +11,7 @@ class SessionsController < ApplicationController
     if user&.authenticate(params[:password])
       session[:user_id] = user.id
       remember(user) if params[:remember_me] == "1"
-      redirect_to session.delete(:return_to) || conversations_path
+      redirect_to session.delete(:return_to) || documents_path
     else
       flash.now[:alert] = "Invalid email or password"
       render :new, status: :unprocessable_content

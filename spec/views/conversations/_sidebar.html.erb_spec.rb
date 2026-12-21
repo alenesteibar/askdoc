@@ -26,7 +26,8 @@ RSpec.describe "conversations/_sidebar.html.erb", type: :view do
     it "renders the landing SVG logo, primary actions, and mobile close button" do
       expect(parsed_html.at_css("aside svg path[fill='#1E4FFF']")).to be_present
       expect(parsed_html.at_css("a[href='#{new_conversation_path}']").text).to include("New conversation")
-      expect(parsed_html.at_css("a[href='#{user_documents_path(user)}']").text).to include("Documents", "3")
+      expect(parsed_html.at_css("a[href='#{documents_path}']").text).to include("AskDoc")
+      expect(parsed_html.css("a[href='#{documents_path}']").last.text).to include("Documents", "3")
       expect(parsed_html.at_css("button[data-action='sidebar#close']")).to be_present
     end
 
@@ -34,7 +35,7 @@ RSpec.describe "conversations/_sidebar.html.erb", type: :view do
       let(:documents_count) { 0 }
 
       it "omits the documents count badge" do
-        expect(parsed_html.at_css("a[href='#{user_documents_path(user)}']").text.squish).to eq("Documents")
+        expect(parsed_html.css("a[href='#{documents_path}']").last.text.squish).to eq("Documents")
       end
     end
   end

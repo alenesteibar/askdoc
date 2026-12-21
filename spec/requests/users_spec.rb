@@ -30,7 +30,7 @@ RSpec.describe "Users", type: :request do
 
       it "redirects to own documents" do
         get users_path
-        expect(response).to redirect_to(user_documents_path(user))
+        expect(response).to redirect_to(documents_path)
       end
     end
   end
@@ -50,7 +50,7 @@ RSpec.describe "Users", type: :request do
 
       it "redirects to the new user's documents" do
         post users_path, params: valid_params
-        expect(response).to redirect_to(user_documents_path(User.last))
+        expect(response).to redirect_to(documents_path)
       end
     end
 

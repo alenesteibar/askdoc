@@ -1,6 +1,6 @@
 <aside data-sidebar-target="sidebar" class="font-sidebar w-[286px] md:w-[268px] bg-white border-r border-[#DCE6FA] flex flex-col h-screen fixed inset-y-0 left-0 z-30 -translate-x-full transition-transform duration-200 ease-in-out shadow-2xl md:shadow-none md:sticky md:top-0 md:translate-x-0 md:flex-shrink-0">
   <div class="px-4 pt-[18px] pb-3.5 flex items-center justify-between gap-2">
-    <%= link_to conversations_path, class: "font-brand font-bold text-[20px] tracking-[-0.03em] text-[#0A1A4F] inline-flex items-center gap-[9px] leading-none" do %>
+    <%= link_to documents_path, class: "font-brand font-bold text-[20px] tracking-[-0.03em] text-[#0A1A4F] inline-flex items-center gap-[9px] leading-none" do %>
       <span class="w-6 h-6 shrink-0 block [&_svg]:w-full [&_svg]:h-full [&_svg]:block"><%= render "pages/icons/logo" %></span>
       <span>AskDoc</span>
     <% end %>
@@ -22,7 +22,7 @@
       New conversation
     <% end %>
 
-    <%= link_to user_documents_path(current_user), class: "flex items-center justify-between px-3 py-2 rounded-[10px] text-[13.5px] font-semibold transition #{documents_nav_active? ? 'bg-[#EEF3FC] text-[#1E4FFF]' : 'text-[#0A1A4F] hover:bg-[#EEF3FC]'}" do %>
+    <%= link_to documents_path, class: "flex items-center justify-between px-3 py-2 rounded-[10px] text-[13.5px] font-semibold transition #{documents_nav_active? ? 'bg-[#EEF3FC] text-[#1E4FFF]' : 'text-[#0A1A4F] hover:bg-[#EEF3FC]'}" do %>
       <span class="flex items-center gap-[9px]">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
