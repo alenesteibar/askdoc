@@ -1,6 +1,6 @@
 <aside data-sidebar-target="sidebar" class="w-60 bg-white border-r border-gray-100 flex flex-col h-screen fixed inset-y-0 left-0 z-30 -translate-x-full transition-transform duration-200 ease-in-out md:sticky md:top-0 md:translate-x-0 md:flex-shrink-0">
   <div class="px-4 py-4 border-b border-gray-100 flex items-center justify-between">
-    <%= link_to "AskDoc", conversations_path, class: "text-xl font-bold text-indigo-600 hover:text-indigo-700" %>
+    <%= link_to "AskDoc", documents_path, class: "text-xl font-bold text-indigo-600 hover:text-indigo-700" %>
     <%= link_to session_path, data: { turbo_method: :delete },
         class: "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-100",
         title: "Sign out" do %>
@@ -14,7 +14,7 @@
   </div>
 
   <div class="px-3 py-3 border-b border-gray-100 space-y-5">
-    <%= link_to user_documents_path(current_user), class: "flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100" do %>
+    <%= link_to documents_path, class: "flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100" do %>
       <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
         <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd" />
       </svg>

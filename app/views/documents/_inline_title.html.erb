@@ -17,7 +17,7 @@
     </button>
   </div>
 
-  <%= form_with model: [ user, document ],
+  <%= form_with model: document,
       data: { inline_title_target: "form" },
       class: "#{editing ? '' : 'hidden'} space-y-2" do |f| %>
     <%= hidden_field_tag :inline, "1" %>

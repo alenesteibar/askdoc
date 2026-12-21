@@ -9,7 +9,6 @@ RSpec.describe "documents/_form.html.erb", type: :view do
   let(:document) { build_stubbed(:document, user: user) }
 
   before do
-    assign(:user, user)
     assign(:document, document)
     render partial: "documents/form"
   end
@@ -33,7 +32,7 @@ RSpec.describe "documents/_form.html.erb", type: :view do
 
     context "when uploading a new document" do
       let(:document) { Document.new(user: user) }
-      let(:suggestion_url) { "/users/#{user.id}/documents/suggest_title" }
+      let(:suggestion_url) { "/documents/suggest_title" }
 
       it "attaches the title suggestion controller" do
         expect(form["data-controller"]).to include(suggestion_controller)

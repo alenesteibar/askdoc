@@ -30,7 +30,7 @@ class DocumentBroadcaster
           stream_name(document.user),
           target: ActionView::RecordIdentifier.dom_id(document, :card),
           partial: "documents/card",
-          locals: { document: document, user: document.user }
+          locals: { document: document }
         )
       end
     end

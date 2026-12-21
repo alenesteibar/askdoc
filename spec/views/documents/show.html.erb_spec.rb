@@ -13,7 +13,6 @@ RSpec.describe "documents/show.html.erb", type: :view do
   let(:processing_placeholder) { "Extracting text and generating summary…" }
 
   before do
-    assign(:user, document.user)
     assign(:document, document)
   end
 

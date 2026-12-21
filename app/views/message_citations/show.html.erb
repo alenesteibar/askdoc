@@ -13,7 +13,7 @@
             <div class="px-3.5 py-2 border-b border-gray-100 flex items-center justify-between gap-2 select-none">
               <div class="text-xs font-semibold text-gray-800 truncate inline-flex items-center gap-1.5 min-w-0">
                 <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-semibold flex-shrink-0"><%= citation.position %></span>
-                <%= link_to user_document_path(current_user, document),
+                <%= link_to document_path(document),
                       data: { turbo_frame: "document_modal" },
                       class: "truncate inline-flex items-center gap-1 hover:text-indigo-600 transition min-w-0" do %>
                   <span class="truncate"><%= document.title %></span>

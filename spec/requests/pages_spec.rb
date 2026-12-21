@@ -16,9 +16,9 @@ RSpec.describe "Pages", type: :request do
 
       before { post session_path, params: { email: user.email, password: user.password } }
 
-      it "redirects to conversations" do
+      it "redirects to documents" do
         get root_path
-        expect(response).to redirect_to(conversations_path)
+        expect(response).to redirect_to(documents_path)
       end
     end
   end
