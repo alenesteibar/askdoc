@@ -12,6 +12,12 @@
 
     <%= yield :head %>
 
+    <% if logged_in? && !content_for?(:suppress_layout_nav) %>
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+    <% end %>
+
     <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
     <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
 
@@ -26,7 +32,7 @@
   <body class="bg-gray-50 min-h-screen flex" data-controller="sidebar" data-action="turbo:visit->sidebar#close">
     <% unless content_for?(:suppress_layout_nav) %>
       <% if logged_in? %>
-        <div data-sidebar-target="backdrop" class="hidden fixed inset-0 bg-black/40 z-20 md:hidden" data-action="click->sidebar#close"></div>
+        <div data-sidebar-target="backdrop" class="hidden fixed inset-0 bg-[#0A1A4F]/40 backdrop-blur-[1.5px] z-20 md:hidden" data-action="click->sidebar#close"></div>
         <%= render "conversations/sidebar" %>
       <% end %>
     <% end %>
@@ -39,13 +45,16 @@
 
       <% unless content_for?(:suppress_layout_nav) %>
         <% if logged_in? %>
-          <div class="md:hidden flex-shrink-0 flex items-center gap-3 px-4 h-14 bg-white border-b border-gray-100 z-10">
-            <button data-action="sidebar#open" class="p-1 text-gray-500 hover:text-gray-700" aria-label="Open menu">
-              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <div class="md:hidden flex-shrink-0 flex items-center gap-2.5 px-3.5 h-14 bg-white border-b border-[#DCE6FA] z-10">
+            <button data-action="sidebar#open" class="p-1.5 rounded-lg text-[#0A1A4F] hover:bg-[#EEF3FC] transition cursor-pointer" aria-label="Open menu">
+              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/>
               </svg>
             </button>
-            <span class="font-bold text-indigo-600">AskDoc</span>
+            <%= link_to conversations_path, class: "font-brand font-bold text-[18px] tracking-[-0.03em] text-[#0A1A4F] inline-flex items-center gap-[7px] leading-none" do %>
+              <span class="w-[21px] h-[21px] shrink-0 block [&_svg]:w-full [&_svg]:h-full [&_svg]:block"><%= render "pages/icons/logo" %></span>
+              <span>AskDoc</span>
+            <% end %>
           </div>
         <% end %>
       <% end %>
