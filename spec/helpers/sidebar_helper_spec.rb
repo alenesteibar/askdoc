@@ -49,36 +49,6 @@ RSpec.describe SidebarHelper, type: :helper do
     end
   end
 
-  describe "#user_initials" do
-    subject(:initials) { helper.user_initials(user) }
-
-    let(:user) { build(:user, name: name, email: "alen@askdoc.app") }
-
-    context "when the user has first and last name" do
-      let(:name) { "Alen Esteibar" }
-
-      it "returns the first and last initials" do
-        expect(initials).to eq("AE")
-      end
-    end
-
-    context "when the user has a single-word name" do
-      let(:name) { "Alen" }
-
-      it "returns the first two characters" do
-        expect(initials).to eq("AL")
-      end
-    end
-
-    context "when the user name is blank" do
-      let(:name) { "   " }
-
-      it "falls back to the first character of the email" do
-        expect(initials).to eq("A")
-      end
-    end
-  end
-
   describe "#documents_nav_active?" do
     subject(:active?) { helper.documents_nav_active? }
 

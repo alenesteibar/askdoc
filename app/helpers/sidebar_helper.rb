@@ -17,14 +17,6 @@ module SidebarHelper
     end
   end
 
-  def user_initials(user)
-    parts = user.name.to_s.strip.split(/\s+/)
-    return "#{parts.first[0]}#{parts.last[0]}".upcase if parts.length >= 2
-    return parts.first[0, 2].upcase if parts.length == 1
-
-    user.email.to_s[0]&.upcase || "?"
-  end
-
   def documents_nav_active?
     controller_name == "documents"
   end
