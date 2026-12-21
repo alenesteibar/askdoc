@@ -4,7 +4,7 @@
        data-controller="message-stream"
        data-message-stream-conversation-id-value="<%= message.conversation_id %>"
      <% end %>>
-  <div class="max-w-xl rounded-lg px-4 py-3 text-sm <%= message.role == "user" ? "bg-indigo-600 text-white" : "bg-white border border-gray-200 text-gray-800" %>">
+  <div class="max-w-xl rounded-xl px-4 py-3 text-sm <%= message.role == "user" ? "bg-brand-navy text-white" : "bg-white border border-brand-line text-gray-800" %>">
     <% if message.pending? || message.streaming? %>
       <span class="text-gray-400 italic" data-message-stream-target="indicator">Generating…</span>
       <div class="markdown" data-message-stream-target="content"></div>
@@ -14,12 +14,12 @@
       <% citations = message.message_citations.with_document %>
       <div class="markdown"><%= render_message_content(message.content, citations) %></div>
       <% if citations.any? %>
-        <div class="mt-3 pt-3 border-t border-gray-100">
-          <p class="text-xs font-medium text-gray-400 mb-2">Sources</p>
+        <div class="mt-3 pt-3 border-t border-brand-line/70">
+          <p class="text-xs font-medium text-brand-muted-light mb-2">Sources</p>
           <div class="flex flex-wrap gap-1.5">
             <% citations.group_by { |c| c.document_chunk.document }.each do |document, doc_citations| %>
               <div data-citation-source-group
-                   class="citation-source-group inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-md text-xs border border-gray-200 bg-gray-50 text-gray-700 transition">
+                   class="citation-source-group inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-md text-xs border border-brand-line bg-brand-surface/70 text-brand-navy transition">
                 <span class="inline-flex items-center gap-1">
                   <% doc_citations.each do |citation| %>
                     <%= link_to citation.position,
@@ -29,13 +29,13 @@
                             citation_id: citation.id,
                             action: "click->citation-popover#open"
                           },
-                          class: "citation-source-num inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 hover:bg-indigo-200 hover:text-indigo-900 transition" %>
+                          class: "citation-source-num inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold bg-brand-pale text-brand-blue hover:bg-brand-pale-hover hover:text-brand-blue-hover transition" %>
                   <% end %>
                 </span>
                 <%= link_to document.title,
                       document_path(document),
                       data: { turbo_frame: "document_modal" },
-                      class: "truncate max-w-[200px] hover:text-indigo-700 hover:underline transition" %>
+                      class: "truncate max-w-[200px] hover:text-brand-blue hover:underline transition" %>
               </div>
             <% end %>
           </div>

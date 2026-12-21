@@ -1,7 +1,7 @@
 <% content_for :title, "New conversation" %>
 
-<div class="border-b border-gray-100 bg-white px-6 py-3">
-  <h1 class="text-sm font-medium text-gray-900">New conversation</h1>
+<div class="border-b border-brand-line bg-white px-6 py-3">
+  <h1 class="text-sm font-semibold text-brand-navy">New conversation</h1>
 </div>
 
 <div class="max-w-3xl mx-auto px-4 py-8">
@@ -11,11 +11,11 @@
         <%= f.text_area :content,
               rows: 3,
               placeholder: "Ask a question about your documents…",
-              class: "flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500",
+              class: "flex-1 rounded-xl border border-brand-line bg-white px-4 py-2 text-sm text-brand-navy placeholder:text-brand-muted-light focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 transition",
               required: true,
               data: { action: "keydown->message-form#submitOnEnter" } %>
         <%= f.submit "Send",
-              class: "self-end px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 cursor-pointer" %>
+              class: "self-end px-5 py-2 bg-brand-blue text-white text-sm font-semibold rounded-full hover:bg-brand-blue-hover shadow-[0_8px_18px_-10px_rgba(30,79,255,0.75)] transition cursor-pointer" %>
       </div>
     <% end %>
   </div>
