@@ -1,6 +1,6 @@
 <aside data-sidebar-target="sidebar" class="w-60 bg-white border-r border-gray-100 flex flex-col h-screen fixed inset-y-0 left-0 z-30 -translate-x-full transition-transform duration-200 ease-in-out md:sticky md:top-0 md:translate-x-0 md:flex-shrink-0">
   <div class="px-4 py-4 border-b border-gray-100 flex items-center justify-between">
-    <%= link_to "AskDoc", conversations_path, class: "text-xl font-bold text-indigo-600 hover:text-indigo-700" %>
+    <%= link_to "AskDoc", documents_path, class: "text-xl font-bold text-indigo-600 hover:text-indigo-700" %>
     <%= link_to session_path, data: { turbo_method: :delete },
         class: "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-100",
         title: "Sign out" do %>

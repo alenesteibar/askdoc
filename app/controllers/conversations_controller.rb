@@ -7,9 +7,6 @@ class ConversationsController < ApplicationController
 
   before_action :set_conversation, only: [ :show, :destroy ]
 
-  def index
-  end
-
   def new
   end
 
@@ -32,7 +29,7 @@ class ConversationsController < ApplicationController
 
   def destroy
     @conversation.destroy!
-    redirect_to conversations_path
+    redirect_to documents_path, status: :see_other
   end
 
   private

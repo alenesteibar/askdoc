@@ -13,22 +13,6 @@ RSpec.describe "Conversations", type: :request do
 
   before { post session_path, params: { email: user.email, password: password } }
 
-  describe "GET /conversations" do
-    it "returns ok" do
-      get conversations_path
-      expect(response).to have_http_status(:ok)
-    end
-
-    context "when not logged in" do
-      before { delete session_path }
-
-      it "redirects to sign in" do
-        get conversations_path
-        expect(response).to redirect_to(new_session_path)
-      end
-    end
-  end
-
   describe "GET /conversations/new" do
     it "returns ok" do
       get new_conversation_path
@@ -195,9 +179,10 @@ RSpec.describe "Conversations", type: :request do
         }.to change { user.conversations.count }.by(-1)
       end
 
-      it "redirects to conversations" do
+      it "redirects to documents" do
         delete conversation_path(conversation)
-        expect(response).to redirect_to(conversations_path)
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to(documents_path)
       end
     end
 

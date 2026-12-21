@@ -18,9 +18,9 @@ RSpec.describe "Sessions", type: :request do
     let(:invalid_params) { { email: user.email, password: "wrongpassword" } }
 
     context "when credentials are valid" do
-      it "redirects to conversations" do
+      it "redirects to documents" do
         post session_path, params: valid_params
-        expect(response).to redirect_to(conversations_path)
+        expect(response).to redirect_to(documents_path)
       end
 
       it "sets session user_id" do
