@@ -49,7 +49,7 @@
       <div class="pt-2 pb-1 flex justify-center cursor-grab active:cursor-grabbing select-none md:hidden" data-citation-handle>
         <div class="w-9 h-1 rounded-full bg-gray-300"></div>
       </div>
-      <%= turbo_frame_tag CitationsHelper::CITATION_FRAME_ID,
+      <%= turbo_frame_tag MessageContentRenderer::CITATION_FRAME_ID,
             data: { citation_popover_target: "frame", action: "turbo:frame-load->citation-popover#onFrameLoad" } %>
     </div>
   </div>
