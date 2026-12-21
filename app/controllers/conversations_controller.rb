@@ -29,10 +29,22 @@ class ConversationsController < ApplicationController
 
   def destroy
     @conversation.destroy!
-    redirect_to documents_path, status: :see_other
+    if viewing_deleted_conversation?
+      redirect_to documents_path, status: :see_other
+    else
+      redirect_back_or_to documents_path, status: :see_other
+    end
   end
 
   private
+
+  def viewing_deleted_conversation?
+    return false if request.referer.blank?
+
+    URI.parse(request.referer).path.chomp("/") == conversation_path(@conversation)
+  rescue URI::InvalidURIError
+    false
+  end
 
   def set_conversation
     @conversation = current_user.conversations.find(params[:id])

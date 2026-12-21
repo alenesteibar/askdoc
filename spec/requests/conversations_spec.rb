@@ -179,10 +179,43 @@ RSpec.describe "Conversations", type: :request do
         }.to change { user.conversations.count }.by(-1)
       end
 
-      it "redirects to documents" do
+      it "redirects to documents when no referer is present" do
         delete conversation_path(conversation)
         expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to(documents_path)
+      end
+
+      context "when deleting from the conversation's own page" do
+        let(:headers) { { "HTTP_REFERER" => conversation_url(conversation) } }
+
+        it "redirects to documents" do
+          delete conversation_path(conversation), headers: headers
+          expect(response).to have_http_status(:see_other)
+          expect(response).to redirect_to(documents_path)
+        end
+      end
+
+      context "when deleting from another conversation's page" do
+        let(:another_conversation) { create(:conversation, user: user) }
+        let(:referer) { conversation_url(another_conversation) }
+        let(:headers) { { "HTTP_REFERER" => referer } }
+
+        it "stays on the other conversation" do
+          delete conversation_path(conversation), headers: headers
+          expect(response).to have_http_status(:see_other)
+          expect(response).to redirect_to(referer)
+        end
+      end
+
+      context "when deleting from another page" do
+        let(:referer) { documents_url(query: "policy") }
+        let(:headers) { { "HTTP_REFERER" => referer } }
+
+        it "stays on that page" do
+          delete conversation_path(conversation), headers: headers
+          expect(response).to have_http_status(:see_other)
+          expect(response).to redirect_to(referer)
+        end
       end
     end
 
