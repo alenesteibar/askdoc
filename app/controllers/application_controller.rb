@@ -19,6 +19,7 @@ class ApplicationController < ActionController::Base
 
   def load_conversations
     @conversations = current_user.conversations.order(updated_at: :desc).limit(30)
+    @documents_count = current_user.documents.count
   end
 
   def render_not_found
