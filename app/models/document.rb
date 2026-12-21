@@ -4,6 +4,16 @@ class Document < ApplicationRecord
   SUPPORTED_CONTENT_TYPES = %w[application/pdf].freeze
   MAX_PAGES = 100
   FAILURE_REASONS = { no_text: "no_text", processing_error: "processing_error" }.freeze
+  FAILURE_TEXTS = {
+    FAILURE_REASONS[:no_text] => "No text could be extracted. Scanned PDFs require OCR, which is not supported.",
+    FAILURE_REASONS[:processing_error] => "Something went wrong while processing. Please try re-uploading."
+  }.freeze
+  FAILURE_SHORT_TEXTS = {
+    FAILURE_REASONS[:no_text] => "No text found",
+    FAILURE_REASONS[:processing_error] => "Processing error"
+  }.freeze
+  DEFAULT_FAILURE_TEXT = "Processing failed. Please try re-uploading."
+  DEFAULT_FAILURE_SHORT_TEXT = "Failed"
   KEY_POINT_LABEL_PATTERN = /\A([^:.!?]{1,60}:)\s+(.+)\z/m
   KeyPoint = Data.define(:label, :body)
 
@@ -32,6 +42,14 @@ class Document < ApplicationRecord
     return unless file.attached?
 
     ProcessDocumentJob.perform_later(id, file.blob.id)
+  end
+
+  def failure_text
+    FAILURE_TEXTS.fetch(failure_reason, DEFAULT_FAILURE_TEXT)
+  end
+
+  def failure_short_text
+    FAILURE_SHORT_TEXTS.fetch(failure_reason, DEFAULT_FAILURE_SHORT_TEXT)
   end
 
   def parsed_key_points

@@ -4,6 +4,11 @@ class Message < ApplicationRecord
   ROLES = %w[user assistant].freeze
   DAILY_QUESTION_LIMIT = 50
   FAILURE_REASONS = { timeout: "timeout", llm_error: "llm_error" }.freeze
+  FAILURE_TEXTS = {
+    FAILURE_REASONS[:timeout] => "The answer took too long. Please try asking again.",
+    FAILURE_REASONS[:llm_error] => "Something went wrong. Please try again."
+  }.freeze
+  DEFAULT_FAILURE_TEXT = "Something went wrong."
 
   belongs_to :conversation
   has_many :message_citations, dependent: :destroy
@@ -18,6 +23,10 @@ class Message < ApplicationRecord
 
   def mark_failed!(reason)
     update!(status: :failed, failure_reason: FAILURE_REASONS.fetch(reason))
+  end
+
+  def failure_text
+    FAILURE_TEXTS.fetch(failure_reason, DEFAULT_FAILURE_TEXT)
   end
 
   def cite!(citations)

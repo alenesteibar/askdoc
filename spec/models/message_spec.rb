@@ -212,6 +212,35 @@ RSpec.describe Message, type: :model do
     end
   end
 
+  describe "#failure_text" do
+    subject(:text) { build(:message, :failed, failure_reason: failure_reason).failure_text }
+
+    let(:failure_reason) { "timeout" }
+    let(:expected_timeout) { "The answer took too long. Please try asking again." }
+    let(:expected_llm_error) { "Something went wrong. Please try again." }
+    let(:expected_default) { "Something went wrong." }
+
+    it { is_expected.to eq(expected_timeout) }
+
+    context "when failure_reason is llm_error" do
+      let(:failure_reason) { "llm_error" }
+
+      it { is_expected.to eq(expected_llm_error) }
+    end
+
+    context "when failure_reason is nil" do
+      let(:failure_reason) { nil }
+
+      it { is_expected.to eq(expected_default) }
+    end
+
+    context "when failure_reason is an unrecognized value" do
+      let(:failure_reason) { "unknown" }
+
+      it { is_expected.to eq(expected_default) }
+    end
+  end
+
   describe "#cite!" do
     subject(:message) { create(:message) }
 
