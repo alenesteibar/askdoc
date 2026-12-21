@@ -55,7 +55,7 @@ export default class extends Controller {
     if (!this.hasTitleInputTarget) return
 
     this.titleInputTarget.classList.remove("border-rose-300", "focus:ring-rose-200")
-    this.titleInputTarget.classList.add("border-gray-200", "focus:ring-indigo-500")
+    this.titleInputTarget.classList.add("border-brand-line", "focus:border-brand-blue", "focus:ring-brand-blue/20")
     this.titleInputTarget.setAttribute("aria-invalid", "false")
     if (this.hasTitleErrorIconTarget) this.titleErrorIconTarget.classList.add("hidden")
     if (this.hasTitleErrorTextTarget) this.titleErrorTextTarget.classList.add("hidden")
@@ -159,7 +159,7 @@ export default class extends Controller {
   }
 
   showTitleError(message) {
-    this.titleInputTarget.classList.remove("border-gray-200", "focus:ring-indigo-500")
+    this.titleInputTarget.classList.remove("border-brand-line", "focus:border-brand-blue", "focus:ring-brand-blue/20")
     this.titleInputTarget.classList.add("border-rose-300", "focus:ring-rose-200")
     this.titleInputTarget.setAttribute("aria-invalid", "true")
     if (this.hasTitleErrorIconTarget) this.titleErrorIconTarget.classList.remove("hidden")

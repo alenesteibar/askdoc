@@ -24,7 +24,7 @@ const RUBBER_BAND_Y = 0.15
 const BACKDROP_FADE_DISTANCE = 240
 const BACKDROP_MAX_DIM = 0.85
 const ACTIVE_CLASS = "is-active"
-const ACTIVE_DOT_CLASSES = ["bg-indigo-600", "text-white"]
+const ACTIVE_DOT_CLASSES = ["bg-brand-blue", "text-white"]
 const INACTIVE_DOT_CLASSES = ["text-gray-500", "hover:bg-gray-200/70"]
 
 export default class extends Controller {

@@ -1,11 +1,11 @@
 <%= link_to document_path(document),
     id: dom_id(document, :card),
     data: { turbo_frame: "document_modal" },
-    class: "group bg-white rounded-xl border #{document.failed? ? 'border-red-200/80 hover:border-red-300 shadow-xs hover:shadow-md' : 'border-slate-300/75 hover:border-indigo-400 hover:-translate-y-0.5 shadow-xs hover:shadow-lg hover:shadow-indigo-950/5'} transition-all p-5 flex flex-col justify-between" do %>
+    class: "group bg-white rounded-xl border #{document.failed? ? 'border-red-200/80 hover:border-red-300 shadow-xs hover:shadow-md' : 'border-brand-line hover:border-brand-border-strong hover:-translate-y-0.5 shadow-xs hover:shadow-lg hover:shadow-brand-blue/10'} transition-all p-5 flex flex-col justify-between" do %>
   <div>
     <div class="flex items-center justify-between gap-2 mb-3">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="h-7 w-7 rounded-lg <%= document.failed? ? 'bg-red-50 text-red-500' : 'bg-indigo-50 text-indigo-600' %> flex items-center justify-center transition shrink-0">
+        <span class="h-7 w-7 rounded-lg <%= document.failed? ? 'bg-red-50 text-red-500' : 'bg-brand-pale text-brand-blue' %> flex items-center justify-center transition shrink-0">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
@@ -25,18 +25,18 @@
       </div>
     </div>
 
-    <h2 id="<%= dom_id(document, :card_title) %>" data-document-title class="text-[15px] font-semibold text-gray-900 group-hover:text-indigo-600 transition tracking-tight line-clamp-2">
+    <h2 id="<%= dom_id(document, :card_title) %>" data-document-title class="text-[15px] font-semibold text-brand-navy group-hover:text-brand-blue transition tracking-tight line-clamp-2">
       <%= document.title %>
     </h2>
 
     <% if document.best_chunk %>
-      <p class="mt-3 pl-3 border-l-2 border-indigo-400 text-xs text-gray-700 leading-relaxed line-clamp-3">
+      <p class="mt-3 pl-3 border-l-2 border-brand-accent text-xs text-gray-700 leading-relaxed line-clamp-3">
         <%= document.best_chunk.content.truncate(180) %>
       </p>
     <% elsif document.failed? %>
       <p class="mt-2.5 text-xs text-red-600"><%= document_failure_short_text(document) %></p>
     <% elsif document.processing? %>
-      <p class="mt-3 flex items-center gap-2 text-xs text-blue-600">
+      <p class="mt-3 flex items-center gap-2 text-xs text-brand-blue">
         <svg class="h-3.5 w-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
@@ -50,7 +50,7 @@
     <% end %>
   </div>
 
-  <div class="mt-5 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400">
+  <div class="mt-5 pt-3 border-t border-brand-line/70 flex items-center justify-between text-[11px] text-brand-muted-light">
     <span>
       <%= "#{time_ago_in_words(document.created_at)} ago" %><% if document.file.attached? %> · <%= number_to_human_size(document.file.blob.byte_size) %><% end %>
     </span>

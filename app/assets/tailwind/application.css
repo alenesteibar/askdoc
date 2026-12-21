@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
+@theme {
+  --color-brand-navy: #0A1A4F;
+  --color-brand-blue: #1E4FFF;
+  --color-brand-blue-hover: #1641E0;
+  --color-brand-accent: #5C85FF;
+  --color-brand-muted: #4A5A86;
+  --color-brand-muted-light: #6B7CA6;
+  --color-brand-pale: #EEF3FC;
+  --color-brand-pale-hover: #E0EBFF;
+  --color-brand-line: #DCE6FA;
+  --color-brand-border-strong: #8FB4FF;
+  --color-brand-surface: #F3F5FA;
+}
+
 @layer utilities {
   .font-brand { font-family: "Bricolage Grotesque", system-ui, sans-serif; }
   .font-sidebar { font-family: "Hanken Grotesk", system-ui, sans-serif; }
@@ -18,7 +32,7 @@
   .markdown pre { background-color: rgb(243 244 246); padding: 0.75rem 1rem; border-radius: 0.375rem; overflow-x: auto; margin-bottom: 0.5rem; }
   .markdown pre code { background-color: transparent; padding: 0; }
   .markdown blockquote { border-left: 3px solid rgb(229 231 235); padding-left: 0.75rem; color: rgb(107 114 128); margin-bottom: 0.5rem; }
-  .markdown a { color: rgb(79 70 229); text-decoration: underline; }
+  .markdown a { color: var(--color-brand-blue); text-decoration: underline; }
   .markdown del { text-decoration: line-through; }
   .markdown table { width: 100%; border-collapse: collapse; margin-bottom: 0.5rem; font-size: 0.875em; }
   .markdown th { text-align: left; font-weight: 600; padding: 0.375rem 0.5rem; border-bottom: 2px solid rgb(229 231 235); }
@@ -38,26 +52,26 @@
     border-radius: 9999px;
     vertical-align: 1px;
     text-decoration: none;
-    background-color: rgb(238 242 255);
-    color: rgb(79 70 229);
+    background-color: var(--color-brand-pale);
+    color: var(--color-brand-blue);
     transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
   }
   .markdown a.citation-pill:hover {
-    background-color: rgb(224 231 255);
-    color: rgb(55 48 163);
+    background-color: var(--color-brand-pale-hover);
+    color: var(--color-brand-blue-hover);
   }
   .markdown a.citation-pill.is-active {
-    background-color: rgb(79 70 229);
+    background-color: var(--color-brand-blue);
     color: rgb(255 255 255);
-    box-shadow: 0 0 0 2px rgb(199 210 254);
+    box-shadow: 0 0 0 2px var(--color-brand-line);
   }
 
   .citation-source-group.is-active {
-    border-color: rgb(165 180 252);
-    background-color: rgb(238 242 255);
+    border-color: var(--color-brand-border-strong);
+    background-color: var(--color-brand-pale);
   }
   .citation-source-num.is-active {
-    background-color: rgb(79 70 229);
+    background-color: var(--color-brand-blue);
     color: rgb(255 255 255);
   }
 
@@ -91,7 +105,7 @@
     height: 0;
     border-top: 9px solid transparent;
     border-bottom: 9px solid transparent;
-    border-right: 10px solid rgb(199 210 254);
+    border-right: 10px solid var(--color-brand-line);
   }
   .citation-popover-tail::after {
     content: "";
@@ -104,14 +118,14 @@
   }
 
   .dropzone-active {
-    border-color: rgb(79 70 229);
-    background-color: rgb(238 242 255 / 0.65);
+    border-color: var(--color-brand-blue);
+    background-color: color-mix(in srgb, var(--color-brand-pale) 85%, transparent);
     transform: scale(1.01);
-    box-shadow: 0 0 0 4px rgb(99 102 241 / 0.12);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-blue) 14%, transparent);
   }
   .dropzone-active .dz-icon {
     transform: translateY(-3px) scale(1.08);
-    background-color: rgb(79 70 229);
+    background-color: var(--color-brand-blue);
     color: rgb(255 255 255);
   }
   .animate-sheet-in {

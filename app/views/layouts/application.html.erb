@@ -3,7 +3,7 @@
   <head>
     <title><%= content_for(:title) || "AskDoc" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="theme-color" content="#1E4FFF">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="AskDoc">
     <meta name="mobile-web-app-capable" content="yes">
@@ -29,7 +29,7 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="bg-gray-50 min-h-screen flex" data-controller="sidebar" data-action="turbo:visit->sidebar#close">
+  <body class="font-sidebar bg-brand-surface min-h-screen flex" data-controller="sidebar" data-action="turbo:visit->sidebar#close">
     <% unless content_for?(:suppress_layout_nav) %>
       <% if logged_in? %>
         <div data-sidebar-target="backdrop" class="hidden fixed inset-0 bg-[#0A1A4F]/40 backdrop-blur-[1.5px] z-20 md:hidden" data-action="click->sidebar#close"></div>
@@ -68,7 +68,7 @@
     <%= turbo_frame_tag "document_modal" if logged_in? %>
 
     <dialog id="turbo-confirm"
-            class="turbo-confirm-dialog m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-0 shadow-2xl border border-slate-200/90 backdrop:bg-slate-900/30 backdrop:backdrop-blur-[2px]">
+            class="turbo-confirm-dialog m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-0 shadow-2xl border border-brand-line backdrop:bg-brand-navy/35 backdrop:backdrop-blur-[2px]">
       <form method="dialog">
         <div class="p-6">
           <div class="h-10 w-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mb-4">

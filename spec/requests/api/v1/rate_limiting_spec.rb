@@ -3,6 +3,11 @@
 require "rails_helper"
 
 RSpec.describe "Api rate limiting", type: :request do
+  # freeze_time ensures all requests fall in the same Rack::Attack time bucket
+  # (bucket = Time.now.to_i / period); without it a CI minute-boundary causes
+  # the counter to reset mid-test and the throttle never fires.
+  around { |example| freeze_time { example.run } }
+
   before do
     Rack::Attack.enabled = true
     Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
@@ -29,11 +34,6 @@ RSpec.describe "Api rate limiting", type: :request do
     end
 
     context "when over the limit" do
-      # freeze_time ensures all requests fall in the same Rack::Attack time bucket
-      # (bucket = Time.now.to_i / period); without it a CI minute-boundary causes
-      # the counter to reset mid-test and the throttle never fires.
-      around { |example| freeze_time { example.run } }
-
       before do
         5.times do
           post api_v1_auth_token_path,
