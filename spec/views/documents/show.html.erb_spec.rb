@@ -52,6 +52,19 @@ RSpec.describe "documents/show.html.erb", type: :view do
       expect(parsed_html.css("ul li").map { |li| li.text.strip }).to eq(expected_points)
     end
 
+    context "when key points include a label prefix" do
+      let(:document) do
+        build_stubbed(:document, :summarized, status: :processed, key_points: [ "Current occupants: Alice and Bob." ])
+      end
+      let(:expected_bold_label) { "Current occupants:" }
+      let(:expected_point_text) { "Current occupants: Alice and Bob." }
+
+      it "renders the label inside a strong tag" do
+        expect(parsed_html.at_css("ul li strong")&.text).to eq(expected_bold_label)
+        expect(parsed_html.at_css("ul li").text.strip).to eq(expected_point_text)
+      end
+    end
+
     it "renders the capitalized document type" do
       expect(parsed_html.text).to include(document.document_type.capitalize)
     end

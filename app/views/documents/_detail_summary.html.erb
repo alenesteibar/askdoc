@@ -32,10 +32,10 @@
   <div>
     <h2 class="text-[10.5px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Key points</h2>
     <ul class="space-y-2">
-      <% document.key_points.each do |point| %>
+      <% document.parsed_key_points.each do |point| %>
         <li class="relative pl-4 text-[13px] text-gray-700 leading-relaxed">
           <span class="absolute left-0 top-2 h-1.5 w-1.5 rounded-full bg-brand-accent" aria-hidden="true"></span>
-          <%= point %>
+          <% if point.label %><strong class="font-semibold text-gray-900"><%= point.label %></strong> <% end %><%= point.body %>
         </li>
       <% end %>
     </ul>

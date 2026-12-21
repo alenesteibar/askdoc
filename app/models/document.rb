@@ -4,6 +4,8 @@ class Document < ApplicationRecord
   SUPPORTED_CONTENT_TYPES = %w[application/pdf].freeze
   MAX_PAGES = 100
   FAILURE_REASONS = { no_text: "no_text", processing_error: "processing_error" }.freeze
+  KEY_POINT_LABEL_PATTERN = /\A([^:.!?]{1,60}:)\s+(.+)\z/m
+  KeyPoint = Data.define(:label, :body)
 
   belongs_to :user
   has_one_attached :file
@@ -32,6 +34,10 @@ class Document < ApplicationRecord
     ProcessDocumentJob.perform_later(id, file.blob.id)
   end
 
+  def parsed_key_points
+    key_points.map { |point| parse_key_point(point) }
+  end
+
   private
 
   def reset_processing_state_on_file_change
@@ -46,6 +52,13 @@ class Document < ApplicationRecord
     self.key_points = []
     self.entities = []
     self.document_type = nil
+  end
+
+  def parse_key_point(point)
+    match = point.to_s.match(KEY_POINT_LABEL_PATTERN)
+    return KeyPoint.new(label: nil, body: point) unless match
+
+    KeyPoint.new(label: match[1], body: match[2])
   end
 
   def clear_failure_reason_on_non_failure
