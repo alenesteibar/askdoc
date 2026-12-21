@@ -7,7 +7,7 @@
         <line x1="12" y1="8" x2="12" y2="12" />
         <line x1="12" y1="16" x2="12.01" y2="16" />
       </svg>
-      <span><%= document_failure_text(document) %></span>
+      <span><%= document.failure_text %></span>
     </div>
   <% elsif document.summary.present? %>
     <p class="text-[13.5px] text-gray-700 leading-relaxed"><%= document.summary %></p>
