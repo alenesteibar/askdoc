@@ -12,8 +12,8 @@
   <% elsif document.summary.present? %>
     <p class="text-[13.5px] text-gray-700 leading-relaxed"><%= document.summary %></p>
   <% elsif document.processing? %>
-    <div class="bg-blue-50 border border-blue-100 text-blue-800 rounded-lg p-3 text-xs sm:text-[13px] flex items-center gap-2.5">
-      <svg class="h-3.5 w-3.5 animate-spin shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <div class="bg-brand-pale border border-brand-line text-brand-navy rounded-lg p-3 text-xs sm:text-[13px] flex items-center gap-2.5">
+      <svg class="h-3.5 w-3.5 animate-spin shrink-0 text-brand-blue" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
       </svg>
@@ -34,7 +34,7 @@
     <ul class="space-y-2">
       <% document.key_points.each do |point| %>
         <li class="relative pl-4 text-[13px] text-gray-700 leading-relaxed">
-          <span class="absolute left-0 top-2 h-1.5 w-1.5 rounded-full bg-indigo-400" aria-hidden="true"></span>
+          <span class="absolute left-0 top-2 h-1.5 w-1.5 rounded-full bg-brand-accent" aria-hidden="true"></span>
           <%= point %>
         </li>
       <% end %>

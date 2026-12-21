@@ -63,9 +63,9 @@
       aria-label="<%= editing ? 'Upload a new PDF file to replace the current one' : 'Upload PDF file' %>"
       data-document-upload-target="emptyZone"
       data-action="click->document-upload#openPicker keydown->document-upload#keydown dragenter->document-upload#dragEnter dragover->document-upload#dragOver dragleave->document-upload#dragLeave drop->document-upload#drop"
-      class="<%= 'hidden ' if file_error.present? %>bg-white rounded-3xl border border-gray-200 hover:border-indigo-300 min-h-[196px] sm:min-h-[240px] flex flex-col items-center justify-center px-6 py-7 sm:py-8 text-center transition-all duration-200 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+      class="<%= 'hidden ' if file_error.present? %>bg-white rounded-3xl border border-brand-line hover:border-brand-border-strong min-h-[196px] sm:min-h-[240px] flex flex-col items-center justify-center px-6 py-7 sm:py-8 text-center transition-all duration-200 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2"
     >
-      <div class="dz-icon w-10 h-10 sm:w-11 sm:h-11 mx-auto rounded-full bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 flex items-center justify-center mb-3 transition-all duration-200">
+      <div class="dz-icon w-10 h-10 sm:w-11 sm:h-11 mx-auto rounded-full bg-brand-pale text-brand-blue group-hover:bg-brand-pale-hover flex items-center justify-center mb-3 transition-all duration-200">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
         </svg>
@@ -80,11 +80,11 @@
     <%# Selected PDF state (matches empty dropzone height for zero layout shift) %>
     <div
       data-document-upload-target="selectedZone"
-      class="hidden bg-white rounded-3xl border border-indigo-200 min-h-[196px] sm:min-h-[240px] flex flex-col items-center justify-center px-6 py-7 sm:py-8 text-center"
+      class="hidden bg-white rounded-3xl border border-brand-line min-h-[196px] sm:min-h-[240px] flex flex-col items-center justify-center px-6 py-7 sm:py-8 text-center"
     >
-      <div data-document-upload-target="sheet" class="relative w-12 h-14 sm:w-14 sm:h-[72px] rounded-xl bg-indigo-50 border border-indigo-200 flex flex-col items-center justify-center mb-3.5">
-        <span class="font-mono text-xs font-bold text-indigo-700">PDF</span>
-        <span data-document-upload-target="fileSize" class="font-mono text-[10px] text-indigo-500 mt-0.5"></span>
+      <div data-document-upload-target="sheet" class="relative w-12 h-14 sm:w-14 sm:h-[72px] rounded-xl bg-brand-pale border border-brand-line flex flex-col items-center justify-center mb-3.5">
+        <span class="font-mono text-xs font-bold text-brand-blue">PDF</span>
+        <span data-document-upload-target="fileSize" class="font-mono text-[10px] text-brand-muted mt-0.5"></span>
         <span data-document-upload-target="check" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-white">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" />
@@ -136,7 +136,7 @@
             title_suggestion_target: "title",
             action: "input->document-upload#clearTitleError"
           },
-          class: "w-full rounded-full border #{title_error.present? ? 'border-rose-300 focus:ring-rose-200' : 'border-gray-200 focus:ring-indigo-500'} bg-white pl-5 pr-10 py-3 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:border-transparent transition" %>
+          class: "w-full rounded-full border #{title_error.present? ? 'border-rose-300 focus:ring-rose-200' : 'border-brand-line focus:border-brand-blue focus:ring-brand-blue/20'} bg-white pl-5 pr-10 py-3 text-base sm:text-sm text-brand-navy placeholder:text-brand-muted-light disabled:bg-gray-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 transition" %>
       <span data-document-upload-target="titleErrorIcon" class="<%= 'hidden ' unless title_error.present? %>absolute right-3.5 top-1/2 -translate-y-1/2 text-rose-500 pointer-events-none" aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
           <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
@@ -151,6 +151,6 @@
         class: "w-full sm:w-auto text-center px-5 py-2.5 rounded-full text-sm font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-200/60 transition" %>
     <%= f.submit editing ? "Save changes" : "Upload document",
         data: { turbo_submits_with: editing ? "Saving…" : "Uploading…" },
-        class: "w-full sm:w-auto px-7 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-xs transition cursor-pointer" %>
+        class: "w-full sm:w-auto px-7 py-2.5 rounded-full bg-brand-blue hover:bg-brand-blue-hover text-white text-sm font-semibold shadow-[0_8px_18px_-10px_rgba(30,79,255,0.75)] transition cursor-pointer" %>
   </div>
 <% end %>

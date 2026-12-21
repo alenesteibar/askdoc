@@ -2,8 +2,8 @@
 
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
   <div class="flex items-center justify-between mb-8">
-    <h1 class="text-2xl font-bold text-gray-900">Users</h1>
-    <%= link_to "New user", new_user_path, class: "bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700" %>
+    <h1 class="font-brand text-2xl font-bold text-brand-navy">Users</h1>
+    <%= link_to "New user", new_user_path, class: "bg-brand-blue text-white px-4 py-2 rounded-full text-sm font-semibold hover:bg-brand-blue-hover shadow-[0_8px_18px_-10px_rgba(30,79,255,0.75)] transition" %>
   </div>
 
   <% if @users.empty? %>
@@ -12,7 +12,7 @@
       <p class="text-sm mt-1">Create the first one to get started.</p>
     </div>
   <% else %>
-    <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+    <div class="bg-white rounded-xl border border-brand-line shadow-sm overflow-hidden">
       <table class="w-full text-sm">
         <thead>
           <tr class="border-b border-gray-100 bg-gray-50">
@@ -28,7 +28,7 @@
               <td class="px-6 py-4 text-gray-500"><%= user.email %></td>
               <td class="px-6 py-4 text-right">
                 <div class="flex justify-end items-center gap-3">
-                  <%= link_to "View", user, class: "text-indigo-600 hover:text-indigo-800 font-medium" %>
+                  <%= link_to "View", user, class: "text-brand-blue hover:text-brand-blue-hover font-medium" %>
                   <%= link_to "Edit", edit_user_path(user), class: "text-gray-500 hover:text-gray-700 font-medium" %>
                   <%= button_to "Delete", user, method: :delete,
                       data: { turbo_confirm: "Delete #{user.name}?" },
