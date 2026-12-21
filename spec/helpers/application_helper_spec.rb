@@ -33,4 +33,35 @@ RSpec.describe ApplicationHelper, type: :helper do
       end
     end
   end
+
+  describe "#render_inline_markdown" do
+    subject(:rendered) { helper.render_inline_markdown(text) }
+
+    context "when the text contains bold and italic markdown" do
+      let(:text) { "**Current occupants:** Alice and *Bob*." }
+      let(:expected_html) { "<strong>Current occupants:</strong> Alice and <em>Bob</em>." }
+
+      it "renders inline tags without wrapping paragraphs" do
+        expect(rendered).to eq(expected_html)
+      end
+    end
+
+    context "when the text contains block elements or unsafe HTML" do
+      let(:text) { "<script>alert(1)</script>## Heading **bold**" }
+      let(:expected_html) { "Heading <strong>bold</strong>" }
+
+      it "strips unsafe and block-level tags" do
+        expect(rendered).not_to include("<script>", "<h2>", "<p>")
+        expect(rendered).to include("<strong>bold</strong>")
+      end
+    end
+
+    context "when the text is plain text" do
+      let(:text) { "Plain key point." }
+
+      it "returns the plain text unchanged" do
+        expect(rendered).to eq(text)
+      end
+    end
+  end
 end

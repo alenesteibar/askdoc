@@ -27,6 +27,8 @@ class DocumentSummarizer
     Return these fields:
     - summary: an overview of 1-2 sentences.
     - key_points: 3 to 5 concise points covering the main topics or sections.
+      Start each point with a short bold label followed by a colon using
+      Markdown (for example, "**Current occupants:** Alice, Bob, and Carol.").
     - document_type: a short label for the kind of document (for example
       contract, technical manual, quarterly report).
     - entities: the exact names of key organizations, products, projects,

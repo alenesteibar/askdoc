@@ -54,6 +54,10 @@ RSpec.describe DocumentSummarizer do
       expect(chat).to have_received(:with_instructions).with(a_string_including("language of the document"))
     end
 
+    it "asks for bold labels on key points" do
+      expect(chat).to have_received(:with_instructions).with(a_string_including("short bold label"))
+    end
+
     it "no longer forces English" do
       expect(chat).not_to have_received(:with_instructions).with(a_string_including("in English"))
     end
