@@ -433,6 +433,64 @@ RSpec.describe Document, type: :model do
     end
   end
 
+  describe "#failure_text" do
+    subject(:text) { build(:document, status: "failed", failure_reason: failure_reason).failure_text }
+
+    let(:failure_reason) { "no_text" }
+    let(:expected_no_text) { "No text could be extracted. Scanned PDFs require OCR, which is not supported." }
+    let(:expected_processing_error) { "Something went wrong while processing. Please try re-uploading." }
+    let(:expected_default) { "Processing failed. Please try re-uploading." }
+
+    it { is_expected.to eq(expected_no_text) }
+
+    context "when failure_reason is processing_error" do
+      let(:failure_reason) { "processing_error" }
+
+      it { is_expected.to eq(expected_processing_error) }
+    end
+
+    context "when failure_reason is nil" do
+      let(:failure_reason) { nil }
+
+      it { is_expected.to eq(expected_default) }
+    end
+
+    context "when failure_reason is an unrecognized value" do
+      let(:failure_reason) { "unknown" }
+
+      it { is_expected.to eq(expected_default) }
+    end
+  end
+
+  describe "#failure_short_text" do
+    subject(:text) { build(:document, status: "failed", failure_reason: failure_reason).failure_short_text }
+
+    let(:failure_reason) { "no_text" }
+    let(:expected_no_text) { "No text found" }
+    let(:expected_processing_error) { "Processing error" }
+    let(:expected_default) { "Failed" }
+
+    it { is_expected.to eq(expected_no_text) }
+
+    context "when failure_reason is processing_error" do
+      let(:failure_reason) { "processing_error" }
+
+      it { is_expected.to eq(expected_processing_error) }
+    end
+
+    context "when failure_reason is nil" do
+      let(:failure_reason) { nil }
+
+      it { is_expected.to eq(expected_default) }
+    end
+
+    context "when failure_reason is an unrecognized value" do
+      let(:failure_reason) { "unknown" }
+
+      it { is_expected.to eq(expected_default) }
+    end
+  end
+
   describe "#parsed_key_points" do
     subject(:parsed_key_points) { document.parsed_key_points }
 
