@@ -53,7 +53,7 @@
       </div>
     <% else %>
       <div class="space-y-0.5">
-        <% grouped_conversations(@conversations).each_with_index do |(group_label, conversations), group_index| %>
+        <% ConversationGrouper.new(@conversations).call.each_with_index do |(group_label, conversations), group_index| %>
           <div class="text-[11px] font-bold uppercase tracking-[0.08em] text-[#6B7CA6] px-2.5 pb-1.5 <%= group_index.zero? ? 'pt-0.5' : 'pt-3' %>">
             <%= group_label %>
           </div>
