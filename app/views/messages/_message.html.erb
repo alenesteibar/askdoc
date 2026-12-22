@@ -12,7 +12,7 @@
       <span class="text-red-500"><%= message.failure_text %></span>
     <% else %>
       <% citations = message.message_citations.with_document %>
-      <div class="markdown"><%= render_message_content(message.content, citations) %></div>
+      <div class="markdown"><%= MessageContentRenderer.new(message.content, citations).call %></div>
       <% if citations.any? %>
         <div class="mt-3 pt-3 border-t border-brand-line/70">
           <p class="text-xs font-medium text-brand-muted-light mb-2">Sources</p>
@@ -25,7 +25,7 @@
                     <%= link_to citation.position,
                           message_citation_path(citation),
                           data: {
-                            turbo_frame: CitationsHelper::CITATION_FRAME_ID,
+                            turbo_frame: MessageContentRenderer::CITATION_FRAME_ID,
                             citation_id: citation.id,
                             action: "click->citation-popover#open"
                           },
