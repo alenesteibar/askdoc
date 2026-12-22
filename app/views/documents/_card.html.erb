@@ -13,16 +13,11 @@
         <span class="text-xs font-medium text-gray-500 truncate"><%= document.document_type.presence&.capitalize || "PDF" %></span>
       </div>
 
-      <div class="shrink-0">
-        <% if document.processed? %>
-          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium text-emerald-700 bg-emerald-50">
-            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-            Ready
-          </span>
-        <% else %>
+      <% unless document.processed? %>
+        <div class="shrink-0">
           <%= render "documents/status_badge", status: document.status %>
-        <% end %>
-      </div>
+        </div>
+      <% end %>
     </div>
 
     <h2 id="<%= dom_id(document, :card_title) %>" data-document-title class="text-[15px] font-semibold text-brand-navy group-hover:text-brand-blue transition tracking-tight line-clamp-2">
