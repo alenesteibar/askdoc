@@ -26,6 +26,23 @@ RSpec.describe "message_citations/show.html.erb", type: :view do
       expect(header_link.text.strip).to eq(document.title)
       expect(parsed_html.css("[data-citation-nav-dot]")).to be_empty
     end
+
+    it "omits the page link when page_number is nil" do
+      expect(parsed_html.at_css("a[href^='#{file_document_path(document)}']")).to be_nil
+    end
+
+    context "when the chunk has a page number" do
+      let(:first_chunk) { create(:document_chunk, document: document, position: 0, content: "# Season Report", page_number: 12) }
+      let(:expected_href) { file_document_path(document, anchor: "page=12") }
+      let(:expected_label) { "View on page 12" }
+
+      it "renders a link to open the PDF at that page in a new tab" do
+        page_link = parsed_html.at_css("a[href='#{expected_href}']")
+        expect(page_link).to be_present
+        expect(page_link["target"]).to eq("_blank")
+        expect(page_link.text.strip).to eq(expected_label)
+      end
+    end
   end
 
   context "when there are multiple citations" do

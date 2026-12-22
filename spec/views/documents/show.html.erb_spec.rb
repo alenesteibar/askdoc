@@ -20,6 +20,12 @@ RSpec.describe "documents/show.html.erb", type: :view do
     expect(parsed_html.at_css("turbo-frame#document_modal [role='dialog']")).to be_present
   end
 
+  it "renders an Open PDF link pointing to the inline file endpoint" do
+    pdf_link = parsed_html.at_css("a[href='#{file_document_path(document)}']")
+    expect(pdf_link).to be_present
+    expect(pdf_link["target"]).to eq("_blank")
+  end
+
   describe "scroll containment" do
     it "prevents overscroll chaining on the dialog and touch scrolling on the scrim" do
       expect(parsed_html.at_css("[role='dialog'].overscroll-none")).to be_present

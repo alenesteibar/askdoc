@@ -35,6 +35,20 @@
             <div class="citation-scroll-area max-h-60 overflow-y-auto px-3.5 py-2.5" data-citation-scroll>
               <div class="markdown border-l-2 border-brand-accent pl-2.5 text-xs text-gray-700 leading-relaxed"><%= MarkdownRenderer.new(citation.document_chunk.content).call %></div>
             </div>
+
+            <% if document.file.attached? && citation.document_chunk.page_number.present? %>
+              <div class="px-3.5 py-1.5 border-t border-brand-line/70 flex items-center justify-end bg-white">
+                <%= link_to file_document_path(document, anchor: "page=#{citation.document_chunk.page_number}"),
+                      target: "_blank",
+                      rel: "noopener",
+                      class: "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11.5px] font-semibold text-brand-blue hover:bg-brand-pale hover:text-brand-blue-hover transition" do %>
+                  <span>View on page <%= citation.document_chunk.page_number %></span>
+                  <svg class="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
+                  </svg>
+                <% end %>
+              </div>
+            <% end %>
           </div>
         <% end %>
       </div>
