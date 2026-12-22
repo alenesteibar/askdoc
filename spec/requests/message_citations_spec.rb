@@ -20,6 +20,15 @@ RSpec.describe "MessageCitations", type: :request do
         get message_citation_path(citation)
         expect(response).to have_http_status(:ok)
       end
+
+      context "when the chunk has a page number" do
+        let(:chunk) { create(:document_chunk, document: document, page_number: 5) }
+
+        it "returns ok" do
+          get message_citation_path(citation)
+          expect(response).to have_http_status(:ok)
+        end
+      end
     end
 
     context "when the citation belongs to another user" do

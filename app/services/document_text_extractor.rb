@@ -6,11 +6,13 @@ class DocumentTextExtractor
   PDF_MIME_TYPE = "application/pdf"
   DEFAULT_FILENAME = "document.pdf"
   CODE_FENCE_PATTERN = /\A```(?:markdown|md)?\s*\n(.*?)\n```\s*\z/m
+  PAGE_MARKER_PATTERN = /<!--\s*page:\s*(\d+)\s*-->/i
 
   EXTRACTION_PROMPT = <<~PROMPT.strip
     Convert the attached PDF pages into clean, faithful Markdown.
     Follow these rules strictly:
     - Preserve all meaningful text faithfully. Do not summarize, omit content, or add commentary.
+    - At the start of each PDF page (starting at 1 for the first page of the attached PDF), output a marker on its own line: <!-- page:N -->.
     - Use Markdown headings (#, ##, ###) matching the document structure.
     - Join broken mid-sentence line wraps into clean paragraphs separated by blank lines.
     - Preserve bulleted and numbered lists as Markdown lists.
@@ -44,15 +46,15 @@ class DocumentTextExtractor
 
   def extract_batches(pdf_bytes)
     @splitter.call(pdf_bytes)
-      .map { |batch_bytes| extract_batch(batch_bytes) }
+      .map { |batch| extract_batch(batch) }
       .reject(&:empty?)
       .join(BATCH_SEPARATOR)
   end
 
-  def extract_batch(batch_bytes)
-    attachment = build_attachment(batch_bytes)
+  def extract_batch(batch)
+    attachment = build_attachment(batch.pdf_bytes)
     response = @client.chat(model: LlmModels::EXTRACTION).ask(EXTRACTION_PROMPT, with: attachment)
-    clean_markdown(response.content)
+    offset_page_markers(clean_markdown(response.content), batch.start_page)
   end
 
   def build_attachment(batch_bytes)
@@ -67,5 +69,12 @@ class DocumentTextExtractor
     stripped = text.to_s.strip
     match = stripped.match(CODE_FENCE_PATTERN)
     match ? match[1].strip : stripped
+  end
+
+  def offset_page_markers(text, start_page)
+    return text if start_page <= 1
+
+    offset = start_page - 1
+    text.gsub(PAGE_MARKER_PATTERN) { TextChunker.page_marker(Regexp.last_match(1).to_i + offset) }
   end
 end

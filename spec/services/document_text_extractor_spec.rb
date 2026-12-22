@@ -56,7 +56,8 @@ RSpec.describe DocumentTextExtractor do
           filename: "sample.pdf",
           content_type: "application/pdf"
         )
-        allow(splitter).to receive(:call).with(pdf_bytes).and_return([ pdf_bytes ])
+        allow(splitter).to receive(:call).with(pdf_bytes)
+          .and_return([ PdfPageSplitter::Batch.new(pdf_bytes: pdf_bytes, start_page: 1) ])
         allow(chat).to receive(:ask).and_return(response)
       end
 
@@ -83,18 +84,18 @@ RSpec.describe DocumentTextExtractor do
       end
 
       context "when the PDF is split into multiple page batches" do
-        let(:batch_one) { "batch-1-bytes" }
-        let(:batch_two) { "batch-2-bytes" }
-        let(:first_response) { instance_double(RubyLLM::Message, content: "# Part 1\n\nFirst section.") }
-        let(:second_response) { instance_double(RubyLLM::Message, content: "## Part 2\n\nSecond section.") }
-        let(:expected_markdown) { "# Part 1\n\nFirst section.\n\n## Part 2\n\nSecond section." }
+        let(:batch_one) { PdfPageSplitter::Batch.new(pdf_bytes: "batch-1-bytes", start_page: 1) }
+        let(:batch_two) { PdfPageSplitter::Batch.new(pdf_bytes: "batch-2-bytes", start_page: 16) }
+        let(:first_response) { instance_double(RubyLLM::Message, content: "<!-- page:1 -->\n# Part 1\n\nFirst section.") }
+        let(:second_response) { instance_double(RubyLLM::Message, content: "<!-- page:1 -->\n## Part 2\n\n<!-- page:2 -->\nSecond section.") }
+        let(:expected_markdown) { "<!-- page:1 -->\n# Part 1\n\nFirst section.\n\n<!-- page:16 -->\n## Part 2\n\n<!-- page:17 -->\nSecond section." }
 
         before do
           allow(splitter).to receive(:call).with(pdf_bytes).and_return([ batch_one, batch_two ])
           allow(chat).to receive(:ask).and_return(first_response, second_response)
         end
 
-        it "extracts each batch and joins them with a blank line" do
+        it "extracts each batch, offsets page markers, and joins them with a blank line" do
           expect(extractor.call).to eq(expected_markdown)
           expect(chat).to have_received(:ask).twice
         end

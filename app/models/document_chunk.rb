@@ -11,4 +11,5 @@ class DocumentChunk < ApplicationRecord
 
   validates :content, presence: true
   validates :position, presence: true
+  validates :page_number, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
 end
