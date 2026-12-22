@@ -60,6 +60,10 @@ RSpec.describe MessageContentRenderer do
         expect(rendered).to include("<code>items[1]</code>")
       end
 
+      it "keeps fenced code untouched" do
+        expect(rendered).to include("array[1]")
+      end
+
       it "does not add citation pills" do
         expect(rendered).not_to include("citation-pill")
       end

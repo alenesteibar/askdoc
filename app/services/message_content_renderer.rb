@@ -6,14 +6,13 @@ class MessageContentRenderer
   CITATION_FRAME_ID = "citation-popover-frame"
   SKIPPED_ANCESTOR_TAGS = %w[code pre a button].freeze
 
-  def initialize(content, citations, markdown_renderer: MarkdownRenderer.new)
+  def initialize(content, citations)
     @content = content
     @citations = citations
-    @markdown_renderer = markdown_renderer
   end
 
   def call
-    html = @markdown_renderer.call(@content)
+    html = MarkdownRenderer.new(@content).call
     return html if @citations.blank?
 
     link_citation_markers(html)

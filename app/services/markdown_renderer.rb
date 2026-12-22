@@ -13,12 +13,12 @@ class MarkdownRenderer
   ALLOWED_TAGS = %w[p br strong em ul ol li h1 h2 h3 h4 h5 h6 code pre blockquote a table thead tbody tr th td del].freeze
   ALLOWED_ATTRIBUTES = %w[href rel].freeze
 
-  def initialize(sanitizer: ActionController::Base.helpers)
-    @sanitizer = sanitizer
+  def initialize(text)
+    @text = text
   end
 
-  def call(text)
-    html = MARKDOWN.render(text.to_s)
-    @sanitizer.sanitize(html, tags: ALLOWED_TAGS, attributes: ALLOWED_ATTRIBUTES)
+  def call
+    html = MARKDOWN.render(@text.to_s)
+    ActionController::Base.helpers.sanitize(html, tags: ALLOWED_TAGS, attributes: ALLOWED_ATTRIBUTES)
   end
 end

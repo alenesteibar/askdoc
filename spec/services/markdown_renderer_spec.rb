@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe MarkdownRenderer do
   describe "#call" do
-    subject(:rendered) { described_class.new.call(markdown) }
+    subject(:rendered) { described_class.new(markdown).call }
 
     context "when rendering headings, lists, and multi-column tables" do
       let(:markdown) do

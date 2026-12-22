@@ -2,13 +2,14 @@
 
 # Groups conversations into relative date buckets, e.g. [["Today", [...]], ["Older", [...]]].
 class ConversationGrouper
-  GROUP_LABELS = [
-    "Today",
-    "Yesterday",
-    "Previous 7 days",
-    "Previous 30 days",
-    "Older"
+  OLDER_LABEL = "Older"
+  BUCKETS = [
+    [ "Today", 0 ],
+    [ "Yesterday", 1 ],
+    [ "Previous 7 days", 7 ],
+    [ "Previous 30 days", 30 ]
   ].freeze
+  GROUP_LABELS = (BUCKETS.map(&:first) + [ OLDER_LABEL ]).freeze
 
   def initialize(conversations, now: Time.current)
     @conversations = conversations
@@ -27,12 +28,9 @@ class ConversationGrouper
 
   def group_label(conversation)
     timestamp = conversation.updated_at || conversation.created_at
-    return "Older" if timestamp.nil?
-    return "Today" if timestamp >= @now.beginning_of_day
-    return "Yesterday" if timestamp >= (@now - 1.day).beginning_of_day
-    return "Previous 7 days" if timestamp >= (@now - 7.days).beginning_of_day
-    return "Previous 30 days" if timestamp >= (@now - 30.days).beginning_of_day
+    return OLDER_LABEL if timestamp.nil?
 
-    "Older"
+    label, = BUCKETS.find { |_, days_ago| timestamp >= (@now - days_ago.days).beginning_of_day }
+    label || OLDER_LABEL
   end
 end
