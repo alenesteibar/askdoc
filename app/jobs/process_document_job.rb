@@ -110,7 +110,7 @@ class ProcessDocumentJob < ApplicationJob
   end
 
   def embed(chunks)
-    RubyLLM.embed(chunks, model: LlmModels::EMBEDDING, dimensions: LlmModels::EMBEDDING_DIMENSIONS).vectors
+    RubyLLM.embed(chunks.map(&:content), model: LlmModels::EMBEDDING, dimensions: LlmModels::EMBEDDING_DIMENSIONS).vectors
   end
 
   def mark_no_text(document)
@@ -126,8 +126,13 @@ class ProcessDocumentJob < ApplicationJob
 
   def replace_chunks(document, chunks, embeddings)
     document.document_chunks.delete_all
-    chunks.each_with_index do |text, position|
-      document.document_chunks.create!(content: text, embedding: embeddings[position], position: position)
+    chunks.each_with_index do |chunk, position|
+      document.document_chunks.create!(
+        content: chunk.content,
+        embedding: embeddings[position],
+        position: position,
+        page_number: chunk.page_number
+      )
     end
   end
 

@@ -10,7 +10,13 @@ RSpec.describe ProcessDocumentJob, type: :job do
   let(:document_id) { document.id }
   let(:blob_id) { document.file.blob.id }
   let(:content) { "First paragraph.\n\nSecond paragraph." }
-  let(:chunks) { [ "First paragraph.", "Second paragraph." ] }
+  let(:chunk_contents) { [ "First paragraph.", "Second paragraph." ] }
+  let(:chunks) do
+    [
+      TextChunker::Chunk.new(content: "First paragraph.", page_number: 1),
+      TextChunker::Chunk.new(content: "Second paragraph.", page_number: 2)
+    ]
+  end
   let(:chunk_text) { "First paragraph.\n\nSecond paragraph." }
   let(:vectors) { [ Array.new(1536, 0.1), Array.new(1536, 0.2) ] }
   let(:embedding_model) { "gemini-embedding-001" }
@@ -42,7 +48,12 @@ RSpec.describe ProcessDocumentJob, type: :job do
     context "when the document is processed end to end" do
       it "saves the chunks in order" do
         perform
-        expect(document.document_chunks.order(:position).map(&:content)).to eq(chunks)
+        expect(document.document_chunks.order(:position).map(&:content)).to eq(chunk_contents)
+      end
+
+      it "saves the page number of each chunk" do
+        perform
+        expect(document.document_chunks.order(:position).map(&:page_number)).to eq([ 1, 2 ])
       end
 
       it "assigns zero-indexed positions" do
@@ -57,7 +68,7 @@ RSpec.describe ProcessDocumentJob, type: :job do
 
       it "embeds all chunks in a single batch call" do
         perform
-        expect(RubyLLM).to have_received(:embed).with(chunks, model: embedding_model, dimensions: embedding_dimensions).once
+        expect(RubyLLM).to have_received(:embed).with(chunk_contents, model: embedding_model, dimensions: embedding_dimensions).once
       end
 
       it "marks the document processed" do

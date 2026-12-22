@@ -24,6 +24,7 @@ Rails.application.routes.draw do
 
   resources :documents do
     post :suggest_title, on: :collection
+    get :file, on: :member
   end
 
   resources :message_citations, only: [ :show ]

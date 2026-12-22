@@ -2,7 +2,8 @@
 
 # Splits a Markdown document into chunks (the pieces that get embedded and searched):
 #
-#   1. Parse Markdown into typed blocks (headings, tables, lists, fenced code, paragraphs).
+#   1. Parse Markdown into typed blocks (headings, tables, lists, fenced code, paragraphs),
+#      tracking optional `<!-- page:N -->` markers without including them in chunk text.
 #   2. Split any block longer than `size` according to its structure (e.g. repeating table headers).
 #   3. Merge consecutive blocks up to `size` without leaving headings orphaned at the end of a chunk.
 class TextChunker
@@ -12,17 +13,25 @@ class TextChunker
   BLOCK_SEPARATOR = "\n\n"
   LINE_SEPARATOR = "\n"
   SENTENCE_SEPARATOR = " "
+  PAGE_MARKER_FORMAT = "<!-- page:%<page>d -->"
 
+  PAGE_MARKER_LINE = /\A<!--\s*page:\s*(\d+)\s*-->\z/i
   FENCE_START = /\A(`{3,}|~{3,})/
   HEADING_LINE = /\A\#{1,6}\s+\S/
   TABLE_SEPARATOR = /\A\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\z/
   LIST_ITEM_LINE = /\A\s*(?:[-*+]|\d+[.)])\s+/
   SENTENCE_BOUNDARY = /(?<=[.!?])\s+|\n/
 
-  Block = Data.define(:type, :content) do
+  Chunk = Data.define(:content, :page_number)
+
+  Block = Data.define(:type, :content, :page_number) do
     def heading?
       type == :heading
     end
+  end
+
+  def self.page_marker(number)
+    format(PAGE_MARKER_FORMAT, page: number)
   end
 
   def initialize(text, size: SIZE)
@@ -41,12 +50,16 @@ class TextChunker
     lines = @text.lines(chomp: true)
     blocks = []
     index = 0
+    current_page = nil
 
     while index < lines.length
       if lines[index].strip.empty?
         index += 1
+      elsif page_marker_line?(lines[index])
+        current_page = extract_page_number(lines[index])
+        index += 1
       else
-        block, index = read_next_block(lines, index)
+        block, index = read_next_block(lines, index, current_page)
         blocks << block
       end
     end
@@ -54,21 +67,21 @@ class TextChunker
     blocks
   end
 
-  def read_next_block(lines, index)
+  def read_next_block(lines, index, page_number)
     if fence_start?(lines[index])
-      read_code_block(lines, index)
+      read_code_block(lines, index, page_number)
     elsif heading_line?(lines[index])
-      [ Block.new(type: :heading, content: lines[index].strip), index + 1 ]
+      [ Block.new(type: :heading, content: lines[index].strip, page_number: page_number), index + 1 ]
     elsif table_start?(lines, index)
-      read_table_block(lines, index)
+      read_table_block(lines, index, page_number)
     elsif list_item_line?(lines[index])
-      read_list_block(lines, index)
+      read_list_block(lines, index, page_number)
     else
-      read_paragraph_block(lines, index)
+      read_paragraph_block(lines, index, page_number)
     end
   end
 
-  def read_code_block(lines, index)
+  def read_code_block(lines, index, page_number)
     fence = lines[index][FENCE_START, 1]
     closing = /\A#{Regexp.escape(fence[0])}{#{fence.length},}\s*\z/
     collected = [ lines[index] ]
@@ -80,32 +93,32 @@ class TextChunker
       break if lines[index - 1].match?(closing)
     end
 
-    [ Block.new(type: :code, content: collected.join(LINE_SEPARATOR)), index ]
+    [ Block.new(type: :code, content: collected.join(LINE_SEPARATOR), page_number: page_number), index ]
   end
 
-  def read_table_block(lines, index)
+  def read_table_block(lines, index, page_number)
     collected = []
     while index < lines.length && !lines[index].strip.empty? && lines[index].include?("|")
       collected << lines[index].strip
       index += 1
     end
 
-    [ Block.new(type: :table, content: collected.join(LINE_SEPARATOR)), index ]
+    [ Block.new(type: :table, content: collected.join(LINE_SEPARATOR), page_number: page_number), index ]
   end
 
-  def read_list_block(lines, index)
+  def read_list_block(lines, index, page_number)
     collected = []
     while index < lines.length && !lines[index].strip.empty?
-      break if !collected.empty? && (fence_start?(lines[index]) || heading_line?(lines[index]) || table_start?(lines, index))
+      break if !collected.empty? && list_boundary?(lines, index)
 
       collected << lines[index]
       index += 1
     end
 
-    [ Block.new(type: :list, content: collected.join(LINE_SEPARATOR).strip), index ]
+    [ Block.new(type: :list, content: collected.join(LINE_SEPARATOR).strip, page_number: page_number), index ]
   end
 
-  def read_paragraph_block(lines, index)
+  def read_paragraph_block(lines, index, page_number)
     collected = []
     while index < lines.length && !lines[index].strip.empty?
       break if !collected.empty? && block_boundary?(lines, index)
@@ -114,12 +127,25 @@ class TextChunker
       index += 1
     end
 
-    [ Block.new(type: :paragraph, content: collected.join(LINE_SEPARATOR).strip), index ]
+    [ Block.new(type: :paragraph, content: collected.join(LINE_SEPARATOR).strip, page_number: page_number), index ]
+  end
+
+  def list_boundary?(lines, index)
+    page_marker_line?(lines[index]) || fence_start?(lines[index]) ||
+      heading_line?(lines[index]) || table_start?(lines, index)
   end
 
   def block_boundary?(lines, index)
-    fence_start?(lines[index]) || heading_line?(lines[index]) ||
-      table_start?(lines, index) || list_item_line?(lines[index])
+    list_boundary?(lines, index) || list_item_line?(lines[index])
+  end
+
+  def page_marker_line?(line)
+    line.strip.match?(PAGE_MARKER_LINE)
+  end
+
+  def extract_page_number(line)
+    number = line.strip[PAGE_MARKER_LINE, 1].to_i
+    number.positive? ? number : nil
   end
 
   def fence_start?(line)
@@ -145,20 +171,20 @@ class TextChunker
     return [ block ] if block.content.length <= @size
 
     case block.type
-    when :table then split_table(block.content)
-    when :list then split_list(block.content)
-    when :code then split_code(block.content)
-    when :heading then wrap(block.content).map { |piece| Block.new(type: :heading, content: piece) }
-    else split_paragraph(block.content)
+    when :table then split_table(block)
+    when :list then split_list(block)
+    when :code then split_code(block)
+    when :heading then wrap(block.content).map { |piece| Block.new(type: :heading, content: piece, page_number: block.page_number) }
+    else split_paragraph(block)
     end
   end
 
   # Splits a large table by rows while repeating the header and separator in each chunk.
-  def split_table(content)
-    lines = content.lines(chomp: true)
+  def split_table(block)
+    lines = block.content.lines(chomp: true)
     header = lines.first(2).join(LINE_SEPARATOR)
     rows = lines.drop(2)
-    return [ Block.new(type: :table, content: content) ] if rows.empty?
+    return [ block ] if rows.empty?
 
     chunks = []
     current = nil
@@ -168,18 +194,20 @@ class TextChunker
       if current && candidate.length <= @size
         current = candidate
       else
-        chunks << Block.new(type: :table, content: current) if current
+        chunks << Block.new(type: :table, content: current, page_number: block.page_number) if current
         current = "#{header}#{LINE_SEPARATOR}#{row}"
       end
     end
 
-    chunks << Block.new(type: :table, content: current) if current
+    chunks << Block.new(type: :table, content: current, page_number: block.page_number) if current
     chunks
   end
 
-  def split_list(content)
-    items = group_list_items(content).flat_map { |item| item.length <= @size ? [ item ] : wrap(item) }
-    merge_strings(items, separator: LINE_SEPARATOR).map { |piece| Block.new(type: :list, content: piece) }
+  def split_list(block)
+    items = group_list_items(block.content).flat_map { |item| item.length <= @size ? [ item ] : wrap(item) }
+    merge_strings(items, separator: LINE_SEPARATOR).map do |piece|
+      Block.new(type: :list, content: piece, page_number: block.page_number)
+    end
   end
 
   def group_list_items(content)
@@ -192,33 +220,33 @@ class TextChunker
     end
   end
 
-  def split_code(content)
-    lines = content.lines(chomp: true)
+  def split_code(block)
+    lines = block.content.lines(chomp: true)
     open_fence = lines.first
     fence_marker = open_fence[FENCE_START, 1]
     has_closing = lines.length > 1 && lines.last.match?(/\A#{Regexp.escape(fence_marker[0])}{#{fence_marker.length},}\s*\z/)
     close_fence = has_closing ? lines.last : fence_marker
     body = has_closing ? lines[1..-2] : lines[1..]
-    return [ Block.new(type: :code, content: content) ] if body.empty?
+    return [ block ] if body.empty?
 
-    pack_code_lines(body, open_fence, close_fence)
+    pack_code_lines(body, open_fence, close_fence, block.page_number)
   end
 
-  def pack_code_lines(body, open_fence, close_fence)
+  def pack_code_lines(body, open_fence, close_fence, page_number)
     chunks = []
     current_lines = []
 
     body.each do |line|
       candidate_lines = current_lines + [ line ]
       if !current_lines.empty? && wrap_fence(candidate_lines, open_fence, close_fence).length > @size
-        chunks << Block.new(type: :code, content: wrap_fence(current_lines, open_fence, close_fence))
+        chunks << Block.new(type: :code, content: wrap_fence(current_lines, open_fence, close_fence), page_number: page_number)
         current_lines = [ line ]
       else
         current_lines = candidate_lines
       end
     end
 
-    chunks << Block.new(type: :code, content: wrap_fence(current_lines, open_fence, close_fence)) unless current_lines.empty?
+    chunks << Block.new(type: :code, content: wrap_fence(current_lines, open_fence, close_fence), page_number: page_number) unless current_lines.empty?
     chunks
   end
 
@@ -226,9 +254,11 @@ class TextChunker
     [ open_fence, *lines, close_fence ].join(LINE_SEPARATOR)
   end
 
-  def split_paragraph(content)
-    sentences = content.split(SENTENCE_BOUNDARY).flat_map { |sentence| wrap(sentence) }
-    merge_strings(sentences, separator: SENTENCE_SEPARATOR).map { |piece| Block.new(type: :paragraph, content: piece) }
+  def split_paragraph(block)
+    sentences = block.content.split(SENTENCE_BOUNDARY).flat_map { |sentence| wrap(sentence) }
+    merge_strings(sentences, separator: SENTENCE_SEPARATOR).map do |piece|
+      Block.new(type: :paragraph, content: piece, page_number: block.page_number)
+    end
   end
 
   # Last resort for a sentence longer than `size`: break it at spaces, never inside a word.
@@ -243,10 +273,13 @@ class TextChunker
       last = chunks.last
       next_block = blocks[index + 1]
 
-      if last && fits?(last, block.content, BLOCK_SEPARATOR) && !would_orphan_heading?(last, block, next_block)
-        chunks[-1] = "#{last}#{BLOCK_SEPARATOR}#{block.content}"
+      if last && fits?(last.content, block.content, BLOCK_SEPARATOR) && !would_orphan_heading?(last, block, next_block)
+        chunks[-1] = Chunk.new(
+          content: "#{last.content}#{BLOCK_SEPARATOR}#{block.content}",
+          page_number: last.page_number || block.page_number
+        )
       else
-        chunks << block.content
+        chunks << Chunk.new(content: block.content, page_number: block.page_number)
       end
     end
 
@@ -256,7 +289,7 @@ class TextChunker
   def would_orphan_heading?(current_chunk, block, next_block)
     return false unless block.heading? && next_block
 
-    combined_with_heading = "#{current_chunk}#{BLOCK_SEPARATOR}#{block.content}"
+    combined_with_heading = "#{current_chunk.content}#{BLOCK_SEPARATOR}#{block.content}"
     !fits?(combined_with_heading, next_block.content, BLOCK_SEPARATOR)
   end
 
