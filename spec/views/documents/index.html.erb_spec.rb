@@ -28,7 +28,7 @@ RSpec.describe "documents/index.html.erb", type: :view do
   context "when documents are present" do
     let(:expected_document_path) { document_path(document) }
     let(:expected_type) { "Report" }
-    let(:expected_status) { "Ready" }
+    let(:ready_status) { "Ready" }
     let(:search_controller) { "document-search" }
 
     it "renders each card as a link targeting the document modal turbo frame" do
@@ -49,8 +49,9 @@ RSpec.describe "documents/index.html.erb", type: :view do
       expect(rendered).to include(document.summary)
     end
 
-    it "renders the capitalized document type and ready status" do
-      expect(rendered).to include(expected_type, expected_status)
+    it "renders the capitalized document type without a Ready status badge" do
+      expect(rendered).to include(expected_type)
+      expect(rendered).not_to include(ready_status)
     end
 
     it "does not attach the document-sync controller when no documents are in flight" do
@@ -60,9 +61,14 @@ RSpec.describe "documents/index.html.erb", type: :view do
 
   context "when a document is pending" do
     let(:document) { build_stubbed(:document, user: user, status: :pending) }
+    let(:expected_status) { "Pending" }
 
     it "attaches the document-sync controller to resync once the stream connects" do
       expect(page.at_css('[data-controller="document-sync"] turbo-frame#documents_results')).to be_present
+    end
+
+    it "renders the pending status badge" do
+      expect(rendered).to include(expected_status)
     end
   end
 
