@@ -1,5 +1,5 @@
 <aside data-sidebar-target="sidebar" class="font-sidebar w-[286px] md:w-[268px] bg-white border-r border-[#DCE6FA] flex flex-col h-screen fixed inset-y-0 left-0 z-30 -translate-x-full transition-transform duration-200 ease-in-out shadow-2xl md:shadow-none md:sticky md:top-0 md:translate-x-0 md:flex-shrink-0">
-  <div class="px-4 pt-5 pb-4 flex items-center justify-between gap-2">
+  <div class="px-4 pt-5 pb-6 flex items-center justify-between gap-2">
     <%= link_to documents_path, class: "font-brand font-bold text-[20px] tracking-[-0.03em] text-[#0A1A4F] inline-flex items-center gap-[9px] leading-none" do %>
       <span class="w-6 h-6 shrink-0 block [&_svg]:w-full [&_svg]:h-full [&_svg]:block"><%= render "pages/icons/logo" %></span>
       <span>AskDoc</span>
@@ -13,7 +13,7 @@
     </button>
   </div>
 
-  <div class="px-3.5 pb-4 border-b border-[#DCE6FA] space-y-3">
+  <div class="px-3.5 pb-5 border-b border-[#DCE6FA] space-y-5">
     <%= link_to new_conversation_path, class: "flex items-center justify-center gap-2 w-full px-3.5 py-2.5 rounded-full text-[13.5px] font-bold text-white bg-[#1E4FFF] hover:bg-[#1641E0] shadow-[0_8px_18px_-10px_rgba(30,79,255,0.75)] transition" do %>
       <svg xmlns="http://www.w3.org/2000/svg" class="h-[15px] w-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <line x1="12" y1="5" x2="12" y2="19"/>
