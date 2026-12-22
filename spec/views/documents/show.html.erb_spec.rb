@@ -102,7 +102,7 @@ RSpec.describe "documents/show.html.erb", type: :view do
     let(:document) do
       build_stubbed(:document, status: :failed, failure_reason: Document::FAILURE_REASONS[:no_text])
     end
-    let(:expected_error) { FailureReasonsHelper::DOCUMENT_TEXTS[Document::FAILURE_REASONS[:no_text]] }
+    let(:expected_error) { "No text could be extracted. Scanned PDFs require OCR, which is not supported." }
 
     it "shows the failure explanation" do
       expect(parsed_html.text).to include(expected_error)

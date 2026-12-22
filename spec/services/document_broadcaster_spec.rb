@@ -42,7 +42,7 @@ RSpec.describe DocumentBroadcaster do
 
     context "when the document failed" do
       let(:document) { create(:document, status: :failed, failure_reason: Document::FAILURE_REASONS[:no_text]) }
-      let(:expected_text) { FailureReasonsHelper::DOCUMENT_TEXTS[Document::FAILURE_REASONS[:no_text]] }
+      let(:expected_text) { "No text could be extracted. Scanned PDFs require OCR, which is not supported." }
 
       it "renders the failure explanation" do
         expect { broadcast }.to have_broadcasted_to(stream).with(a_string_including(expected_text)).at_least(:once)
