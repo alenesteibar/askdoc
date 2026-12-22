@@ -28,8 +28,8 @@ RSpec.describe PdfPlainTextExtractor do
         )
       end
 
-      it "extracts plain text from the PDF" do
-        expect(extractor.call).to include(expected_text)
+      it "extracts plain text prefixed with page markers" do
+        expect(extractor.call).to include("<!-- page:1 -->", expected_text)
       end
     end
 

@@ -5,6 +5,7 @@ require "rails_helper"
 RSpec.describe TextChunker do
   subject(:chunks) { described_class.new(text, size: size).call }
 
+  let(:chunk_texts) { chunks.map(&:content) }
   let(:size) { 80 }
   let(:text) { "Sample text." }
 
@@ -31,7 +32,11 @@ RSpec.describe TextChunker do
       end
 
       it "preserves the text" do
-        expect(chunks.first).to eq("Short text.")
+        expect(chunks.first.content).to eq("Short text.")
+      end
+
+      it "leaves page_number nil when no page markers are present" do
+        expect(chunks.first.page_number).to be_nil
       end
     end
 
@@ -40,7 +45,7 @@ RSpec.describe TextChunker do
       let(:text) { "First sentence here. Second sentence here. Third sentence here." }
 
       it "produces no chunk larger than size" do
-        expect(chunks).to all(satisfy { |c| c.length <= size })
+        expect(chunk_texts).to all(satisfy { |c| c.length <= size })
       end
     end
 
@@ -50,7 +55,7 @@ RSpec.describe TextChunker do
       let(:original_tokens) { text.split }
 
       it "never cuts in the middle of a word" do
-        chunks.each do |chunk|
+        chunk_texts.each do |chunk|
           chunk.split.each { |token| expect(original_tokens).to include(token) }
         end
       end
@@ -65,7 +70,7 @@ RSpec.describe TextChunker do
       end
 
       it "respects size for all chunks" do
-        expect(chunks).to all(satisfy { |c| c.length <= size })
+        expect(chunk_texts).to all(satisfy { |c| c.length <= size })
       end
     end
 
@@ -75,11 +80,11 @@ RSpec.describe TextChunker do
       let(:original_tokens) { text.split }
 
       it "respects size" do
-        expect(chunks).to all(satisfy { |c| c.length <= size })
+        expect(chunk_texts).to all(satisfy { |c| c.length <= size })
       end
 
       it "never cuts in the middle of a word" do
-        chunks.each do |chunk|
+        chunk_texts.each do |chunk|
           chunk.split.each { |token| expect(original_tokens).to include(token) }
         end
       end
@@ -93,11 +98,11 @@ RSpec.describe TextChunker do
 
       it "produces non-empty chunks" do
         expect(chunks).not_to be_empty
-        expect(chunks).to all(satisfy { |c| !c.strip.empty? })
+        expect(chunk_texts).to all(satisfy { |c| !c.strip.empty? })
       end
 
       it "respects size" do
-        expect(chunks).to all(satisfy { |c| c.length <= size })
+        expect(chunk_texts).to all(satisfy { |c| c.length <= size })
       end
     end
 
@@ -112,11 +117,11 @@ RSpec.describe TextChunker do
       let(:expected_merged) { "#{p1}\n\n#{p2}" }
 
       it "merges the two paragraphs that fit within size" do
-        expect(chunks.first).to eq(expected_merged)
+        expect(chunks.first.content).to eq(expected_merged)
       end
 
       it "starts a new chunk for the paragraph that does not fit" do
-        expect(chunks.last).to eq(p3)
+        expect(chunks.last.content).to eq(p3)
       end
     end
 
@@ -139,7 +144,7 @@ RSpec.describe TextChunker do
       end
 
       it "contains every word from the original text in the same order" do
-        expect(chunks.join(" ").split).to eq(text.split)
+        expect(chunk_texts.join(" ").split).to eq(text.split)
       end
     end
 
@@ -152,8 +157,8 @@ RSpec.describe TextChunker do
       end
 
       it "does not leave a heading orphaned at the end of the previous chunk" do
-        expect(chunks.first).not_to include("## Section Two")
-        expect(chunks.last).to start_with("## Section Two\n\n")
+        expect(chunks.first.content).not_to include("## Section Two")
+        expect(chunks.last.content).to start_with("## Section Two\n\n")
       end
     end
 
@@ -168,7 +173,7 @@ RSpec.describe TextChunker do
       let(:text) { "Intro text that takes up plenty of space before the table.\n\n#{table}" }
 
       it "keeps the table intact in its own chunk" do
-        expect(chunks.last).to eq(table)
+        expect(chunks.last.content).to eq(table)
       end
     end
 
@@ -190,15 +195,15 @@ RSpec.describe TextChunker do
       end
 
       it "repeats the header and separator in every chunk" do
-        expect(chunks).to all(start_with("#{header}\n"))
+        expect(chunk_texts).to all(start_with("#{header}\n"))
       end
 
       it "respects size for all table chunks" do
-        expect(chunks).to all(satisfy { |c| c.length <= size })
+        expect(chunk_texts).to all(satisfy { |c| c.length <= size })
       end
 
       it "preserves every table row across chunks" do
-        expect(chunks.join("\n")).to include("| Apple |", "| Banana |", "| Cherry |", "| Date |")
+        expect(chunk_texts.join("\n")).to include("| Apple |", "| Banana |", "| Cherry |", "| Date |")
       end
     end
 
@@ -214,8 +219,8 @@ RSpec.describe TextChunker do
 
       it "splits at item boundaries while preserving newline-separated list syntax" do
         expect(chunks.size).to be > 1
-        expect(chunks).to all(satisfy { |c| c.length <= size })
-        expect(chunks).to all(satisfy { |c| c.lines.all? { |line| line.start_with?("- ") } })
+        expect(chunk_texts).to all(satisfy { |c| c.length <= size })
+        expect(chunk_texts).to all(satisfy { |c| c.lines.all? { |line| line.start_with?("- ") } })
       end
     end
 
@@ -234,8 +239,48 @@ RSpec.describe TextChunker do
 
       it "splits long code blocks with balanced fences" do
         expect(chunks.size).to be > 1
-        expect(chunks).to all(start_with("```ruby\n"))
-        expect(chunks).to all(end_with("\n```"))
+        expect(chunk_texts).to all(start_with("```ruby\n"))
+        expect(chunk_texts).to all(end_with("\n```"))
+      end
+    end
+
+    context "when text contains page markers" do
+      let(:size) { 40 }
+      let(:text) do
+        <<~MD
+          <!-- page:1 -->
+          Paragraph on the first page.
+
+          <!-- page:2 -->
+          Paragraph on the second page.
+        MD
+      end
+
+      it "strips page markers from chunk content" do
+        expect(chunk_texts).to eq([ "Paragraph on the first page.", "Paragraph on the second page." ])
+      end
+
+      it "assigns each chunk the page number where it starts" do
+        expect(chunks.map(&:page_number)).to eq([ 1, 2 ])
+      end
+
+      context "when two pages merge into a single chunk" do
+        let(:size) { 120 }
+
+        it "keeps the starting page number of the merged chunk" do
+          expect(chunks.size).to eq(1)
+          expect(chunks.first.page_number).to eq(1)
+        end
+      end
+
+      context "when a single page block is split into multiple chunks" do
+        let(:size) { 40 }
+        let(:text) { "<!-- page:7 -->\nFirst sentence on page seven. Second sentence on page seven." }
+
+        it "propagates the page number to every split chunk" do
+          expect(chunks.size).to be > 1
+          expect(chunks.map(&:page_number)).to all(eq(7))
+        end
       end
     end
   end
