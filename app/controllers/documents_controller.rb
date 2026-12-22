@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class DocumentsController < ApplicationController
+  include ActiveStorage::Streaming
+
   TITLE_SUGGESTION_LIMIT = 20
   TITLE_SUGGESTION_PERIOD = 1.minute
   MISSING_FILE_ERROR = "Choose a PDF file to suggest a title."
@@ -8,7 +10,7 @@ class DocumentsController < ApplicationController
   TITLE_SUGGESTION_ERROR = "Could not suggest a title. Please type one."
 
   before_action :authenticate_user!
-  before_action :set_document, only: [ :show, :edit, :update, :destroy ]
+  before_action :set_document, only: [ :show, :file, :edit, :update, :destroy ]
   rate_limit to: TITLE_SUGGESTION_LIMIT, within: TITLE_SUGGESTION_PERIOD, only: :suggest_title
 
   def index
@@ -26,6 +28,12 @@ class DocumentsController < ApplicationController
 
   def show
     redirect_to documents_path unless turbo_frame_request?
+  end
+
+  def file
+    return head :not_found unless @document.file.attached?
+
+    send_blob_stream(@document.file.blob, disposition: "inline")
   end
 
   def new

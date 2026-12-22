@@ -137,6 +137,55 @@ RSpec.describe "Documents", type: :request do
     end
   end
 
+  describe "GET /documents/:id/file" do
+    context "when the user owns the document" do
+      let(:expected_content_type) { "application/pdf" }
+
+      it "streams the PDF inline" do
+        get file_document_path(document)
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq(expected_content_type)
+        expect(response.headers["Content-Disposition"]).to start_with("inline")
+      end
+
+      context "when the document has no attached file" do
+        let(:document) do
+          doc = create(:document, user: user)
+          doc.file.purge
+          doc
+        end
+
+        it "returns not found" do
+          get file_document_path(document)
+          expect(response).to have_http_status(:not_found)
+        end
+      end
+    end
+
+    context "when the document belongs to another user" do
+      it "returns not found" do
+        get file_document_path(other_document)
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    context "when the document does not exist" do
+      it "returns not found" do
+        get file_document_path(id: 0)
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    context "when not logged in" do
+      before { delete session_path }
+
+      it "redirects to sign in" do
+        get file_document_path(document)
+        expect(response).to redirect_to(new_session_path)
+      end
+    end
+  end
+
   describe "GET /documents/:id" do
     it "redirects to the documents index" do
       get document_path(document)
