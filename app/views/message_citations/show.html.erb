@@ -1,4 +1,4 @@
-<%= turbo_frame_tag CitationsHelper::CITATION_FRAME_ID do %>
+<%= turbo_frame_tag MessageContentRenderer::CITATION_FRAME_ID do %>
   <% initial_index = @citations.index { |c| c.id == @citation.id } || 0 %>
   <div data-citation-carousel
        data-initial-index="<%= initial_index %>"
@@ -33,7 +33,7 @@
             </div>
 
             <div class="citation-scroll-area max-h-60 overflow-y-auto px-3.5 py-2.5" data-citation-scroll>
-              <div class="markdown border-l-2 border-brand-accent pl-2.5 text-xs text-gray-700 leading-relaxed"><%= render_markdown(citation.document_chunk.content) %></div>
+              <div class="markdown border-l-2 border-brand-accent pl-2.5 text-xs text-gray-700 leading-relaxed"><%= MarkdownRenderer.new(citation.document_chunk.content).call %></div>
             </div>
           </div>
         <% end %>
