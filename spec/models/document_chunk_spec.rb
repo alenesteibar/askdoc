@@ -39,6 +39,30 @@ RSpec.describe DocumentChunk, type: :model do
     end
   end
 
+  describe "#page_number" do
+    subject(:document_chunk) { build(:document_chunk, page_number: page_number) }
+
+    let(:page_number) { 3 }
+
+    it { is_expected.to be_valid }
+
+    context "when absent" do
+      let(:page_number) { nil }
+
+      it { is_expected.to be_valid }
+    end
+
+    context "when zero" do
+      let(:page_number) { 0 }
+      let(:expected_error) { "must be greater than 0" }
+
+      it "includes a greater than error" do
+        document_chunk.valid?
+        expect(document_chunk.errors[:page_number]).to include(expected_error)
+      end
+    end
+  end
+
   describe "#document" do
     context "when absent" do
       subject(:document_chunk) { build(:document_chunk, document: nil) }
